@@ -35,6 +35,7 @@ class Cutoff:
 
 _F = ReferralField
 _S = CareSetting
+PEER_AMOUNT_CUTOFF = Cutoff(25, 50)
 
 
 def _same(cutoff: Cutoff) -> Mapping[CareSetting, Cutoff | None]:
@@ -57,7 +58,7 @@ CUTOFFS: Mapping[ReferralField, Mapping[CareSetting, Cutoff | None]] = MappingPr
                 _S.RESIDENTIAL: Cutoff(0.40, 0.50),
             }
         ),
-        _F.AMOUNT_VS_PEER_AVG_PCT: _same(Cutoff(25, 50)),
+        _F.AMOUNT_VS_PEER_AVG_PCT: _same(PEER_AMOUNT_CUTOFF),
         _F.ROUND_DOLLAR_BILLING_RATIO: _same(Cutoff(0.30, 0.50)),
     }
 )

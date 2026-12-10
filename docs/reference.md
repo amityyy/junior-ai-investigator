@@ -34,6 +34,7 @@ curl.exe http://127.0.0.1:8000/api/cases/C1050/documents/doc-1/pages/1
 
 - **Response:** the upload returns `201` with the document record. It returns `200` with `"duplicate": true` if this case already has the same file.
 - **Warnings:** the record warns when the text mentions a different claim number, or when a page has no text (images and scans are stored but marked **Text not extracted: needs live mode**).
+- **Claim association:** an upload naming only a different claim remains available for manual review, but its pages are excluded from chat and reassessment evidence. An unnumbered document or one naming both claims can still be read as unverified, investigator-supplied evidence.
 - **Effect on the case:** uploading never changes an assessment, review status or safety hold.
 - **Storage:** originals are stored under `INVESTIGATOR_DOCUMENTS_DIR`, and a document is readable only through the case it was uploaded to.
 - **Other endpoints:** `GET /api/cases/{id}/documents` lists the uploads (or `unavailable/not_supplied` when there are none). `.../documents/{doc}` lists the pages with their `D` citations, and `.../documents/{doc}/file` downloads the original.
@@ -102,7 +103,7 @@ The app shows a saved batch of assessments; opening or browsing a case never cal
 For each case, `assess` works in this order:
 1. Retrieves public guidance using generic terms.
 2. Asks the model for a structured draft. The case evidence and the guidance go in as separate inputs; the rule baseline's risk band is never included.
-3. Checks the draft in code, retrying once.
+3. Checks the draft in code, including factual wording about the signed peer-average comparison, retrying once.
 4. If the draft still fails, saves a labeled **rules-only fallback** with the reason. Fallbacks are counted separately.
 5. Saves the batch to SQLite.
 
@@ -114,7 +115,7 @@ For each case, `assess` works in this order:
 .\.venv\Scripts\python.exe -m investigator load-replay
 ```
 
-Loading checks that the replay has one draft per case, was made from the current referral file, prompt, draft schema, playbook and knowledge corpus, and that every citation resolves. Otherwise it refuses and says how to regenerate. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data. The replay is committed at `data/assessments/replay.json`; the assignment states the CSV is synthetic, so both are published.
+Loading checks that the replay has one draft per case, matches the referral file, draft schema, playbook and knowledge corpus, and that every citation resolves. New exports must match the current prompt. The marked editorial demo retains its original prompt version and must pass the current draft checks on load. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data.
 
 **Grade against the golden cases.** [`data/evaluation/golden_cases.json`](../data/evaluation/golden_cases.json) writes down the expected *ranges* for the design plan's worked cases (C1001, C1015, C1022, C1024, C1031, C1037, C1042, C1050):
 
@@ -137,9 +138,9 @@ Both need `OPENAI_API_KEY` and `OPENAI_MODEL`. Set `DATABASE_URL` to a loaded kn
 | `POST /api/cases/{case}/chat` | Asks about the assessment on screen, with optional uploaded document IDs |
 | `POST /api/cases/{case}/reassessments` | Makes a fresh AI assessment as the next version |
 
-- **What a reply does:** it explains that exact saved version. It may read this case's evidence, documents, sources, playbook checks and public guidance through read-only tools, and it cites what it used.
+- **What a reply does:** it explains that exact saved version. It may read this case's evidence, documents, sources, playbook checks and public guidance through read-only tools. Public passages the reply cites are saved with the turn and still open when live search is off.
 - **Failures:** a reply that cites another case, cites something it did not read, or states a prohibited conclusion is rejected. The API then returns a retryable error and saves nothing.
-- **Reassessment:** it reads the case's uploaded pages as investigator-supplied evidence and saves version n+1, adding a `v1 -> v2` marker to the thread. It returns `409 stale_assessment` if the screen is out of date. Earlier versions and review status never change.
+- **Reassessment:** it reads eligible uploaded pages as investigator-supplied evidence and saves version n+1 and its `v1 -> v2` marker together. It returns `409 stale_assessment` if another version became current before the save. Earlier versions and review status never change. A move from Quick review to Verify next never hides a reassessment in Priority review.
 
 **Demo documents** for the walkthrough are SYNTHETIC PDFs built from the referral file's claim numbers, committed in `data/demo/`. To regenerate them:
 

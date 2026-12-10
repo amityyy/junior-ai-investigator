@@ -21,7 +21,7 @@ from investigator.assessments.reader import (
 )
 from investigator.assessments.retrieval import retrieve_guidance
 from investigator.assessments.snapshot import case_sources
-from investigator.assessments.store import AssessmentStore, StoredBatch
+from investigator.assessments.store import AssessmentStore, AssessmentVersionConflict, StoredBatch
 from investigator.assessments.validation import DraftRejectedError, check_draft
 from investigator.contracts.assessment_detail import AssessmentRecord, AssessmentVersions
 from investigator.contracts.citations import CitationKind, CitationRef, parse_citation_id
@@ -220,15 +220,7 @@ class ConversationService:
             raise CaseNotFoundError(case_id)
         current = versions[-1]
         if current.summary.ref.assessment_id != expected_assessment_id:
-            log_event(
-                logger,
-                "assessment.reassess_stale",
-                level=logging.WARNING,
-                case_id=case_id,
-                expected_assessment_id=expected_assessment_id,
-                current_assessment_id=current.summary.ref.assessment_id,
-            )
-            raise StaleAssessmentError(current.summary.ref.assessment_id)
+            raise _stale(case_id, expected_assessment_id, current.summary.ref.assessment_id)
         if self._assessment_model is None:
             raise LiveAIUnavailableError
         started = time.perf_counter()
@@ -342,6 +334,8 @@ class ConversationService:
         listing = self._documents.list_documents(case_id)
         pages: list[DocumentPage] = []
         for document in listing.data or []:
+            if document.mentions_only_other_claim_numbers:
+                continue
             for number in range(1, document.page_count + 1):
                 page = self._documents.read_page(case_id, document.document_id, number)
                 if page.text:
@@ -387,13 +381,15 @@ class ConversationService:
             sources_checked=list(tools.checked.values())[:10],
             created_at=now,
         )
-        saved_question, saved_reply = self._chats.append(case_id, [question, reply])
+        passages = {p.citation_id: p for p in record.guidance.passages} | tools.passages
+        saved_question, saved_reply = self._chats.append(
+            case_id, [question, reply], passages=passages
+        )
         return ChatTurn(question=saved_question, reply=saved_reply)
 
     def _save_version(
         self, case_id: str, stored: StoredBatch, current: AssessmentRecord, record: AssessmentRecord
     ) -> ReassessResult:
-        self._assessments.add_version(stored.info.batch_id, record)
         old, new = current.summary, record.summary
         marker = ChatMessage(
             message_id=_PLACEHOLDER_ID,
@@ -405,8 +401,26 @@ class ConversationService:
             assessment_id=new.ref.assessment_id,
             created_at=record.generated_at,
         )
-        [saved] = self._chats.append(case_id, [marker])
+        try:
+            with self._assessments.write_version(
+                stored.info.batch_id, record, expected_assessment_id=old.ref.assessment_id
+            ) as conn:
+                [saved] = self._chats.append_in_transaction(conn, case_id, [marker])
+        except AssessmentVersionConflict as exc:
+            raise _stale(case_id, old.ref.assessment_id, exc.current_assessment_id) from exc
         return ReassessResult(previous=old, current=new, marker=saved)
+
+
+def _stale(case_id: str, expected: str, current: str) -> StaleAssessmentError:
+    log_event(
+        logger,
+        "assessment.reassess_stale",
+        level=logging.WARNING,
+        case_id=case_id,
+        expected_assessment_id=expected,
+        current_assessment_id=current,
+    )
+    return StaleAssessmentError(current)
 
 
 def _assessment_citations(record: AssessmentRecord) -> set[str]:

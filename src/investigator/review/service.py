@@ -107,25 +107,27 @@ class ReviewService:
     def decide_finding(
         self, case_id: str, finding_id: str, request: FindingDecisionRequest
     ) -> FindingDecision:
-        case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id, "decide_finding")
-        record = self._load_assessment(case_id, request.expected_assessment_id)
-        finding = next((item for item in record.findings if item.finding_id == finding_id), None)
-        if finding is None:
-            raise FindingNotFoundError(finding_id)
-        # Keep the finding's text, so the verdict still reads correctly after a reassessment.
-        decision = FindingDecision(
-            finding_id=finding_id,
-            case_id=case_id,
-            verdict=request.verdict,
-            reason=request.reason,
-            finding_text=finding.text,
-            assessment_id=record.summary.ref.assessment_id,
-            assessment_digest=record.summary.ref.digest,
-            decided_by=self._reviewer,
-            decided_at=self._clock(),
-        )
         with self._repository.write() as writer:
+            case = self._load_case(case_id)
+            _check_current(case, request.expected_assessment_id, "decide_finding")
+            record = self._load_assessment(case_id, request.expected_assessment_id)
+            finding = next(
+                (item for item in record.findings if item.finding_id == finding_id), None
+            )
+            if finding is None:
+                raise FindingNotFoundError(finding_id)
+            # Keep the finding's text so the verdict still reads correctly after a reassessment.
+            decision = FindingDecision(
+                finding_id=finding_id,
+                case_id=case_id,
+                verdict=request.verdict,
+                reason=request.reason,
+                finding_text=finding.text,
+                assessment_id=record.summary.ref.assessment_id,
+                assessment_digest=record.summary.ref.digest,
+                decided_by=self._reviewer,
+                decided_at=self._clock(),
+            )
             writer.add_finding_decision(decision)
         log_event(
             logger,
@@ -162,23 +164,20 @@ class ReviewService:
         return saved
 
     def decide(self, case_id: str, request: DispositionRequest) -> DispositionRecord:
-        case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id, "decide")
-        # The UI disables a blocked closure too, but this check is the one that counts:
-        # a direct API call must not be able to close a case with a safety hold.
-        if request.status is ReviewStatus.NO_FURTHER_SIU_WORK:
-            closure = check_closure(case.holds)
-            if not closure.allowed:
-                raise _blocked(
-                    case_id,
-                    "decide",
-                    ReviewBlockReason.CLOSURE_BLOCKED,
-                    "No further SIU work is blocked: " + " ".join(closure.reasons),
-                    closure.blocking_holds,
-                )
         with self._repository.write() as writer:
-            # Read the lane move inside the write lock, so a move saved a moment earlier
-            # cannot be missed and the case closed from Quick review anyway.
+            # Reassessment and review writes share a database; check after taking the write lock.
+            case = self._load_case(case_id)
+            _check_current(case, request.expected_assessment_id, "decide")
+            if request.status is ReviewStatus.NO_FURTHER_SIU_WORK:
+                closure = check_closure(case.holds)
+                if not closure.allowed:
+                    raise _blocked(
+                        case_id,
+                        "decide",
+                        ReviewBlockReason.CLOSURE_BLOCKED,
+                        "No further SIU work is blocked: " + " ".join(closure.reasons),
+                        closure.blocking_holds,
+                    )
             if request.source is DispositionSource.QUICK_REVIEW and not _quick_review_eligible(
                 case, writer.lane_override(case_id)
             ):
@@ -216,9 +215,9 @@ class ReviewService:
         return record
 
     def move_to_verify_next(self, case_id: str, request: LaneOverrideRequest) -> LaneOverride:
-        case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id, "move_to_verify_next")
         with self._repository.write() as writer:
+            case = self._load_case(case_id)
+            _check_current(case, request.expected_assessment_id, "move_to_verify_next")
             if not _quick_review_eligible(case, writer.lane_override(case_id)):
                 raise _blocked(
                     case_id,
@@ -282,9 +281,9 @@ class ReviewService:
     def save_records_request(
         self, case_id: str, request: RecordsRequestSave
     ) -> RecordsRequestDraft:
-        case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id, "save_records_request")
         with self._repository.write() as writer:
+            case = self._load_case(case_id)
+            _check_current(case, request.expected_assessment_id, "save_records_request")
             saved = writer.add_records_request(
                 case_id=case_id,
                 body=request.body_markdown,

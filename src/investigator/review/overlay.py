@@ -53,7 +53,7 @@ class ReviewStatusOverlay:
         return case.model_copy(
             update={
                 "review_status": statuses.get(case_id, ReviewStatus.NOT_STARTED),
-                "lane": lanes.get(case_id, case.lane),
+                "lane": _effective_lane(case.lane, lanes.get(case_id)),
             }
         )
 
@@ -72,6 +72,11 @@ def _apply(item: QueueItem, statuses: dict[str, ReviewStatus], lanes: dict[str, 
     return item.model_copy(
         update={
             "review_status": statuses.get(item.case_id, ReviewStatus.NOT_STARTED),
-            "lane": lanes.get(item.case_id, item.lane),
+            "lane": _effective_lane(item.lane, lanes.get(item.case_id)),
         }
     )
+
+
+def _effective_lane(lane: Lane, move: Lane | None) -> Lane:
+    # A Quick review move raises the minimum urgency; it cannot demote a reassessment.
+    return move if lane is Lane.QUICK_REVIEW and move is not None else lane

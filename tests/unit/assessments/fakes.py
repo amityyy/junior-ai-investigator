@@ -160,11 +160,14 @@ def model_error() -> ModelCallError:
 
 
 class FakeKnowledge:
-    """Always returns PASSAGE as a keyword-only hit, recording each search."""
+    """Returns one known passage as a keyword-only hit, recording each search."""
 
-    def __init__(self, events: list[str] | None = None) -> None:
+    def __init__(
+        self, events: list[str] | None = None, *, passage: KnowledgePassage = PASSAGE
+    ) -> None:
         self.requests: list[KnowledgeSearchRequest] = []
         self.events = events
+        self.passage = passage
 
     def search(self, request: KnowledgeSearchRequest) -> KnowledgeSearchRead:
         self.requests.append(request)
@@ -176,7 +179,7 @@ class FakeKnowledge:
             data=KnowledgeSearchResult(
                 mode=RetrievalMode.KEYWORD_ONLY,
                 bundle_version="test-bundle",
-                passages=[KnowledgePassageHit(passage=PASSAGE, score=0.5, keyword_rank=1)],
+                passages=[KnowledgePassageHit(passage=self.passage, score=0.5, keyword_rank=1)],
                 degraded_reason="embedding_not_configured",
             ),
         )

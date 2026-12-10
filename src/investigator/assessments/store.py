@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from investigator.assessments.reader import AssessmentsNotReadyError
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.assessments import AssessmentBatchInfo
 from investigator.storage.sqlite import connect
@@ -19,6 +20,12 @@ from investigator.storage.sqlite import connect
 class StoredBatch:
     info: AssessmentBatchInfo
     referral_fingerprint: str
+
+
+class AssessmentVersionConflict(Exception):
+    def __init__(self, current_assessment_id: str) -> None:
+        super().__init__(current_assessment_id)
+        self.current_assessment_id = current_assessment_id
 
 
 class AssessmentStore:
@@ -65,10 +72,27 @@ class AssessmentStore:
                 ],
             )
 
-    def add_version(self, batch_id: str, record: AssessmentRecord) -> None:
-        """Save a reassessment as a new version. The primary key stops it replacing one."""
+    @contextmanager
+    def write_version(
+        self, batch_id: str, record: AssessmentRecord, *, expected_assessment_id: str
+    ) -> Iterator[sqlite3.Connection]:
+        """Compare and append under one write lock; the caller also writes the thread marker."""
         ref = record.summary.ref
         with self._transaction() as conn:
+            current = conn.execute(
+                "SELECT batch_id, assessment_id FROM assessments"
+                " WHERE batch_id = (SELECT batch_id FROM assessment_batches"
+                "                   ORDER BY loaded_at DESC LIMIT 1)"
+                " AND case_id = ? ORDER BY version DESC LIMIT 1",
+                (ref.case_id,),
+            ).fetchone()
+            if current is None:
+                raise AssessmentsNotReadyError("the current batch no longer has this case")
+            if (
+                current["batch_id"] != batch_id
+                or current["assessment_id"] != expected_assessment_id
+            ):
+                raise AssessmentVersionConflict(current["assessment_id"])
             conn.execute(
                 "INSERT INTO assessments"
                 " (batch_id, case_id, version, assessment_id, kind, digest, record_json)"
@@ -83,6 +107,7 @@ class AssessmentStore:
                     record.model_dump_json(),
                 ),
             )
+            yield conn
 
     def current_batch(self) -> StoredBatch | None:
         with closing(connect(self._path)) as conn:

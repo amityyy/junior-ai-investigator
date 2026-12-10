@@ -54,7 +54,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/api/routes/` | One module per feature with `router = APIRouter()`; mounted under `/api` automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/cli/commands/` | One module per command with `register(subparsers)`; discovered automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
-| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0501` assessments, `0601` human review, `0602` finding verdicts, `0701` case conversation) |
+| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0501` assessments, `0601` human review, `0602` finding verdicts, `0701` case conversation, `0702` chat citation snapshots) |
 | `src/investigator/assessments/` | Evidence pack, guidance retrieval, prompt, model adapter, draft checks, rules-only fallback, batch triage, run events (`events.py`), SQLite snapshots, replay, golden grading and the snapshot reader the API serves ([ADR 0009](adr/0009-checked-assessment-batch-and-replay.md)) | PR #1, PR #5 | Implemented |
 | `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
 | `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Implemented |
@@ -107,7 +107,7 @@ GET .../documents/{doc}/pages/{n} → DocumentPage with citation D:{case}:{doc}:
 
 - **Case-scoped:** document IDs are numbered per case (`doc-1`, `doc-2`). Every read includes the case ID, so another case gets `404`, never the file.
 - **Not presented as read:** pages without text, and images, are stored but marked `no_text`, with a **Text not extracted: needs live mode** warning. Text from a document is data, never instructions.
-- **Claim-number check:** the claim number is looked for in the text. A different number of the same shape becomes an `other_claim_number` warning.
+- **Claim-number check:** a different number of the same shape becomes an `other_claim_number` warning. If only another claim is named, the document stays visible but is not used as AI evidence.
 - **No effect on the case:** uploading never changes an assessment, review status or safety hold.
 - **Interfaces for later PRs:** `CaseDocumentReader` (`list_documents`, `read_excerpt(case, doc, "p2")`) is the read side the citation resolver and chat tools use. `DocumentStore` is the seam for an insurer document system. See [ADR 0007](adr/0007-local-document-store-and-pymupdf.md).
 
@@ -131,7 +131,7 @@ assess (CLI, needs a key)                          API (no key)
   - The required first steps for a shared claim number or an unknown input.
   - The `ai_rules_disagreement` hold, and the final lane from `lane_for(ai_risk, holds)`.
 - **Saved, versioned, replayable.** Each record keeps its evidence snapshot, its retrieved passages, a digest, and every version fingerprint. The API refuses a batch whose referral fingerprint no longer matches the CSV.
-- **Citations resolve per case.** `E` comes from the referral, `D` from `DocumentService.read_excerpt`, and `K` only from passages retrieved for that case. Anything else is a 404.
+- **Citations resolve per case.** `E` comes from the referral, `D` from `DocumentService.read_excerpt`, and `K` from an assessment or saved chat reply on that case. Anything else is a 404.
 - **For later PRs:**
   - PR #6 reads `GET /api/cases/{case}/assessments/{id}` and `.../citations/{id}` for the case page, Quick review and citation panel, and wraps this reader in `ReviewStatusOverlay`.
   - PR #7 adds reassessments as version 2+ in the same `assessments` table (see [Case conversation and reassessment](#case-conversation-and-reassessment)).
@@ -144,10 +144,10 @@ POST /api/cases/{case}/chat {message, assessment_id, document_ids}
   → chat_input: that saved version, recent thread, attached documents, the question
   → OpenAIChatModel: ≤3 rounds / ≤5 read-only tool calls (ToolBox, bound to the case)
   → check_reply ─ fail ×2 → 502/504, nothing saved
-  → ChatStore.append(question, reply)            (SQLite 0701)
+  → ChatStore.append(question, reply, cited passages)  (SQLite 0701, 0702)
 POST /api/cases/{case}/reassessments {expected_assessment_id}
-  → stale? 409 → build_pack(+ uploaded pages as D) → check_draft → build_ai_record(v n+1)
-  → AssessmentStore.add_version + thread marker "v1 -> v2"
+  → stale? 409 → build_pack(+ eligible pages as D) → check_draft → build_ai_record(v n+1)
+  → compare current version under write lock → append version + thread marker in one transaction
 ```
 
 - **About the version on screen.** A question names an assessment ID, and the reply explains that saved version even when a newer one exists.

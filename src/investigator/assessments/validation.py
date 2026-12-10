@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from decimal import Decimal
 
 from investigator.assessments.evidence_pack import CasePack, numbers_in
 from investigator.assessments.playbook import CHECK_IDS
@@ -23,6 +24,7 @@ from investigator.contracts.citations import (
 )
 from investigator.contracts.common import SourceStatus
 from investigator.referrals.schema import ReferralField
+from investigator.rules.cutoffs import PEER_AMOUNT_CUTOFF
 
 MAX_TEXT = 300
 MAX_TAKEAWAY = 400
@@ -47,16 +49,24 @@ class DraftRejectedError(ValueError):
 
 
 _CONDITIONAL = re.compile(r"\b(?:if|whether|unless|until|would|could|before)\b", re.IGNORECASE)
+_PEER_COMPARISON = re.compile(
+    r"(?<!\w)(?:(?P<amount>[+-]?\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:%|percent)\s+)?"
+    r"(?P<relation>above|below|higher[- ]than|lower[- ]than|of|near|close to|at|equal to)"
+    r"[- ]+(?:the )?peer(?:s|[- ](?:average|norm|level|pattern|benchmark))?\b",
+    re.IGNORECASE,
+)
+_NEGATED = re.compile(r"\bnot\s+(?:actually\s+)?$", re.IGNORECASE)
 
 
 def states_conclusion(text: str) -> bool:
     """True if the text asserts a prohibited conclusion. "If duplicate billing is confirmed"
     describes what would change the call, so a conditional word just before it is allowed."""
-    for match in _PROHIBITED.finditer(text):
-        sentence_start = max(text.rfind(".", 0, match.start()), 0)
-        if not _CONDITIONAL.search(text[sentence_start : match.start()]):
-            return True
-    return False
+    return any(not _is_conditional(text, match.start()) for match in _PROHIBITED.finditer(text))
+
+
+def _is_conditional(text: str, position: int) -> bool:
+    start = text.rfind(".", 0, position) + 1
+    return _CONDITIONAL.search(text[start:position]) is not None
 
 
 def check_draft(draft: AssessmentDraft, pack: CasePack, guidance: GuidanceRetrieval) -> None:
@@ -184,6 +194,35 @@ class _Checker:
         for name, text in [("takeaway", self.draft.takeaway), *self._texts()]:
             if states_conclusion(text):
                 self._fail(f"{name} states a conclusion the AI may not draw")
+            if not self._peer_comparison_matches(text):
+                self._fail(f"{name} contradicts the signed amount_vs_peer_avg_pct comparison")
+
+    def _peer_comparison_matches(self, text: str) -> bool:
+        delta = self.pack.peer_amount_delta
+        for match in _PEER_COMPARISON.finditer(text):
+            relation = match["relation"].lower().replace("-", " ")
+            amount = match["amount"]
+            if (relation == "of" and amount is None) or _is_conditional(text, match.start()):
+                continue
+            if delta is None or relation == "of":
+                return False
+            matches = {
+                "above": delta > 0,
+                "higher than": delta > 0,
+                "below": delta < 0,
+                "lower than": delta < 0,
+                "at": delta == 0,
+                "equal to": delta == 0,
+                "near": abs(delta) < PEER_AMOUNT_CUTOFF.watch,
+                "close to": abs(delta) < PEER_AMOUNT_CUTOFF.watch,
+            }[relation]
+            magnitude_matches = amount is None or Decimal(amount.replace(",", "")) == Decimal(
+                str(abs(delta))
+            )
+            negated = _NEGATED.search(text[: match.start()]) is not None
+            if (matches and magnitude_matches) == negated:
+                return False
+        return True
 
     def _evidence_id(self, where: str, citation_id: str) -> None:
         kind = self._kind(where, citation_id)

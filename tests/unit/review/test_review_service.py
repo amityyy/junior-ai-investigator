@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from investigator.review import (
     StaleAssessmentError,
     build_records_request,
 )
+from investigator.review.repository import ReviewWriter
 from investigator.storage.sqlite import connect, migrate
 from tests.support import EventLog, WorkspaceFixtureReader
 
@@ -87,6 +89,52 @@ def test_saved_decisions_cannot_be_edited_or_deleted(
             connection.execute("UPDATE case_dispositions SET status = 'no_further_siu_work'")
         with pytest.raises(sqlite3.DatabaseError, match="append-only"):
             connection.execute("DELETE FROM case_dispositions")
+
+
+def test_closure_uses_the_current_assessment_after_taking_the_write_lock(
+    database: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = WorkspaceFixtureReader()
+    before = reader.get_case("C9004", LIVE_OFF)
+    summary = before.current_assessment
+    ref = summary.ref
+    new_ref = ref.model_copy(update={"version": 3, "assessment_id": "asm_C9004_v3_d4d4d4d4d4d4"})
+    after = before.model_copy(
+        update={"current_assessment": summary.model_copy(update={"ref": new_ref})}
+    )
+    current = before
+    repository = SqliteReviewRepository(database)
+    write = repository.write
+
+    @contextmanager
+    def write_after_reassessment() -> Iterator[ReviewWriter]:
+        nonlocal current
+        current = after
+        with write() as writer:
+            yield writer
+
+    monkeypatch.setattr(repository, "write", write_after_reassessment)
+    service = ReviewService(
+        lambda _: current,
+        lambda case_id, assessment_id: (
+            reader.get_assessment(case_id, assessment_id, LIVE_OFF).assessment
+        ),
+        repository,
+    )
+
+    with pytest.raises(StaleAssessmentError) as rejected:
+        service.decide(
+            "C9004",
+            DispositionRequest(
+                expected_assessment_id=ref.assessment_id,
+                status=ReviewStatus.NO_FURTHER_SIU_WORK,
+                reason="Checked the evidence shown.",
+                source=DispositionSource.QUICK_REVIEW,
+                confirmed=True,
+            ),
+        )
+    assert rejected.value.current == new_ref.assessment_id
+    assert repository.dispositions("C9004") == []
 
 
 def test_lane_moves_and_saved_drafts_cannot_be_deleted(

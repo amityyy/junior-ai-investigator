@@ -1,5 +1,6 @@
 {
  "format_version": 1,
+ "editorial_review": "peer_delta",
  "batch": {
   "batch_id": "batch_20261210T052810Z_30a919fe",
   "provenance": "replay",
@@ -2827,10 +2828,10 @@
   {
    "summary": {
     "ref": {
-     "assessment_id": "asm_C1005_v1_c885c28820b9",
+     "assessment_id": "asm_C1005_v1_a92ee21f1d92",
      "case_id": "C1005",
      "version": 1,
-     "digest": "c885c28820b9229fa3389dc9677d4d5436a3eeea79c253b95a1ff8f94064c395",
+     "digest": "a92ee21f1d927031a2e7d6d3df3270a1b5ca328046a3af4a7a9b2f6c4dcd9303",
      "kind": "ai_draft",
      "created_at": "2026-12-10T05:28:10Z"
     },
@@ -2911,12 +2912,12 @@
     "triage_call": "likely_false_positive",
     "risk_level": "low",
     "confidence": "high",
-    "confidence_reason": "The claim is low-dollar relative to peers, has no duplicate or overlap flags, and the adult day setting makes distance and weekend patterns less concerning. No data checks are available to validate further.",
+    "confidence_reason": "The claim is close to the peer average, has no duplicate or overlap flags, and the adult day setting makes distance and weekend patterns less concerning. No data checks are available to validate further.",
     "signal_weighting": [
      {
       "signal": "amount_vs_peer_avg_pct",
       "weight": "discounted",
-      "reason": "Amount is far below peer average, which argues against an unusual billing spike.",
+      "reason": "Billing is 2% above the peer average, too small a difference to suggest a billing spike on its own.",
       "evidence_ids": [
        "E:C1005:amount_vs_peer_avg_pct",
        "E:C1005:claim_amount_usd",
@@ -2994,7 +2995,7 @@
      },
      {
       "kind": "legitimate",
-      "explanation": "The low amount may reflect normal partial-day attendance or a modest care schedule, not a billing issue.",
+      "explanation": "The amount may reflect normal partial-day attendance or a modest care schedule, not a billing issue.",
       "evidence_for": [
        "E:C1005:claim_amount_usd",
        "E:C1005:weekly_visit_frequency",
@@ -3010,7 +3011,7 @@
      }
     ],
     "case_for": {
-     "text": "There is little to suggest an urgent issue: no duplicate billing, no overlap, no shared contact, and the billed amount is far below peer average.",
+     "text": "There is little to suggest an urgent issue: no duplicate billing, no overlap, no shared contact, and the billed amount is close to the peer average.",
      "evidence_ids": [
       "E:C1005:duplicate_service_billed",
       "E:C1005:service_overlap_other_provider",
@@ -3035,7 +3036,7 @@
       ]
      },
      {
-      "text": "Billing is well below peer average and not round-dollar heavy.",
+      "text": "Billing is 2% above the peer average and not round-dollar heavy.",
       "evidence_ids": [
        "E:C1005:amount_vs_peer_avg_pct",
        "E:C1005:round_dollar_billing_ratio"
@@ -3115,7 +3116,7 @@
     },
     {
      "finding_id": "f2",
-     "text": "Billing is well below peer average and not round-dollar heavy.",
+     "text": "Billing is 2% above the peer average and not round-dollar heavy.",
      "evidence": [
       {
        "citation_id": "E:C1005:amount_vs_peer_avg_pct",
@@ -3516,10 +3517,10 @@
   {
    "summary": {
     "ref": {
-     "assessment_id": "asm_C1006_v1_3520726bd0a7",
+     "assessment_id": "asm_C1006_v1_5a20563d4dc0",
      "case_id": "C1006",
      "version": 1,
-     "digest": "3520726bd0a73f7841f4ce95aa407309355f27b634a5be13660764388d84910e",
+     "digest": "5a20563d4dc0a61e30d5a6287f8bf1626d3ffc7f1c50c61b33d4f7512939d7c2",
      "kind": "ai_draft",
      "created_at": "2026-12-10T05:28:10Z"
     },
@@ -3665,7 +3666,7 @@
      {
       "signal": "amount_vs_peer_avg_pct",
       "weight": "supports",
-      "reason": "Lower-than-peer amount is not itself suspicious, but it does not offset the other pattern signals.",
+      "reason": "Billing is 57% above the peer average and supports checking billed quantities and rates; the comparison alone does not establish misuse.",
       "evidence_ids": [
        "E:C1006:amount_vs_peer_avg_pct"
       ]
@@ -3747,7 +3748,7 @@
      ]
     },
     "case_against": {
-     "text": "This is in-home care, where frequent visits and shared office contact can be ordinary, and distance is less probative without service-location records. The claim amount is also below the peer average marker.",
+     "text": "This is in-home care, where frequent visits and shared office contact can be ordinary, and distance is less probative without service-location records.",
      "evidence_ids": [
       "E:C1006:care_type",
       "E:C1006:member_provider_distance_miles",
@@ -4310,10 +4311,10 @@
   {
    "summary": {
     "ref": {
-     "assessment_id": "asm_C1007_v1_a62c54e7f0b2",
+     "assessment_id": "asm_C1007_v1_257f91365f30",
      "case_id": "C1007",
      "version": 1,
-     "digest": "a62c54e7f0b29ad5108ecb7c850196b6e4448329e6db9b12ce0fe91fcb2de4bb",
+     "digest": "257f91365f30466d5fc3654df5431642e677bb8f1376f2b127ed550fbe37fbaa",
      "kind": "ai_draft",
      "created_at": "2026-12-10T05:28:10Z"
     },
@@ -4388,7 +4389,7 @@
     "triage_call": "likely_false_positive",
     "risk_level": "low",
     "confidence": "high",
-    "confidence_reason": "The main signals point away from concern: no duplicate billing, no overlap with another provider, modest claim amount, and billing well below peer average. Distance is only context in residential assisted living, so it adds little.",
+    "confidence_reason": "The main signals point away from concern: no duplicate billing, no overlap with another provider, modest claim amount, and billing close to the peer average. Distance is only context in residential assisted living, so it adds little.",
     "signal_weighting": [
      {
       "signal": "duplicate_service_billed",
@@ -4409,7 +4410,7 @@
      {
       "signal": "amount_vs_peer_avg_pct",
       "weight": "discounted",
-      "reason": "Amount is only 2% of peer average, not elevated.",
+      "reason": "Billing is 2% above the peer average, below the prototype watch threshold.",
       "evidence_ids": [
        "E:C1007:amount_vs_peer_avg_pct"
       ]
@@ -4491,7 +4492,7 @@
      ]
     },
     "case_against": {
-     "text": "Core concern flags are absent: no duplicate service, no other-provider overlap, and the billed amount is far below peer average.",
+     "text": "Core concern flags are absent: no duplicate service, no other-provider overlap, and the billed amount is close to the peer average.",
      "evidence_ids": [
       "E:C1007:duplicate_service_billed",
       "E:C1007:service_overlap_other_provider",
@@ -4513,7 +4514,7 @@
       ]
      },
      {
-      "text": "The billed amount is well below peer average.",
+      "text": "Billing is 2% above the peer average, below the prototype watch threshold.",
       "evidence_ids": [
        "E:C1007:amount_vs_peer_avg_pct"
       ]
@@ -4592,7 +4593,7 @@
     },
     {
      "finding_id": "f3",
-     "text": "The billed amount is well below peer average.",
+     "text": "Billing is 2% above the peer average, below the prototype watch threshold.",
      "evidence": [
       {
        "citation_id": "E:C1007:amount_vs_peer_avg_pct",
@@ -15718,10 +15719,10 @@
   {
    "summary": {
     "ref": {
-     "assessment_id": "asm_C1023_v1_6a64a84bd108",
+     "assessment_id": "asm_C1023_v1_3637756dda23",
      "case_id": "C1023",
      "version": 1,
-     "digest": "6a64a84bd1085b8173aee6ec4203749bad49ca3dee2cd3236f7418691bc0d14e",
+     "digest": "3637756dda234b453cbfc05e5471d141cc9543680a00e5ef183873cd5d7e8ba4",
      "kind": "ai_draft",
      "created_at": "2026-12-10T05:28:10Z"
     },
@@ -15847,7 +15848,7 @@
      {
       "signal": "amount_vs_peer_avg_pct",
       "weight": "supports",
-      "reason": "Billing is below peer average, so this does not point to overbilling by itself.",
+      "reason": "Billing is 43% above the peer average; compare rates and quantities before inferring overbilling.",
       "evidence_ids": [
        "E:C1023:amount_vs_peer_avg_pct"
       ]
@@ -15907,7 +15908,7 @@
      },
      {
       "kind": "legitimate",
-      "explanation": "The claim amount may simply reflect the service mix or a flat-rate arrangement, especially since the billed amount is below peer average.",
+      "explanation": "The claim amount may simply reflect the service mix or a flat-rate arrangement, even though billing is above the peer average.",
       "evidence_for": [
        "E:C1023:amount_vs_peer_avg_pct",
        "E:C1023:recent_policy_change_flag"
@@ -15931,7 +15932,7 @@
      ]
     },
     "case_against": {
-     "text": "The member is in assisted living, the amount is below peer average, and there is no duplicate-service flag. Distance is less persuasive in residential care.",
+     "text": "The member is in assisted living and there is no duplicate-service flag. Distance is less persuasive in residential care.",
      "evidence_ids": [
       "E:C1023:care_type",
       "E:C1023:amount_vs_peer_avg_pct",
@@ -15956,7 +15957,7 @@
       ]
      },
      {
-      "text": "The billed amount is below peer average, so price alone does not drive concern.",
+      "text": "Billing is 43% above the peer average; price alone does not establish improper billing.",
       "evidence_ids": [
        "E:C1023:amount_vs_peer_avg_pct"
       ]
@@ -16063,7 +16064,7 @@
     },
     {
      "finding_id": "f3",
-     "text": "The billed amount is below peer average, so price alone does not drive concern.",
+     "text": "Billing is 43% above the peer average; price alone does not establish improper billing.",
      "evidence": [
       {
        "citation_id": "E:C1023:amount_vs_peer_avg_pct",
@@ -16466,10 +16467,10 @@
   {
    "summary": {
     "ref": {
-     "assessment_id": "asm_C1024_v1_30f343f206ca",
+     "assessment_id": "asm_C1024_v1_5cae372a32bc",
      "case_id": "C1024",
      "version": 1,
-     "digest": "30f343f206ca5d1a04a5d05a3047bd8e0d45f9f19a17838f0f0e008f000a7df8",
+     "digest": "5cae372a32bc75afc6716f667abcb25c9774c1dfbf694646476781f93c75e4ae",
      "kind": "ai_draft",
      "created_at": "2026-12-10T05:28:10Z"
     },
@@ -16616,7 +16617,7 @@
      {
       "signal": "amount_vs_peer_avg_pct",
       "weight": "supports",
-      "reason": "Amount is near peer average, so it does not independently drive concern.",
+      "reason": "Billing is 98% above the peer average. This supports checking rates and quantities but does not by itself establish inappropriate billing.",
       "evidence_ids": [
        "E:C1024:amount_vs_peer_avg_pct"
       ]
@@ -16704,7 +16705,7 @@
      ]
     },
     "case_against": {
-     "text": "The amount is close to peer average, the care is residential SNF, and some signals can have benign explanations such as facility contact details or routine weekend care.",
+     "text": "In residential skilled nursing, some signals can have benign explanations such as facility contact details or routine weekend care.",
      "evidence_ids": [
       "E:C1024:amount_vs_peer_avg_pct",
       "E:C1024:care_type",
@@ -29705,10 +29706,10 @@
   {
    "summary": {
     "ref": {
-     "assessment_id": "asm_C1042_v1_9d4533debc9b",
+     "assessment_id": "asm_C1042_v1_541f0cbc3ba8",
      "case_id": "C1042",
      "version": 1,
-     "digest": "9d4533debc9b5a2dd0f16dead636a383986be70d892aaed708f4a6b0d0f4d8c8",
+     "digest": "541f0cbc3ba88d8a4c8e03694bf8412776b24833f2545ed7312e1d59d42f53a3",
      "kind": "ai_draft",
      "created_at": "2026-12-10T05:28:10Z"
     },
@@ -29836,7 +29837,7 @@
      {
       "signal": "amount_vs_peer_avg_pct",
       "weight": "supports",
-      "reason": "Lower-than-peer billing is a pattern to review, but by itself it can reflect a lighter service mix or flat-rate pricing.",
+      "reason": "Billing is 44% above the peer average. A different service mix or flat-rate pricing could explain it, so check the quantities and agreed rate.",
       "evidence_ids": [
        "E:C1042:amount_vs_peer_avg_pct",
        "E:C1042:claim_amount_usd"
@@ -29940,7 +29941,7 @@
       ]
      },
      {
-      "text": "Billing sits below peer average and shows a high round-dollar ratio, which can be legitimate but deserves rate review.",
+      "text": "Billing is 44% above the peer average and shows a high round-dollar ratio; both warrant checking the agreed rate and billed quantities.",
       "evidence_ids": [
        "E:C1042:amount_vs_peer_avg_pct",
        "E:C1042:round_dollar_billing_ratio"
@@ -29999,7 +30000,7 @@
       "observation_id": "E:C1042:amount_vs_peer_avg_pct",
       "passage_id": "K:cms-mln-improper-payment-causes",
       "affects": "explanation",
-      "effect": "Lower-than-peer billing can reflect routine error or service mix, so compare with the agreement before treating it as concerning."
+      "effect": "Higher-than-peer billing can reflect service mix or agreed rates, so compare with the agreement before treating it as improper."
      }
     ],
     "guidance_not_used_reason": null
@@ -30032,7 +30033,7 @@
     },
     {
      "finding_id": "f2",
-     "text": "Billing sits below peer average and shows a high round-dollar ratio, which can be legitimate but deserves rate review.",
+     "text": "Billing is 44% above the peer average and shows a high round-dollar ratio; both warrant checking the agreed rate and billed quantities.",
      "evidence": [
       {
        "citation_id": "E:C1042:amount_vs_peer_avg_pct",

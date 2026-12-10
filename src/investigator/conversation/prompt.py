@@ -6,14 +6,15 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from investigator.assessments.prompt import PEER_AMOUNT_INSTRUCTION
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.conversation import ChatMessage, MessageRole
 
-CHAT_PROMPT_VERSION = "2026-12-10.1"
+CHAT_PROMPT_VERSION = "2026-12-10.2"
 # Four completed exchanges keep context without resending the whole thread.
 RECENT_EXCHANGES = 4
 
-CHAT_INSTRUCTIONS = """\
+CHAT_INSTRUCTIONS = f"""\
 You help an insurance special investigations unit investigator discuss one flagged long-term
 care case. You explain and reason; the investigator decides. You cannot change the case status,
 record a decision, draft documents, or read any other case.
@@ -42,8 +43,7 @@ Rules:
 - message: plain language, under 1200 characters.
 
 Reading the data:
-- amount_vs_peer_avg_pct is the percent ABOVE (+) or BELOW (-) the peer average: 143 means 143%
-  above, about 2.4 times the average; -8 means 8% below. Never call it "143% of the average".
+{PEER_AMOUNT_INSTRUCTION.rstrip()}
 - Confidence is confidence in the triage recommendation, not a probability of fraud.
 - Flags can be correlated (duplicate billing and service overlap often come from one billing
   error), so do not count them as independent proof.

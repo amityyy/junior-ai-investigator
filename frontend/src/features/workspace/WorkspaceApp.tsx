@@ -25,7 +25,9 @@ function QueueScreens({
     return <ErrorNotice error={resource.error} title="Cannot load the queue" onRetry={reload} />
   }
   if (route.view === 'queue') return <QueueView queue={resource.data} filter={route.filter} />
-  if (route.view === 'quick-review') return <QuickReview client={client} queue={resource.data} />
+  if (route.view === 'quick-review') {
+    return <QuickReview client={client} queue={resource.data} onRefreshQueue={reload} />
+  }
   return <MorningBriefing queue={resource.data} />
 }
 

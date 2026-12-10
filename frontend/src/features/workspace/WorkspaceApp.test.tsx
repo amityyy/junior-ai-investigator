@@ -383,6 +383,41 @@ describe('QuickReview', () => {
     expect(screen.getByText('No cases are waiting in Quick review.')).toBeInTheDocument()
   })
 
+  it('refreshes the queue when a newer assessment makes a quick-review write stale', async () => {
+    go('#/quick-review')
+    const getQueue = vi.fn().mockResolvedValueOnce(queue).mockResolvedValue({
+      ...queue,
+      items: queue.items.map((item) =>
+        item.case_id === 'C9004' ? { ...item, lane: 'priority_review' } : item,
+      ),
+    })
+    const decideCase = vi.fn().mockRejectedValue(
+      new ApiRequestError({
+        code: 'stale_assessment',
+        message: 'A newer version exists.',
+        status: 409,
+        requestId: null,
+        retryable: false,
+      }),
+    )
+    render(
+      <WorkspaceApp
+        client={stubApiClient({
+          getQueue,
+          getReview: vi.fn().mockResolvedValue(eligible),
+          getAssessment: vi.fn().mockResolvedValue(quickAssessment),
+          decideCase,
+        })}
+      />,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm: no further SIU work' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh the case' }))
+
+    expect(await screen.findByText('No cases are waiting in Quick review.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm: no further SIU work' })).not.toBeInTheDocument()
+  })
+
   it('moves a case to Verify next only with a reason', async () => {
     go('#/quick-review')
     const moveToVerifyNext = vi.fn().mockResolvedValue({})
