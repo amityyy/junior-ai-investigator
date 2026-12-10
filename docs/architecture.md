@@ -72,7 +72,8 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client; `tests/unit/<feature>/` mirrors a feature package | Each PR | Implemented |
 | `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case; `knowledge/` holds a synthetic bundle with deterministic vectors | Each PR | Implemented |
 | `tests/builders.py` | Builders for synthetic referral rows, CSV bytes, PDFs and images | PR #2, PR #4 | Implemented |
-| `docs/` | Design plan, PR handoffs, this guide and decision records | Everyone | Implemented |
+| `docs/` | Design plan, PR handoffs, this guide, the feature and command [reference](reference.md) and decision records | Everyone | Implemented |
+| `scripts/start.py`, `AGENTS.md`, `.env.example` | Standard-library launcher that sets up, loads the replay and serves the app; run instructions for coding agents; the git-ignored `.env` template for the key | Reviewer start | Implemented |
 
 `data/sample_cases.csv`, the supplied 50-case file, is committed: the assignment states it is synthetic. `data/demo/` holds the SYNTHETIC walkthrough PDFs from `demo-documents`.
 
@@ -173,7 +174,7 @@ POST /api/cases/{case}/reassessments {expected_assessment_id}
 
 ## Event log
 
-Services record what the AI decided and what the investigator did as structured events, written with `log_event(logger, "area.what_happened", **fields)` from `investigator.logging_config`. The README lists the events.
+Services record what the AI decided and what the investigator did as structured events, written with `log_event(logger, "area.what_happened", **fields)` from `investigator.logging_config`. The [reference](reference.md#read-the-event-log) lists the events.
 
 - **Same line format as the access log:** events carry the request ID, so one browser action can be followed from the access line to the review or chat event it caused.
 - **Field names are checked:** fields named like free text, secrets or files (`text`, `note`, `message`, `key`, `file_name` and similar) and non-scalar values are dropped and listed in `dropped_fields`, unless the name ends in `_id`, `_ids` or `_count`. Logging never raises, so it cannot fail a request.
@@ -204,6 +205,6 @@ Add a file instead of editing a shared registry:
 | An API shape | `src/investigator/contracts/<feature>.py`, exported from `contracts/__init__.py` |
 | A UI feature | `frontend/src/features/<feature>/` |
 | A test resource | Use the `postgres_url`, `supplied_referrals_csv` or `live_model` fixture with its marker |
-| A logged event | Call `log_event` in the service with IDs, labels and counts; assert it with the `log_events` fixture and add it to the README event table |
+| A logged event | Call `log_event` in the service with IDs, labels and counts; assert it with the `log_events` fixture and add it to the event table in [docs/reference.md](reference.md#read-the-event-log) |
 | A collaborator routes need | A keyword argument on `create_app` with a production default, stored on `app.state` and exposed in `api/dependencies.py`. Reuse `referral_reader` and `document_store` rather than adding parallel ones. |
 | An `ApiClient` method | Add it to `frontend/src/api/client.ts` and to `stubApiClient` in `frontend/src/test/apiClient.ts`, so existing tests keep compiling |

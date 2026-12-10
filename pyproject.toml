@@ -58,6 +58,8 @@ ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# The launcher runs fixed commands from resolved paths and opens only https or 127.0.0.1 URLs.
+"scripts/start.py" = ["S310", "S603"]
 
 [tool.mypy]
 python_version = "3.11"
