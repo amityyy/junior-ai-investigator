@@ -1,0 +1,129 @@
+{
+  "batch": {
+    "ai_draft_count": 3,
+    "batch_id": "fixture_batch_1",
+    "case_count": 4,
+    "generated_at": "2026-01-15T08:00:00Z",
+    "model": null,
+    "provenance": "fixture",
+    "rules_only_fallback_count": 1
+  },
+  "care_type": "Home Health Aide",
+  "case_id": "C9002",
+  "claim_number": "LTC-9000001",
+  "current_assessment": {
+    "citations": [
+      {
+        "case_id": "C9002",
+        "citation_id": "E:C9002:duplicate_service_billed",
+        "kind": "E",
+        "label": "Duplicate service billed: yes"
+      },
+      {
+        "case_id": null,
+        "citation_id": "K:cms-duplicate-claims-0091.description.p1",
+        "kind": "K",
+        "label": "CMS: Duplicate claims, description"
+      }
+    ],
+    "confidence": "medium",
+    "fallback_reason": null,
+    "first_step": "FIXTURE: Verify why claim number LTC-9000001 appears on two referrals.",
+    "ref": {
+      "assessment_id": "asm_C9002_v1_b2b2b2b2b2b2",
+      "case_id": "C9002",
+      "created_at": "2026-01-15T08:00:00Z",
+      "digest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "kind": "ai_draft",
+      "version": 1
+    },
+    "risk_level": "moderate",
+    "takeaway": "FIXTURE, not an AI assessment: a correction and a duplicate payment both fit so far.",
+    "triage_call": "needs_verification"
+  },
+  "evidence": [
+    {
+      "citation": {
+        "case_id": "C9002",
+        "citation_id": "E:C9002:duplicate_service_billed",
+        "kind": "E",
+        "label": "Duplicate service billed"
+      },
+      "label": "Duplicate service billed",
+      "value": true,
+      "value_status": "present"
+    },
+    {
+      "citation": {
+        "case_id": "C9002",
+        "citation_id": "E:C9002:weekly_visit_frequency",
+        "kind": "E",
+        "label": "Weekly visit frequency"
+      },
+      "label": "Weekly visit frequency",
+      "value": 9,
+      "value_status": "present"
+    },
+    {
+      "citation": {
+        "case_id": "C9002",
+        "citation_id": "E:C9002:amount_vs_peer_avg_pct",
+        "kind": "E",
+        "label": "Billing compared with peers"
+      },
+      "label": "Billing compared with peers (%)",
+      "value": null,
+      "value_status": "missing"
+    }
+  ],
+  "holds": [
+    {
+      "code": "shared_claim_number",
+      "message": "Claim number LTC-9000001 also appears on C9003.",
+      "related_case_ids": ["C9003"]
+    },
+    {
+      "code": "missing_required_input",
+      "message": "Billing compared with peers is missing; check it before closing.",
+      "related_case_ids": []
+    }
+  ],
+  "lane": "verify_next",
+  "live_ai": {
+    "enabled": false,
+    "model": null,
+    "reason_code": "missing_api_key"
+  },
+  "review_status": "awaiting_evidence",
+  "rule_baseline_risk": "uncertain",
+  "sources": [
+    {
+      "display_name": "Referral file",
+      "kind": "referrals",
+      "reason_code": null,
+      "source_id": "referral_csv",
+      "status": "available"
+    },
+    {
+      "display_name": "Investigator uploads",
+      "kind": "documents",
+      "reason_code": "not_supplied",
+      "source_id": "investigator_upload",
+      "status": "unavailable"
+    },
+    {
+      "display_name": "Payment records",
+      "kind": "payments",
+      "reason_code": "not_connected",
+      "source_id": "payments",
+      "status": "unavailable"
+    },
+    {
+      "display_name": "Public guidance",
+      "kind": "public_guidance",
+      "reason_code": null,
+      "source_id": "public_guidance",
+      "status": "available"
+    }
+  ]
+}

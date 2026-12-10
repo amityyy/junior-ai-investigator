@@ -1,0 +1,22 @@
+{
+  "app_version": "0.1.0",
+  "assessments": {
+    "data": {
+      "ai_draft_count": 3,
+      "batch_id": "fixture_batch_1",
+      "case_count": 4,
+      "generated_at": "2026-01-15T08:00:00Z",
+      "model": null,
+      "provenance": "fixture",
+      "rules_only_fallback_count": 1
+    },
+    "reason_code": null,
+    "source_id": "assessment_batch",
+    "status": "available"
+  },
+  "live_ai": {
+    "enabled": false,
+    "model": null,
+    "reason_code": "missing_api_key"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": "stale_assessment",
+    "details": {
+      "current_assessment_id": "asm_C9002_v2_e5e5e5e5e5e5",
+      "expected_assessment_id": "asm_C9002_v1_b2b2b2b2b2b2"
+    },
+    "field_issues": [],
+    "message": "The case changed since you opened it. Refresh and try again.",
+    "request_id": "req_0123456789abcdef0123456789abcdef",
+    "retryable": false
+  }
+}

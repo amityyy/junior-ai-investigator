@@ -1,0 +1,6 @@
+-r requirements.txt
+# Starlette 1.10's TestClient uses httpx2; plain httpx is deprecated there.
+httpx2==2.17.0
+mypy==2.4.1
+pytest==9.2.0
+ruff==0.17.6

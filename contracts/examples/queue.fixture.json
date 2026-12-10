@@ -1,0 +1,175 @@
+{
+  "batch": {
+    "ai_draft_count": 3,
+    "batch_id": "fixture_batch_1",
+    "case_count": 4,
+    "generated_at": "2026-01-15T08:00:00Z",
+    "model": null,
+    "provenance": "fixture",
+    "rules_only_fallback_count": 1
+  },
+  "items": [
+    {
+      "assessment": {
+        "citations": [
+          {
+            "case_id": "C9001",
+            "citation_id": "E:C9001:duplicate_service_billed",
+            "kind": "E",
+            "label": "Duplicate service billed: yes"
+          },
+          {
+            "case_id": "C9001",
+            "citation_id": "E:C9001:weekly_visit_frequency",
+            "kind": "E",
+            "label": "Weekly visits: 14"
+          }
+        ],
+        "confidence": "high",
+        "fallback_reason": null,
+        "first_step": "FIXTURE: Compare the billed service lines with the payment history.",
+        "ref": {
+          "assessment_id": "asm_C9001_v1_a1a1a1a1a1a1",
+          "case_id": "C9001",
+          "created_at": "2026-01-15T08:00:00Z",
+          "digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "kind": "ai_draft",
+          "version": 1
+        },
+        "risk_level": "high",
+        "takeaway": "FIXTURE, not an AI assessment: billing-integrity flags appear with elevated weekly visits.",
+        "triage_call": "likely_genuine_concern"
+      },
+      "care_type": "In-Home Care",
+      "case_id": "C9001",
+      "claim_amount_cents": 3200000,
+      "holds": [],
+      "lane": "priority_review",
+      "pattern_tags": ["All four flags"],
+      "review_status": "not_started",
+      "rule_baseline_risk": "high"
+    },
+    {
+      "assessment": {
+        "citations": [
+          {
+            "case_id": "C9002",
+            "citation_id": "E:C9002:duplicate_service_billed",
+            "kind": "E",
+            "label": "Duplicate service billed: yes"
+          }
+        ],
+        "confidence": "medium",
+        "fallback_reason": null,
+        "first_step": "FIXTURE: Verify why claim number LTC-9000001 appears on two referrals.",
+        "ref": {
+          "assessment_id": "asm_C9002_v1_b2b2b2b2b2b2",
+          "case_id": "C9002",
+          "created_at": "2026-01-15T08:00:00Z",
+          "digest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "kind": "ai_draft",
+          "version": 1
+        },
+        "risk_level": "moderate",
+        "takeaway": "FIXTURE, not an AI assessment: a correction and a duplicate payment both fit so far.",
+        "triage_call": "needs_verification"
+      },
+      "care_type": "Home Health Aide",
+      "case_id": "C9002",
+      "claim_amount_cents": 1450000,
+      "holds": [
+        {
+          "code": "shared_claim_number",
+          "message": "Claim number LTC-9000001 also appears on C9003.",
+          "related_case_ids": ["C9003"]
+        },
+        {
+          "code": "missing_required_input",
+          "message": "Billing compared with peers is missing; check it before closing.",
+          "related_case_ids": []
+        }
+      ],
+      "lane": "verify_next",
+      "pattern_tags": [],
+      "review_status": "awaiting_evidence",
+      "rule_baseline_risk": "uncertain"
+    },
+    {
+      "assessment": {
+        "citations": [],
+        "confidence": null,
+        "fallback_reason": "invalid_model_output",
+        "first_step": "FIXTURE: Verify why claim number LTC-9000001 appears on two referrals.",
+        "ref": {
+          "assessment_id": "asm_C9003_v1_c3c3c3c3c3c3",
+          "case_id": "C9003",
+          "created_at": "2026-01-15T08:00:00Z",
+          "digest": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+          "kind": "rules_only_fallback",
+          "version": 1
+        },
+        "risk_level": "low",
+        "takeaway": "FIXTURE rules-only fallback: no strong pattern in the supplied signals.",
+        "triage_call": null
+      },
+      "care_type": "Adult Day Care",
+      "case_id": "C9003",
+      "claim_amount_cents": 595000,
+      "holds": [
+        {
+          "code": "shared_claim_number",
+          "message": "Claim number LTC-9000001 also appears on C9002.",
+          "related_case_ids": ["C9002"]
+        }
+      ],
+      "lane": "verify_next",
+      "pattern_tags": [],
+      "review_status": "not_started",
+      "rule_baseline_risk": "low"
+    },
+    {
+      "assessment": {
+        "citations": [
+          {
+            "case_id": "C9004",
+            "citation_id": "E:C9004:amount_vs_peer_avg_pct",
+            "kind": "E",
+            "label": "Billing vs. peers: -7%"
+          }
+        ],
+        "confidence": "high",
+        "fallback_reason": null,
+        "first_step": null,
+        "ref": {
+          "assessment_id": "asm_C9004_v2_d4d4d4d4d4d4",
+          "case_id": "C9004",
+          "created_at": "2026-01-15T09:30:00Z",
+          "digest": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+          "kind": "ai_draft",
+          "version": 2
+        },
+        "risk_level": "low",
+        "takeaway": "FIXTURE, not an AI assessment: no strong pattern in the supplied signals.",
+        "triage_call": "likely_false_positive"
+      },
+      "care_type": "Assisted Living",
+      "case_id": "C9004",
+      "claim_amount_cents": 410000,
+      "holds": [],
+      "lane": "quick_review",
+      "pattern_tags": [],
+      "review_status": "no_further_siu_work",
+      "rule_baseline_risk": "low"
+    }
+  ],
+  "lane_counts": [
+    { "count": 1, "lane": "priority_review" },
+    { "count": 2, "lane": "verify_next" },
+    { "count": 1, "lane": "quick_review" }
+  ],
+  "live_ai": {
+    "enabled": false,
+    "model": null,
+    "reason_code": "missing_api_key"
+  }
+}
