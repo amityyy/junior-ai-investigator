@@ -376,6 +376,61 @@
         "title": "AssessmentRef",
         "type": "object"
       },
+      "AssessmentSnapshot": {
+        "additionalProperties": false,
+        "description": "The AI's original call, kept with the decision so later versions cannot rewrite it.",
+        "properties": {
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "first_step": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Step"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssessmentKind"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "triage_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriageCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "assessment_id",
+          "digest",
+          "kind",
+          "risk_level",
+          "triage_call",
+          "first_step"
+        ],
+        "title": "AssessmentSnapshot",
+        "type": "object"
+      },
       "AssessmentSummary": {
         "additionalProperties": false,
         "description": "The part of an assessment shown in the queue and at the top of a case.",
@@ -868,6 +923,132 @@
         "title": "CaseHold",
         "type": "object"
       },
+      "CaseNote": {
+        "additionalProperties": false,
+        "description": "An investigator's report. It is never evidence that clears a flag.",
+        "properties": {
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "author": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Author",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "citation_id": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Citation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "note_id": {
+            "pattern": "^note-[1-9][0-9]{0,5}$",
+            "title": "Note Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id",
+          "citation_id",
+          "case_id",
+          "text",
+          "assessment_id",
+          "author",
+          "created_at"
+        ],
+        "title": "CaseNote",
+        "type": "object"
+      },
+      "CaseReview": {
+        "additionalProperties": false,
+        "description": "Everything the review forms need. Newest first.",
+        "properties": {
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "closure": {
+            "$ref": "#/components/schemas/ClosureEligibility"
+          },
+          "current_assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Current Assessment Id",
+            "type": "string"
+          },
+          "dispositions": {
+            "items": {
+              "$ref": "#/components/schemas/DispositionRecord"
+            },
+            "title": "Dispositions",
+            "type": "array"
+          },
+          "finding_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/FindingDecision"
+            },
+            "maxItems": 9,
+            "title": "Finding Decisions",
+            "type": "array"
+          },
+          "lane_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaneOverride"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/CaseNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "quick_review_eligible": {
+            "title": "Quick Review Eligible",
+            "type": "boolean"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          }
+        },
+        "required": [
+          "case_id",
+          "review_status",
+          "current_assessment_id",
+          "closure",
+          "quick_review_eligible",
+          "lane_override",
+          "dispositions",
+          "notes",
+          "finding_decisions"
+        ],
+        "title": "CaseReview",
+        "type": "object"
+      },
       "CitationKind": {
         "enum": [
           "E",
@@ -967,6 +1148,30 @@
         "title": "CitationResolution",
         "type": "object"
       },
+      "ClosureEligibility": {
+        "additionalProperties": false,
+        "description": "Whether ``no_further_siu_work`` can be saved, decided by the backend's safety limits.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "blocking_holds": {
+            "items": {
+              "$ref": "#/components/schemas/CaseHold"
+            },
+            "maxItems": 10,
+            "title": "Blocking Holds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "blocking_holds"
+        ],
+        "title": "ClosureEligibility",
+        "type": "object"
+      },
       "Confidence": {
         "enum": [
           "low",
@@ -974,6 +1179,109 @@
           "high"
         ],
         "title": "Confidence",
+        "type": "string"
+      },
+      "DispositionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/AssessmentSnapshot"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Decided By",
+            "type": "string"
+          },
+          "disposition_id": {
+            "pattern": "^disp-[1-9][0-9]{0,5}$",
+            "title": "Disposition Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "second_look": {
+            "title": "Second Look",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DispositionSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          }
+        },
+        "required": [
+          "disposition_id",
+          "case_id",
+          "status",
+          "reason",
+          "source",
+          "second_look",
+          "assessment",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "DispositionRecord",
+        "type": "object"
+      },
+      "DispositionRequest": {
+        "additionalProperties": false,
+        "description": "Names the assessment the investigator saw, so a decision never lands on a newer one.",
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Expected Assessment Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DispositionSource",
+            "default": "case_detail"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          }
+        },
+        "required": [
+          "expected_assessment_id",
+          "status",
+          "reason"
+        ],
+        "title": "DispositionRequest",
+        "type": "object"
+      },
+      "DispositionSource": {
+        "description": "Which screen saved the decision. Both save the same record.",
+        "enum": [
+          "case_detail",
+          "quick_review"
+        ],
+        "title": "DispositionSource",
         "type": "string"
       },
       "DocumentCategory": {
@@ -1433,6 +1741,7 @@
           "payload_too_large",
           "upload_rejected",
           "stale_assessment",
+          "review_blocked",
           "assessments_not_ready",
           "referrals_unavailable",
           "live_ai_unavailable",
@@ -1544,6 +1853,119 @@
         ],
         "title": "FieldIssue",
         "type": "object"
+      },
+      "FindingDecision": {
+        "additionalProperties": false,
+        "description": "The investigator's verdict on one finding. The finding text is kept as it was shown.",
+        "properties": {
+          "assessment_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Assessment Digest",
+            "type": "string"
+          },
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Decided By",
+            "type": "string"
+          },
+          "finding_id": {
+            "pattern": "^f[1-9]$",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "finding_text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Finding Text",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/FindingVerdict"
+          }
+        },
+        "required": [
+          "finding_id",
+          "case_id",
+          "verdict",
+          "reason",
+          "finding_text",
+          "assessment_id",
+          "assessment_digest",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "FindingDecision",
+        "type": "object"
+      },
+      "FindingDecisionRequest": {
+        "additionalProperties": false,
+        "description": "Accept or reject one AI interpretation of the assessment on screen.",
+        "properties": {
+          "expected_assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Expected Assessment Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/FindingVerdict"
+          }
+        },
+        "required": [
+          "expected_assessment_id",
+          "verdict"
+        ],
+        "title": "FindingDecisionRequest",
+        "type": "object"
+      },
+      "FindingVerdict": {
+        "enum": [
+          "accepted",
+          "rejected"
+        ],
+        "title": "FindingVerdict",
+        "type": "string"
       },
       "GuidanceEffect": {
         "description": "Which part of the judgment a public passage changed or clarified.",
@@ -1928,6 +2350,78 @@
         "title": "LaneCount",
         "type": "object"
       },
+      "LaneOverride": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Decided By",
+            "type": "string"
+          },
+          "from_lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "to_lane": {
+            "$ref": "#/components/schemas/Lane"
+          }
+        },
+        "required": [
+          "case_id",
+          "from_lane",
+          "to_lane",
+          "reason",
+          "assessment_id",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "LaneOverride",
+        "type": "object"
+      },
+      "LaneOverrideRequest": {
+        "additionalProperties": false,
+        "description": "Move a Quick review case to Verify next. Humans can only make review stricter.",
+        "properties": {
+          "expected_assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Expected Assessment Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_assessment_id",
+          "reason"
+        ],
+        "title": "LaneOverrideRequest",
+        "type": "object"
+      },
       "LiveAIStatus": {
         "additionalProperties": false,
         "description": "Whether chat and reassessment can call the model. Saved assessments work either way.",
@@ -1968,6 +2462,22 @@
           "reason_code"
         ],
         "title": "LiveAIStatus",
+        "type": "object"
+      },
+      "NoteCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NoteCreate",
         "type": "object"
       },
       "PageTextStatus": {
@@ -2080,6 +2590,102 @@
           "items"
         ],
         "title": "QueueResponse",
+        "type": "object"
+      },
+      "RecordsRequestDraft": {
+        "additionalProperties": false,
+        "description": "An editable records request. Nothing is sent from the app.",
+        "properties": {
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "body_markdown": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body Markdown",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/RecordsRequestOrigin"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved At"
+          },
+          "saved_by": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved By"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "case_id",
+          "origin",
+          "version",
+          "assessment_id",
+          "body_markdown",
+          "saved_by",
+          "saved_at"
+        ],
+        "title": "RecordsRequestDraft",
+        "type": "object"
+      },
+      "RecordsRequestOrigin": {
+        "enum": [
+          "template",
+          "edited"
+        ],
+        "title": "RecordsRequestOrigin",
+        "type": "string"
+      },
+      "RecordsRequestSave": {
+        "additionalProperties": false,
+        "properties": {
+          "body_markdown": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body Markdown",
+            "type": "string"
+          },
+          "expected_assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Expected Assessment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_assessment_id",
+          "body_markdown"
+        ],
+        "title": "RecordsRequestSave",
         "type": "object"
       },
       "RetrievalMode": {
@@ -2525,6 +3131,102 @@
         "summary": "Resolve Citation",
         "tags": [
           "assessments"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/disposition": {
+      "post": {
+        "description": "Record the investigator's decision. Closing is refused while a safety hold applies.",
+        "operationId": "decide_case",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispositionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispositionRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: review_blocked, stale_assessment"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Decide Case",
+        "tags": [
+          "review"
         ]
       }
     },
@@ -2982,6 +3684,542 @@
         "summary": "Get Document Page",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/findings/{finding_id}/decision": {
+      "post": {
+        "description": "Accept or reject one finding; rejecting needs a reason. The latest verdict counts.",
+        "operationId": "decide_finding",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Finding ID on the assessment, e.g. f1",
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "description": "Finding ID on the assessment, e.g. f1",
+              "pattern": "^f[1-9]$",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingDecision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: review_blocked, stale_assessment"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Decide Finding",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/lane-override": {
+      "post": {
+        "description": "Move a Quick review case to Verify next, with a reason. It cannot be moved back.",
+        "operationId": "move_to_verify_next",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaneOverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaneOverride"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: review_blocked, stale_assessment"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Move To Verify Next",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/notes": {
+      "post": {
+        "description": "Save a timestamped note without deciding the case. Notes are the investigator's report.",
+        "operationId": "add_note",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Add Note",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/records-request": {
+      "get": {
+        "description": "The latest saved records request, or a template filled from the case.",
+        "operationId": "get_records_request",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsRequestDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Records Request",
+        "tags": [
+          "review"
+        ]
+      },
+      "post": {
+        "description": "Save an edited records request as a new version. Nothing is sent from the app.",
+        "operationId": "save_records_request",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsRequestSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsRequestDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: review_blocked, stale_assessment"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Save Records Request",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/review": {
+      "get": {
+        "description": "Saved decisions, notes, any lane move, and whether closing is allowed.",
+        "operationId": "get_review",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Review",
+        "tags": [
+          "review"
         ]
       }
     },
