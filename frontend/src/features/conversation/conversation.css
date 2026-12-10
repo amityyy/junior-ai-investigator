@@ -1,25 +1,27 @@
+/* Ask this case: a compact chat column in the case page's side panel. */
 .chat-panel {
-  margin-top: 1rem;
+  border-top: 3px solid var(--primary);
 }
 
 .chat-meta {
   color: var(--neutral);
-  font-size: 0.9em;
+  font-size: 0.82rem;
+  margin: 0.3rem 0;
 }
 
 .chat-messages {
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0.75rem 0 1rem;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .chat-message {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
 
@@ -28,77 +30,124 @@
 }
 
 .chat-investigator {
-  background: #f6f8fa;
+  align-self: flex-end;
+  max-width: 88%;
+  background: var(--primary);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-investigator .chat-author,
+.chat-investigator .chat-meta {
+  color: rgb(255 255 255 / 78%);
 }
 
 .chat-assistant {
-  border-left: 4px solid #0969da;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
 }
 
 .chat-author {
-  font-weight: 600;
-  font-size: 0.9em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--primary);
 }
 
 .chat-marker {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   color: var(--neutral);
-  font-size: 0.9em;
-  border-top: 1px dashed var(--border);
-  padding-top: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+
+.chat-marker::before,
+.chat-marker::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--border-strong);
 }
 
 .chat-citations {
   list-style: none;
   padding: 0;
-  margin: 0.25rem 0;
+  margin: 0.35rem 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.3rem;
 }
 
 .chat-citations button {
-  font-size: 0.85em;
-  padding: 0.15rem 0.5rem;
+  padding: 0.08rem 0.5rem;
+  border-color: #c9d8fa;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.76rem;
 }
 
 .chat-error {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
   border-left: 4px solid var(--danger);
-  padding-left: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  font-size: 0.88rem;
+}
+
+.chat-error p {
+  margin: 0.15rem 0;
 }
 
 .chat-form {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+
+.chat-form > label {
+  font-weight: 600;
 }
 
 .chat-form textarea {
-  font: inherit;
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.chat-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  resize: vertical;
 }
 
 .chat-attach {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.chat-attach input[type='file'] {
+  font-size: 0.82rem;
 }
 
 .chat-attached {
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 0.9em;
+  font-size: 0.85rem;
 }
 
 .chat-attached button {
-  padding: 0 0.4rem;
+  padding: 0 0.45rem;
+  margin-left: 0.25rem;
+}
+
+.chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }

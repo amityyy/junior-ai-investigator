@@ -22,7 +22,7 @@ describe('RuntimeStatus', () => {
     render(<RuntimeStatus client={clientReturning(examples.runtimeNotReady)} />)
 
     expect(screen.getByRole('status')).toHaveTextContent('Connecting to the API')
-    expect(await screen.findByRole('heading', { name: 'System status' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'System status' })).toBeInTheDocument()
     expect(screen.getByText('Connected')).toBeInTheDocument()
     expect(screen.getByText('No assessments loaded')).toBeInTheDocument()
     expect(screen.getByText('Live AI off')).toBeInTheDocument()
@@ -50,6 +50,6 @@ describe('RuntimeStatus', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-    expect(await screen.findByRole('heading', { name: 'System status' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'System status' })).toBeInTheDocument()
   })
 })

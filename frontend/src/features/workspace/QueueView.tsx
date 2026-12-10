@@ -15,14 +15,20 @@ function QueueRow({ item }: { item: QueueItem }) {
   return (
     <tr>
       <td>
-        <a href={caseHref(item.case_id)}>{item.case_id}</a>
-        <div className="muted">{item.care_type}</div>
+        <a className="case-id" href={caseHref(item.case_id)}>
+          {item.case_id}
+        </a>
+        <div className="muted small">{item.care_type}</div>
       </td>
       <td>
-        <strong>{callLabel(assessment)}</strong>
-        <div>
-          Risk {RISK_LABELS[assessment.risk_level]}
-          {assessment.confidence && `, ${assessment.confidence} confidence`}
+        <strong className="call-text">{callLabel(assessment)}</strong>
+        <div className="risk-line">
+          <span className={`risk-pill risk-${assessment.risk_level}`}>
+            Risk {RISK_LABELS[assessment.risk_level]}
+          </span>
+          {assessment.confidence && (
+            <span className="muted small">{assessment.confidence} confidence</span>
+          )}
         </div>
         {aiDisagreesWithRules(item) && (
           <span className="badge tone-warning">
@@ -32,7 +38,9 @@ function QueueRow({ item }: { item: QueueItem }) {
       </td>
       <td>
         <div>{assessment.takeaway}</div>
-        {assessment.first_step && <div className="muted">First step: {assessment.first_step}</div>}
+        {assessment.first_step && (
+          <div className="muted small first-step">First step: {assessment.first_step}</div>
+        )}
         {item.pattern_tags.map((tag) => (
           <span key={tag} className="badge">
             {tag}
@@ -63,7 +71,7 @@ export function QueueView({ queue, filter }: { queue: QueueResponse; filter: Que
   const lanes = filter.lane ? [filter.lane] : LANE_ORDER
 
   return (
-    <section className="panel" aria-labelledby="queue-title">
+    <section className="panel queue" aria-labelledby="queue-title">
       <h2 id="queue-title">Queue</h2>
       <nav className="filters" aria-label="Queue filters">
         <a href={queueHref()} aria-current={!filter.lane && !filter.disagreements ? 'page' : undefined}>
@@ -90,7 +98,7 @@ export function QueueView({ queue, filter }: { queue: QueueResponse; filter: Que
         // With the AI vs. rules filter, hide empty lanes; otherwise show them as empty.
         if (filter.disagreements && rows.length === 0) return null
         return (
-          <section key={lane} aria-label={LANE_LABELS[lane]}>
+          <section key={lane} className={`queue-lane lane-${lane}`} aria-label={LANE_LABELS[lane]}>
             <h3>
               {LANE_LABELS[lane]} <span className="muted">({rows.length})</span>
             </h3>

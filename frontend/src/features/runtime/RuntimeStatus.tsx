@@ -1,26 +1,27 @@
 import type { ApiClient } from '../../api/client'
 import { describeAssessments, describeLiveAI, type StatusLine } from './runtimeLabels'
 import { useRuntimeInfo } from './useRuntimeInfo'
+import './runtime.css'
 
-function StatusRow({ label, line }: { label: string; line: StatusLine }) {
+function Chip({ label, line }: { label: string; line: StatusLine }) {
+  // The detail is a tooltip for sighted users and read out in full by screen readers.
   return (
-    <div className={`status-row tone-${line.tone}`}>
-      <dt>{label}</dt>
-      <dd>
-        <strong>{line.title}</strong>
-        <span>{line.detail}</span>
-      </dd>
-    </div>
+    <li className={`status-chip tone-${line.tone}`} title={line.detail}>
+      <span className="status-dot" aria-hidden="true" />
+      <span className="status-chip-label">{label}</span>
+      <strong>{line.title}</strong>
+      <span className="visually-hidden">. {line.detail}</span>
+    </li>
   )
 }
 
-/** Shows whether the API is reachable, which assessments are loaded and whether live AI is on. */
+/** Compact header status: API reachability, which assessments are loaded and whether live AI is on. */
 export function RuntimeStatus({ client }: { client: ApiClient }) {
   const { state, reload } = useRuntimeInfo(client)
 
   if (state.status === 'loading') {
     return (
-      <p className="runtime-loading" role="status">
+      <p className="status-chips-loading" role="status">
         Connecting to the API…
       </p>
     )
@@ -29,13 +30,13 @@ export function RuntimeStatus({ client }: { client: ApiClient }) {
   if (state.status === 'error') {
     const { error } = state
     return (
-      <section className="panel tone-danger" role="alert" aria-labelledby="runtime-error-title">
-        <h2 id="runtime-error-title">Cannot load system status</h2>
-        <p>{error.message}</p>
+      <section className="status-error" role="alert" aria-labelledby="runtime-error-title">
+        <strong id="runtime-error-title">Cannot load system status</strong>
+        <span>{error.message}</span>
         {error.requestId && (
-          <p className="request-id">
+          <span className="request-id">
             Request ID: <code>{error.requestId}</code>
-          </p>
+          </span>
         )}
         <button type="button" onClick={reload}>
           Try again
@@ -46,20 +47,17 @@ export function RuntimeStatus({ client }: { client: ApiClient }) {
 
   const { runtime } = state
   return (
-    <section className="panel" aria-labelledby="runtime-title">
-      <h2 id="runtime-title">System status</h2>
-      <dl className="status-list">
-        <StatusRow
-          label="API"
-          line={{
-            title: 'Connected',
-            detail: `Backend version ${runtime.app_version}.`,
-            tone: 'positive',
-          }}
-        />
-        <StatusRow label="Assessments" line={describeAssessments(runtime.assessments)} />
-        <StatusRow label="Live AI" line={describeLiveAI(runtime.live_ai)} />
-      </dl>
-    </section>
+    <ul className="status-chips" aria-label="System status">
+      <Chip
+        label="API"
+        line={{
+          title: 'Connected',
+          detail: `Backend version ${runtime.app_version}.`,
+          tone: 'positive',
+        }}
+      />
+      <Chip label="Assessments" line={describeAssessments(runtime.assessments)} />
+      <Chip label="AI" line={describeLiveAI(runtime.live_ai)} />
+    </ul>
   )
 }

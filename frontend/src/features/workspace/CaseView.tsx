@@ -149,8 +149,8 @@ function CaseBody({
   return (
     <div className="case-layout">
       <div className="case-main">
-        <section className="panel" aria-labelledby="case-title">
-          <p>
+        <section className="panel case-hero" aria-labelledby="case-title">
+          <p className="breadcrumb">
             <a href={queueHref({ lane: detail.lane })}>← {LANE_LABELS[detail.lane]}</a>
           </p>
           <h2 id="case-title">
@@ -162,10 +162,15 @@ function CaseBody({
           </p>
           <div className={`call call-${summary.risk_level}`}>
             <p className="call-label">
-              <strong>{callLabel(summary)}</strong> · Risk {RISK_LABELS[summary.risk_level]}
-              {summary.confidence && ` · ${summary.confidence} confidence`}
+              <strong>{callLabel(summary)}</strong>
+              <span className={`risk-pill risk-${summary.risk_level}`}>
+                Risk {RISK_LABELS[summary.risk_level]}
+              </span>
+              {summary.confidence && (
+                <span className="muted small">{summary.confidence} confidence</span>
+              )}
             </p>
-            <p>{summary.takeaway}</p>
+            <p className="takeaway">{summary.takeaway}</p>
             {summary.first_step && (
               <p>
                 <strong>First step:</strong> {summary.first_step}
