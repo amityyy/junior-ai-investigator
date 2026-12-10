@@ -228,6 +228,10 @@ E-cited case evidence, investigator.rules.evaluate_batch/evaluate_case for the
 baseline and its holds, lane_for(ai_risk, holds) for the final lane after you add
 ai_rules_disagreement holds, check_closure for "No further SIU work", and
 default_source_registry().with_source(...) to register public guidance.
+create_app already takes referral_reader (default: CsvReferralReader on
+INVESTIGATOR_REFERRALS_CSV); reuse it for queue and case routes rather than
+adding a second reader. If PR #4 has merged, resolve D citations with
+DocumentService.read_excerpt(case_id, document_id, "p2").
 
 Implement batch triage: retrieve public guidance before model assessment, keep
 it separate from case evidence, and don't show the rule baseline to the model.
@@ -254,6 +258,11 @@ merged evidence/knowledge prerequisites. Start React work after PR #1 using
 test-only responses; wire the real API before requesting final review.
 Depends on: PR #5 for merge. Can share development time with PR #7.
 
+PR #4 added ApiClient document calls (listDocuments, uploadDocument,
+getDocument, getDocumentPage, documentFileUrl) for the Supporting Documents
+panel. Mock the client in tests with stubApiClient from src/test/apiClient.ts
+and add any new ApiClient method there too.
+
 Own the React queue and case shell, morning briefing, Quick review eligibility,
 evidence/citation panel and review forms. Save accept/reject, notes and a
 human-owned disposition against the intended assessment. Use the backend safety
@@ -275,6 +284,13 @@ Expected before backend integration: PR #4's document service and PR #5's
 versioned assessment reads. PR #6's case shell and human review must be on
 origin/main before final browser integration and merge.
 Depends on: PR #4 + PR #5 to build against real services, and PR #6 to merge.
+
+From PR #4: chat tools read documents through CaseDocumentReader
+(DocumentService.list_documents and read_excerpt), and the composer uploads with
+ApiClient.uploadDocument before sending the question with the returned ID. The
+SYNTHETIC C1050 corrected invoice and C1037 attendance log (design section 4)
+do not exist yet; generate them with a script using PyMuPDF (see
+tests/builders.py pdf_bytes) and keep them clearly labeled SYNTHETIC.
 
 Implement the case-scoped chat endpoints, read-only OpenAI tool calls,
 citation checks, and a React Ask this case panel. Why this risk? must explain

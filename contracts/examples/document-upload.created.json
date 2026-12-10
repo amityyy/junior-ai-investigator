@@ -1,0 +1,41 @@
+{
+  "document": {
+    "case_id": "C9002",
+    "category": "invoice",
+    "document_id": "doc-1",
+    "extraction_status": "partial",
+    "file_name": "corrected-invoice.pdf",
+    "media_type": "application/pdf",
+    "mentions_case_claim_number": true,
+    "page_count": 2,
+    "pages_with_text": 1,
+    "provenance": "investigator_supplied",
+    "sha256": "4617025ab5e256ebf51ca8a201ff8386c428c64d80d1f226b47454cc2ff66d0e",
+    "size_bytes": 1144,
+    "source_id": "investigator_upload",
+    "title": "SYNTHETIC corrected invoice",
+    "uploaded_at": "2026-01-15T09:30:00Z",
+    "uploaded_by": "Local investigator",
+    "warnings": [
+      {
+        "claim_numbers": [
+          "CLM-9019"
+        ],
+        "code": "other_claim_number",
+        "message": "This document mentions CLM-9019, not this case's claim number CLM-9002.",
+        "page_numbers": [
+          1
+        ]
+      },
+      {
+        "claim_numbers": [],
+        "code": "partial_text",
+        "message": "No text on page 2; that page needs live mode to read.",
+        "page_numbers": [
+          2
+        ]
+      }
+    ]
+  },
+  "duplicate": false
+}

@@ -72,3 +72,58 @@ describe('createApiClient', () => {
     await expect(createApiClient({ fetch }).getRuntime()).rejects.toBe(abort)
   })
 })
+
+describe('case documents', () => {
+  it('uploads a file as multipart form data to the case', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse(examples.documentUpload, { status: 201 }))
+    const file = new Blob(['%PDF-1.7'], { type: 'application/pdf' })
+
+    const result = await createApiClient({ fetch }).uploadDocument('C9002', {
+      file,
+      fileName: 'corrected-invoice.pdf',
+      category: 'invoice',
+      title: 'Corrected invoice',
+    })
+
+    expect(result.document.document_id).toBe('doc-1')
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/cases/C9002/documents')
+    expect(init.method).toBe('POST')
+    expect(init.headers).toEqual({ Accept: 'application/json' })
+    const form = init.body as FormData
+    expect((form.get('file') as File).name).toBe('corrected-invoice.pdf')
+    expect(form.get('category')).toBe('invoice')
+    expect(form.get('title')).toBe('Corrected invoice')
+  })
+
+  it('reads the list, a document and a cited page from case-scoped paths', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(examples.documentsNotSupplied))
+      .mockResolvedValueOnce(jsonResponse(examples.documentDetail))
+      .mockResolvedValueOnce(jsonResponse(examples.documentPage))
+    const client = createApiClient({ fetch })
+
+    const listing = await client.listDocuments('C9002')
+    const detail = await client.getDocument('C9002', 'doc-1')
+    const page = await client.getDocumentPage('C9002', 'doc-1', 1)
+
+    expect(listing).toMatchObject({ status: 'unavailable', reason_code: 'not_supplied' })
+    expect(detail.pages.map((item) => item.citation.citation_id)).toEqual([
+      'D:C9002:doc-1:p1',
+      'D:C9002:doc-1:p2',
+    ])
+    expect(page.citation.citation_id).toBe('D:C9002:doc-1:p1')
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/cases/C9002/documents',
+      '/api/cases/C9002/documents/doc-1',
+      '/api/cases/C9002/documents/doc-1/pages/1',
+    ])
+  })
+
+  it('builds an encoded download link for the original file', () => {
+    const client = createApiClient({ baseUrl: '/api' })
+
+    expect(client.documentFileUrl('C 9002', 'doc-1')).toBe('/api/cases/C%209002/documents/doc-1/file')
+  })
+})

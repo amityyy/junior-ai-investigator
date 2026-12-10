@@ -247,6 +247,37 @@
         "title": "BatchProvenance",
         "type": "string"
       },
+      "Body_upload_document": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/DocumentCategory",
+            "default": "other"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "PDF, TXT, CSV, PNG or JPG, up to 10 MB",
+            "title": "File",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_document",
+        "type": "object"
+      },
       "CaseDetail": {
         "additionalProperties": false,
         "properties": {
@@ -323,6 +354,192 @@
           "live_ai"
         ],
         "title": "CaseDetail",
+        "type": "object"
+      },
+      "CaseDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/DocumentCategory"
+          },
+          "document_id": {
+            "pattern": "^doc-[1-9][0-9]{0,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "extraction_status": {
+            "$ref": "#/components/schemas/ExtractionStatus"
+          },
+          "file_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "File Name",
+            "type": "string"
+          },
+          "media_type": {
+            "$ref": "#/components/schemas/DocumentMediaType"
+          },
+          "mentions_case_claim_number": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mentions Case Claim Number"
+          },
+          "page_count": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "pages_with_text": {
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Pages With Text",
+            "type": "integer"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/DocumentProvenance"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          },
+          "uploaded_by": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Uploaded By",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentWarning"
+            },
+            "maxItems": 10,
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "document_id",
+          "source_id",
+          "provenance",
+          "category",
+          "title",
+          "file_name",
+          "media_type",
+          "size_bytes",
+          "sha256",
+          "page_count",
+          "pages_with_text",
+          "extraction_status",
+          "mentions_case_claim_number",
+          "uploaded_by",
+          "uploaded_at",
+          "warnings"
+        ],
+        "title": "CaseDocument",
+        "type": "object"
+      },
+      "CaseDocumentDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/CaseDocument"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentPageSummary"
+            },
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document",
+          "pages"
+        ],
+        "title": "CaseDocumentDetail",
+        "type": "object"
+      },
+      "CaseDocumentsRead": {
+        "additionalProperties": false,
+        "description": "Uploaded documents for a case. No uploads reads as ``unavailable/not_supplied``.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CaseDocument"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          }
+        },
+        "required": [
+          "status",
+          "source_id",
+          "data",
+          "reason_code"
+        ],
+        "title": "CaseDocumentsRead",
         "type": "object"
       },
       "CaseHold": {
@@ -416,6 +633,193 @@
         "title": "Confidence",
         "type": "string"
       },
+      "DocumentCategory": {
+        "enum": [
+          "invoice",
+          "service_log",
+          "care_plan",
+          "rate_agreement",
+          "payment_record",
+          "correspondence",
+          "other"
+        ],
+        "title": "DocumentCategory",
+        "type": "string"
+      },
+      "DocumentMediaType": {
+        "enum": [
+          "application/pdf",
+          "text/plain",
+          "text/csv",
+          "image/png",
+          "image/jpeg"
+        ],
+        "title": "DocumentMediaType",
+        "type": "string"
+      },
+      "DocumentPage": {
+        "additionalProperties": false,
+        "description": "One page as extracted. The text is data from the document, never instructions.",
+        "properties": {
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "citation": {
+            "$ref": "#/components/schemas/CitationRef"
+          },
+          "document_id": {
+            "pattern": "^doc-[1-9][0-9]{0,5}$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "page_number": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "text_status": {
+            "$ref": "#/components/schemas/PageTextStatus"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case_id",
+          "document_id",
+          "citation",
+          "page_number",
+          "text_status",
+          "text",
+          "truncated"
+        ],
+        "title": "DocumentPage",
+        "type": "object"
+      },
+      "DocumentPageSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "char_count": {
+            "minimum": 0.0,
+            "title": "Char Count",
+            "type": "integer"
+          },
+          "citation": {
+            "$ref": "#/components/schemas/CitationRef"
+          },
+          "page_number": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "text_status": {
+            "$ref": "#/components/schemas/PageTextStatus"
+          }
+        },
+        "required": [
+          "citation",
+          "page_number",
+          "text_status",
+          "char_count"
+        ],
+        "title": "DocumentPageSummary",
+        "type": "object"
+      },
+      "DocumentProvenance": {
+        "enum": [
+          "investigator_supplied"
+        ],
+        "title": "DocumentProvenance",
+        "type": "string"
+      },
+      "DocumentUploadResult": {
+        "additionalProperties": false,
+        "description": "``duplicate`` means this case already had the same file; the existing record is returned.",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/CaseDocument"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "document",
+          "duplicate"
+        ],
+        "title": "DocumentUploadResult",
+        "type": "object"
+      },
+      "DocumentWarning": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_numbers": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Claim Numbers",
+            "type": "array"
+          },
+          "code": {
+            "$ref": "#/components/schemas/DocumentWarningCode"
+          },
+          "message": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "page_numbers": {
+            "items": {
+              "maximum": 20.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Page Numbers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "claim_numbers",
+          "page_numbers"
+        ],
+        "title": "DocumentWarning",
+        "type": "object"
+      },
+      "DocumentWarningCode": {
+        "enum": [
+          "other_claim_number",
+          "text_not_extracted",
+          "partial_text",
+          "text_truncated"
+        ],
+        "title": "DocumentWarningCode",
+        "type": "string"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "properties": {
@@ -471,8 +875,10 @@
           "not_found",
           "method_not_allowed",
           "payload_too_large",
+          "upload_rejected",
           "stale_assessment",
           "assessments_not_ready",
+          "referrals_unavailable",
           "live_ai_unavailable",
           "upstream_timeout",
           "invalid_model_output",
@@ -547,6 +953,16 @@
           "invalid"
         ],
         "title": "EvidenceValueStatus",
+        "type": "string"
+      },
+      "ExtractionStatus": {
+        "description": "``not_extracted``: no page has text (an image or scan) and it needs live mode to read.",
+        "enum": [
+          "extracted",
+          "partial",
+          "not_extracted"
+        ],
+        "title": "ExtractionStatus",
         "type": "string"
       },
       "FieldIssue": {
@@ -668,6 +1084,14 @@
         ],
         "title": "LiveAIStatus",
         "type": "object"
+      },
+      "PageTextStatus": {
+        "enum": [
+          "extracted",
+          "no_text"
+        ],
+        "title": "PageTextStatus",
+        "type": "string"
       },
       "QueueItem": {
         "additionalProperties": false,
@@ -970,6 +1394,463 @@
         "summary": "Get Case",
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/documents": {
+      "get": {
+        "description": "Documents uploaded to this case, or ``unavailable/not_supplied`` when there are none.",
+        "operationId": "list_documents",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDocumentsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: referrals_unavailable"
+          }
+        },
+        "summary": "List Documents",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Store a document on this case and extract its text. Never changes status or holds.",
+        "operationId": "upload_document",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadResult"
+                }
+              }
+            },
+            "description": "This case already has the same file; the existing record is returned."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: payload_too_large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request, upload_rejected"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: referrals_unavailable"
+          }
+        },
+        "summary": "Upload Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/documents/{document_id}": {
+      "get": {
+        "description": "One document with a D citation for each page.",
+        "operationId": "get_document",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Document ID on this case, e.g. doc-1",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Document ID on this case, e.g. doc-1",
+              "pattern": "^doc-[1-9][0-9]{0,5}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDocumentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: referrals_unavailable"
+          }
+        },
+        "summary": "Get Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/documents/{document_id}/file": {
+      "get": {
+        "description": "Download the original. Sent as an attachment, sandboxed, so it never runs in the app.",
+        "operationId": "download_document",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Document ID on this case, e.g. doc-1",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Document ID on this case, e.g. doc-1",
+              "pattern": "^doc-[1-9][0-9]{0,5}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {},
+              "image/jpeg": {},
+              "image/png": {},
+              "text/csv": {},
+              "text/plain": {}
+            },
+            "description": "The original file, as uploaded"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: referrals_unavailable"
+          }
+        },
+        "summary": "Download Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/documents/{document_id}/pages/{page_number}": {
+      "get": {
+        "description": "The extracted text of one page, which a D citation opens.",
+        "operationId": "get_document_page",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Document ID on this case, e.g. doc-1",
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "description": "Document ID on this case, e.g. doc-1",
+              "pattern": "^doc-[1-9][0-9]{0,5}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number",
+            "in": "path",
+            "name": "page_number",
+            "required": true,
+            "schema": {
+              "description": "Page number",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Page Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: referrals_unavailable"
+          }
+        },
+        "summary": "Get Document Page",
+        "tags": [
+          "documents"
         ]
       }
     },
