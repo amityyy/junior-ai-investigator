@@ -1,0 +1,30 @@
+{
+  "citation": {
+    "case_id": null,
+    "citation_id": "K:cms-rac-0091-description",
+    "kind": "K",
+    "label": "U.S. Centers for Medicare & Medicaid Services (CMS): Description"
+  },
+  "document_page": null,
+  "evidence": null,
+  "passage": {
+    "care_settings": [],
+    "citation_id": "K:cms-rac-0091-description",
+    "heading": "Duplicate payments",
+    "locator": "Description",
+    "passage_id": "cms-rac-0091-description",
+    "source": {
+      "content_sha256": "d6690e96c3d71bd75c9c738d63d9083ba6bee7887726d5674e3d5262ba60367a",
+      "publisher": "U.S. Centers for Medicare & Medicaid Services (CMS)",
+      "retrieved_on": "2026-12-09",
+      "scope": "Medicare fee-for-service professional services reviewed by Recovery Audit Contractors. Explains how a duplicate payment is defined and checked; not a rule for commercial long-term care insurance.",
+      "source_id": "cms_rac_0091_duplicate_claims",
+      "title": "Recovery Audit Program approved topic 0091 - Duplicate Claims - Professional Services",
+      "url": "https://www.cms.gov/research-statistics-data-and-systems/monitoring-programs/medicare-ffs-compliance-programs/recovery-audit-program/approved-rac-topics-items/0091-exact-duplicate-claims"
+    },
+    "text": "Duplicate payments are any payments paid across more than one claim number for the same Beneficiary, CPT/HCPCS code, and service date by the same provider, in excess of a code’s Medically Unlikely Edit (MUE).",
+    "topics": [
+      "duplicate_billing"
+    ]
+  }
+}

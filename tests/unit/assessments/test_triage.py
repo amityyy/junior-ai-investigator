@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+import json
+
+from investigator.assessments.model import FallbackReason, ModelCallError
+from investigator.contracts.assessment_detail import DraftSignalWeighting, SignalWeight, SourceLabel
+from investigator.contracts.assessments import AssessmentKind, RiskLevel, TriageCall
+from investigator.contracts.cases import HoldCode, Lane
+from investigator.rules import BaselineReport
+from tests.unit.assessments.conftest import make_triage
+from tests.unit.assessments.fakes import PASSAGE, FakeKnowledge, FakeModel, draft_for, model_error
+
+INVALID = draft_for("C9002", takeaway="Fraud occurred on this claim.")
+
+
+def test_retrieves_guidance_first_and_keeps_it_separate_from_case_evidence(
+    report: BaselineReport,
+) -> None:
+    events: list[str] = []
+    model = FakeModel(draft_for("C9002"))
+    model.events = events
+    knowledge = FakeKnowledge(events)
+
+    make_triage(model, knowledge).run(report, case_ids=["C9002"])
+
+    assert events == ["search", "model"]
+    request = model.requests[0]
+    evidence = json.loads(request.case_evidence)
+    assert PASSAGE.citation_id in request.public_guidance
+    assert PASSAGE.citation_id not in request.case_evidence
+    # The model never sees the rule baseline's risk band or its reasons.
+    assert not any("risk" in key or "baseline" in key for key in evidence)
+    assert "Billing integrity flag" not in request.case_evidence
+    # Only generic words go to the search service: no case ID, claim number or value.
+    assert all(
+        "C9002" not in query and "9002" not in query for query in knowledge.requests[0].queries
+    )
+
+
+def test_a_valid_draft_is_saved_with_app_attached_labels_and_lane(report: BaselineReport) -> None:
+    batch = make_triage(FakeModel(draft_for("C9002")), FakeKnowledge()).run(
+        report, case_ids=["C9002"]
+    )
+
+    record = batch.records[0]
+    assert record.summary.ref.kind is AssessmentKind.AI_DRAFT
+    assert record.summary.ref.assessment_id.startswith("asm_C9002_v1_")
+    assert record.lane is Lane.PRIORITY_REVIEW
+    assert record.rule_comparison.agrees
+    # A validated K citation makes the step source-backed; findings rest on case data.
+    assert record.steps[0].label is SourceLabel.SOURCE_BACKED
+    assert record.findings[0].label is SourceLabel.FROM_THE_DATA
+    assert (batch.info.ai_draft_count, batch.info.rules_only_fallback_count) == (1, 0)
+    assert batch.info.model == "fake-model-for-tests"
+
+
+def test_ai_low_against_rules_high_adds_a_disagreement_hold(report: BaselineReport) -> None:
+    # A Low call must discount every elevated signal and integrity flag explicitly.
+    discounted = [
+        DraftSignalWeighting(
+            signal=name,
+            weight=SignalWeight.DISCOUNTED,
+            reason="Weak on its own for this care setting.",
+            evidence_ids=[f"E:C9002:{name}"],
+        )
+        for name in (
+            "duplicate_service_billed",
+            "weekly_visit_frequency",
+            "weekend_billing_ratio",
+            "amount_vs_peer_avg_pct",
+        )
+    ]
+    low = draft_for(
+        "C9002",
+        risk_level=RiskLevel.LOW,
+        triage_call=TriageCall.LIKELY_FALSE_POSITIVE,
+        signal_weighting=discounted,
+    )
+
+    record = make_triage(FakeModel(low), FakeKnowledge()).run(report, case_ids=["C9002"]).records[0]
+
+    assert record.summary.risk_level is RiskLevel.LOW
+    assert [hold.code for hold in record.holds] == [HoldCode.AI_RULES_DISAGREEMENT]
+    assert record.lane is Lane.VERIFY_NEXT
+    assert not record.rule_comparison.agrees
+
+
+def test_an_invalid_draft_is_retried_once(report: BaselineReport) -> None:
+    model = FakeModel(INVALID, draft_for("C9002"))
+
+    record = make_triage(model, FakeKnowledge()).run(report, case_ids=["C9002"]).records[0]
+
+    assert len(model.requests) == 2
+    assert record.summary.ref.kind is AssessmentKind.AI_DRAFT
+
+
+def test_falls_back_to_the_labeled_rules_template_and_counts_it_separately(
+    report: BaselineReport,
+) -> None:
+    timeout = ModelCallError(FallbackReason.MODEL_TIMEOUT, retryable=True)
+    model = FakeModel(INVALID, INVALID, timeout, timeout)
+
+    batch = make_triage(model).run(report, case_ids=["C9002", "C9003"], concurrency=1)
+
+    first, second = batch.records
+    assert first.summary.fallback_reason == "invalid_model_output"
+    assert second.summary.fallback_reason == "model_timeout"
+    assert first.summary.ref.kind is AssessmentKind.RULES_ONLY_FALLBACK
+    assert first.draft is None
+    assert first.summary.risk_level is report.get("C9002").risk
+    assert first.summary.takeaway.startswith("Rules-only fallback (AI draft unavailable).")
+    assert (batch.info.ai_draft_count, batch.info.rules_only_fallback_count) == (0, 2)
+    assert batch.info.model is None
+    assert len(model.requests) == 4
+
+
+def test_a_non_retryable_error_falls_back_after_one_call(report: BaselineReport) -> None:
+    model = FakeModel(model_error())
+
+    record = make_triage(model).run(report, case_ids=["C9002"]).records[0]
+
+    assert len(model.requests) == 1
+    assert record.summary.fallback_reason == "model_error"
+    assert record.guidance.reason_code == "not_connected"
+
+
+def test_a_held_case_starts_with_the_check_the_hold_requires(report: BaselineReport) -> None:
+    record = make_triage(FakeModel(model_error())).run(report, case_ids=["C9009"]).records[0]
+
+    first = record.steps[0]
+    assert first.required_by_hold
+    assert "CLM-SHARED-1" in first.text
+    assert record.summary.first_step == first.text
+    assert record.lane is not Lane.QUICK_REVIEW

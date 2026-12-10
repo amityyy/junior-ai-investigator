@@ -258,6 +258,14 @@ merged evidence/knowledge prerequisites. Start React work after PR #1 using
 test-only responses; wire the real API before requesting final review.
 Depends on: PR #5 for merge. Can share development time with PR #7.
 
+From PR #5: GET /api/queue and /api/cases/{id} serve the loaded batch;
+GET /api/cases/{id}/assessments/{assessment_id} returns AssessmentRecord (draft,
+labeled findings with finding_id, labeled steps with required_by_hold, rule
+comparison, retrieved guidance); GET /api/cases/{id}/citations/{citation_id}
+resolves E, D and K. ApiClient has getAssessment and resolveCitation. Review
+decisions pin assessment_id and digest; add review tables in 0600-0699. If no
+replay is committed yet, develop against assessment-detail.fixture.json.
+
 PR #4 added ApiClient document calls (listDocuments, uploadDocument,
 getDocument, getDocumentPage, documentFileUrl) for the Supporting Documents
 panel. Mock the client in tests with stubApiClient from src/test/apiClient.ts
@@ -284,6 +292,12 @@ Expected before backend integration: PR #4's document service and PR #5's
 versioned assessment reads. PR #6's case shell and human review must be on
 origin/main before final browser integration and merge.
 Depends on: PR #4 + PR #5 to build against real services, and PR #6 to merge.
+
+From PR #5: reassess by reusing retrieve_guidance, build_pack, check_draft and
+build_ai_record (assessments/), saving version 2+ for the same case and batch
+in the assessments table; never overwrite version 1. The model adapter is
+OpenAIAssessmentModel behind the AssessmentModel protocol; FakeModel in
+tests/unit/assessments/fakes.py shows how to script it in tests.
 
 From PR #4: chat tools read documents through CaseDocumentReader
 (DocumentService.list_documents and read_excerpt), and the composer uploads with
@@ -313,6 +327,12 @@ Use mocks in ordinary tests and the real model for the live walkthrough.
 Branch: chore/reviewer-release
 Expected on origin/main: PRs #1 through #7 merged and runnable together.
 Depends on: PR #6 and PR #7, including their earlier dependencies.
+
+PR #5 generated the replay (50/50 AI drafts) and the golden evaluation
+(data/evaluation/report.md). The replay embeds supplied values, so it is
+gitignored with the CSV: ask the owner whether both may be published, then
+commit them or document how reviewers obtain them. Rerun the golden suite three
+times for the consistency check before reporting results.
 
 Run the documented fresh-checkout setup without Docker Compose. Verify that a
 reviewer can seed public knowledge, start the built React app through FastAPI,

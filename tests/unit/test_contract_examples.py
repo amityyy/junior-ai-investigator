@@ -8,10 +8,12 @@ import pytest
 from pydantic import BaseModel
 
 from investigator.contracts import (
+    AssessmentDetail,
     BatchProvenance,
     CaseDetail,
     CaseDocumentDetail,
     CaseDocumentsRead,
+    CitationResolution,
     DocumentPage,
     DocumentUploadResult,
     ErrorEnvelope,
@@ -30,6 +32,8 @@ EXAMPLE_CONTRACTS: dict[str, type[BaseModel]] = {
     "document-upload.created.json": DocumentUploadResult,
     "document-detail.partial-text.json": CaseDocumentDetail,
     "document-page.extracted.json": DocumentPage,
+    "assessment-detail.fixture.json": AssessmentDetail,
+    "citation.public-passage.json": CitationResolution,
 }
 
 
