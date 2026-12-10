@@ -147,3 +147,25 @@ describe('case documents', () => {
     expect(client.documentFileUrl('C 9002', 'doc-1')).toBe('/api/cases/C%209002/documents/doc-1/file')
   })
 })
+
+describe('assessments and citations', () => {
+  it('reads a saved assessment and resolves a citation from case-scoped paths', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(examples.assessmentDetailFixture))
+      .mockResolvedValueOnce(jsonResponse(examples.citationPassage))
+    const client = createApiClient({ fetch })
+    const { assessment_id: assessmentId } = examples.assessmentDetailFixture.assessment.summary.ref
+
+    const detail = await client.getAssessment('C9002', assessmentId)
+    const citation = await client.resolveCitation('C9002', 'K:cms-rac-0091-description')
+
+    expect(detail.batch.provenance).toBe('fixture')
+    expect(citation.passage?.passage_id).toBe('cms-rac-0091-description')
+    // Citation IDs contain colons, so they are encoded as one path segment.
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/cases/C9002/assessments/${assessmentId}`,
+      '/api/cases/C9002/citations/K%3Acms-rac-0091-description',
+    ])
+  })
+})

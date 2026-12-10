@@ -2,7 +2,9 @@
 
 A local prototype that prepares flagged long-term care referrals for an insurance fraud investigator. The AI drafts an assessment for each case. The investigator reviews the evidence, challenges the AI and decides what happens next. See the [design plan](docs/design-plan.md) and the [PR roadmap and Copilot handoffs](docs/copilot-pr-handoffs.md).
 
-> **Status: PR #2 case evidence, PR #3 public knowledge, PR #4 document uploads and the first part of PR #6 human review.** The React frontend and FastAPI backend run together, share a versioned API contract and report runtime status. The backend validates the referral file, cites every supplied field and computes the rule baseline, safety holds and baseline lanes. The public-guidance knowledge base can be loaded into PostgreSQL and searched from the command line; it is not yet wired into assessments or the UI. Investigators can upload documents to a case and open each page by its `D` citation. The investigator workspace (morning briefing, queue, case page, Quick review and review forms) and the human review API are in place; they fill in once an assessment batch is loaded. Assessments and chat arrive in PRs #5 and #7; until PR #5 serves the queue, `/api/queue` and `/api/cases/{id}` return a documented `assessments_not_ready` error rather than placeholder data.
+> **Status: PR #5 AI assessments and PR #6 investigator workspace.** The React frontend and FastAPI backend run together, share a versioned API contract and report runtime status. The backend validates the referral file and computes the rule baseline and safety holds. It retrieves public guidance from PostgreSQL, asks the model for a structured assessment of each case, checks every draft in code, and saves the batch. It then serves the real queue, case, assessment and citation endpoints. Investigators can upload documents and open each page by its `D` citation.
+>
+> A replay of 50 validated AI drafts (`gpt-5.4-mini-2026-03-17`, 0 fallbacks) has been generated and is [evaluated here](data/evaluation/report.md). Like the supplied CSV, it stays out of Git until the repository owner confirms the interview data may be published, because each draft keeps the case's supplied values. The investigator workspace (morning briefing, queue, case page, Quick review and human review) runs on that batch. Case chat arrives in PR #7.
 
 ## Prerequisites
 
@@ -77,7 +79,7 @@ Open <http://127.0.0.1:8000>. Until an assessment batch is loaded (roadmap PR #5
 - **Quick review:** one eligible case at a time. Confirm the closure, move the case to Verify next with a reason, or skip it. Every 10th Quick review closure is marked **Second look**.
 - **Records request:** a template filled from the case. Edit it, save versions, download it as Markdown. Nothing is sent from the app.
 
-Decisions, notes and drafts are stored in `INVESTIGATOR_SQLITE_PATH` and survive a restart. The endpoints are `GET /api/cases/{id}/review`, `POST .../notes`, `.../disposition`, `.../lane-override`, and `GET`/`POST .../records-request`. See [ADR 0009](docs/adr/0009-human-review-records-and-save-time-safety.md).
+Decisions, notes and drafts are stored in `INVESTIGATOR_SQLITE_PATH` and survive a restart. The endpoints are `GET /api/cases/{id}/review`, `POST .../notes`, `.../disposition`, `.../lane-override`, and `GET`/`POST .../records-request`. See [ADR 0010](docs/adr/0010-human-review-records-and-save-time-safety.md).
 
 ### Public knowledge base
 
@@ -108,22 +110,60 @@ The AI retrieves approved public guidance before judging a case. Guidance explai
 
 The command prints how many cases keyword-only, semantic-only and hybrid search pass on each split. Semantic and hybrid rows need embeddings and a key. With `--calibrate --write`, it chooses the keyword minimum (distinct query terms a passage must share) and the cosine cutoff together on the tuning split only, stores them in the manifest and marks them calibrated. That changes the corpus fingerprint, so rerun `init-knowledge` afterwards. The [latest report](data/knowledge/evaluation/report.md) is committed with the bundle.
 
+### Prepare assessments
+
+The app shows a saved batch of assessments; opening or browsing a case never calls the model.
+
+**Generate a batch** (needs `OPENAI_API_KEY` and `OPENAI_MODEL`; set `DATABASE_URL` to a loaded knowledge base so guidance is retrieved first):
+
+```powershell
+.\.venv\Scripts\python.exe -m investigator assess --export
+```
+
+For each case, `assess` works in this order:
+1. Retrieves public guidance using generic terms.
+2. Asks the model for a structured draft. The case evidence and the guidance go in as separate inputs; the rule baseline's risk band is never included.
+3. Checks the draft in code, retrying once.
+4. If the draft still fails, saves a labeled **rules-only fallback** with the reason. Fallbacks are counted separately.
+5. Saves the batch to SQLite.
+
+`--export` also writes the replay to `data/assessments/replay.json`. Without a key, the command prints `Blocked` and changes nothing. Use `--cases C1050 C1037` to try a few cases, `--no-guidance` to skip retrieval, and `--concurrency` to limit parallel model calls (default 4).
+
+**Open the replay without a key:**
+
+```powershell
+.\.venv\Scripts\python.exe -m investigator load-replay
+```
+
+Loading checks that the replay has one draft per case, was made from the current referral file, prompt, draft schema, playbook and knowledge corpus, and that every citation resolves. Otherwise it refuses and says how to regenerate. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data. **Status:** the replay contains every supplied field value, so `data/assessments/replay.json` is ignored by Git like the CSV. Commit both once the owner confirms the interview data may be published; until then, place a copy at that path or run `assess`.
+
+**Grade against the golden cases.** [`data/evaluation/golden_cases.json`](data/evaluation/golden_cases.json) writes down the expected *ranges* for the design plan's worked cases (C1001, C1015, C1022, C1024, C1031, C1037, C1042, C1050):
+
+```powershell
+.\.venv\Scripts\python.exe -m investigator evaluate-assessments
+.\.venv\Scripts\python.exe -m investigator evaluate-assessments --compare-guidance
+```
+
+- **First command:** grades the loaded batch with no model call.
+- **Second command:** reruns the golden cases with and without retrieved guidance, holding the model, prompt and evidence constant. It needs a key.
+- **What the grading covers:** code checks the risk range, which signals drive or are discounted, the hypotheses, whether the next check names a record, and prohibited claims. Reading the drafts is still needed to judge reasoning.
+
 ### Configuration
 
 Set these in the backend's shell. Never put secrets in the frontend or in Git. Keep this table sorted by variable name.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | unset | PostgreSQL with pgvector for public knowledge. Needed by `init-knowledge` and `search-knowledge`. Never printed or logged. |
+| `DATABASE_URL` | unset | PostgreSQL with pgvector for public knowledge. Needed by `init-knowledge`, `search-knowledge`, and by `assess` to retrieve guidance. Never printed or logged. |
 | `INVESTIGATOR_DOCUMENTS_DIR` | `.local/documents` | Where uploaded originals are stored. Must not be inside the built UI folder. |
 | `INVESTIGATOR_FRONTEND_DIST` | `frontend/dist` | Built UI served by FastAPI. Skipped if there is no build. |
 | `INVESTIGATOR_LOG_LEVEL` | `INFO` | Log level for the JSON application logs. |
-| `INVESTIGATOR_REFERRALS_CSV` | `data/sample_cases.csv` | Referral file read by `python -m investigator baseline` and the case document routes. Not committed. |
+| `INVESTIGATOR_REFERRALS_CSV` | `data/sample_cases.csv` | Referral file read by the `baseline`, `assess` and `load-replay` commands and by the case routes. Not committed. |
 | `INVESTIGATOR_SQLITE_PATH` | `.local/investigator.sqlite3` | Local investigation state. Created on startup. |
 | `OPENAI_API_KEY` | unset | Enables live AI together with `OPENAI_MODEL`, embeds knowledge search queries, and lets `embed-knowledge` build bundle embeddings. Never returned by the API or logged. |
-| `OPENAI_MODEL` | unset | Model for chat and reassessment. |
+| `OPENAI_MODEL` | unset | Model for `assess`, `evaluate-assessments --compare-guidance`, and later chat and reassessment. |
 
-Saved assessments and human review will not need a key. Live chat and reassessment will.
+Browsing a loaded batch, citations and human review need no key. Generating assessments, and later live chat and reassessment, do.
 
 ## Tests
 

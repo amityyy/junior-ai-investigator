@@ -1,0 +1,259 @@
+"""The full AI assessment: the structured draft the model returns, the labels and checks the app
+adds, and how a citation resolves. Drafts are validated in code before anyone sees them."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Annotated, Self
+
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
+
+from investigator.contracts.assessments import (
+    AssessmentBatchInfo,
+    AssessmentSummary,
+    Confidence,
+    RiskLevel,
+    TriageCall,
+)
+from investigator.contracts.cases import CaseHold, EvidenceItem, Lane
+from investigator.contracts.citations import CitationKind, CitationRef
+from investigator.contracts.common import ContractModel, ReasonCode, SourceStatus
+from investigator.contracts.documents import DocumentPage
+from investigator.contracts.knowledge import KnowledgePassage, RetrievalMode
+from investigator.contracts.runtime import LiveAIStatus
+
+ShortText = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+VersionLabel = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
+class SignalWeight(StrEnum):
+    DRIVES_CALL = "drives_call"
+    SUPPORTS = "supports"
+    DISCOUNTED = "discounted"
+
+
+class HypothesisKind(StrEnum):
+    CONCERNING = "concerning"
+    LEGITIMATE = "legitimate"
+
+
+class ActionType(StrEnum):
+    ESCALATE_FOR_REVIEW = "escalate_for_review"
+    REQUEST_RECORDS = "request_records"
+    COMPLETE_REVIEW = "complete_review"
+
+
+class GuidanceEffect(StrEnum):
+    """Which part of the judgment a public passage changed or clarified."""
+
+    SIGNAL_WEIGHT = "signal_weight"
+    EXPLANATION = "explanation"
+    PRIORITY = "priority"
+    CONFIDENCE = "confidence"
+    NEXT_CHECK = "next_check"
+
+
+class SourceLabel(StrEnum):
+    """Attached by the app from validated citations; the model can never set it."""
+
+    SOURCE_BACKED = "source_backed"
+    FROM_THE_DATA = "from_the_data"
+    PROTOTYPE_ASSUMPTION = "prototype_assumption"
+
+
+# Model-facing parts: plain strings and lists so the schema works with strict structured
+# outputs. Limits and citation rules are enforced by assessments/validation.py instead.
+class DraftSignalWeighting(ContractModel):
+    signal: str
+    weight: SignalWeight
+    reason: str
+    evidence_ids: list[str]
+
+
+class DraftHypothesis(ContractModel):
+    kind: HypothesisKind
+    explanation: str
+    evidence_for: list[str]
+    evidence_against: list[str]
+    guidance_ids: list[str]
+    deciding_record: str
+
+
+class DraftArgument(ContractModel):
+    text: str
+    evidence_ids: list[str]
+
+
+class DraftFinding(ContractModel):
+    text: str
+    evidence_ids: list[str]
+
+
+class DraftStep(ContractModel):
+    text: str
+    evidence_ids: list[str]
+    guidance_ids: list[str]
+    playbook_check_id: str | None
+
+
+class DraftAction(ContractModel):
+    action_type: ActionType
+    steps: list[DraftStep]
+
+
+class DraftGuidanceLink(ContractModel):
+    observation_id: str
+    passage_id: str
+    affects: GuidanceEffect
+    effect: str
+
+
+class AssessmentDraft(ContractModel):
+    """Exactly what the model returns. Hypotheses are ranked, best fit first."""
+
+    triage_call: TriageCall
+    risk_level: RiskLevel
+    confidence: Confidence
+    confidence_reason: str
+    signal_weighting: list[DraftSignalWeighting]
+    hypotheses: list[DraftHypothesis]
+    case_for: DraftArgument
+    case_against: DraftArgument
+    takeaway: str
+    findings: list[DraftFinding]
+    recommended_action: DraftAction
+    what_would_change_my_mind: str
+    verification_guidance: list[DraftGuidanceLink]
+    guidance_not_used_reason: str | None
+
+
+class LabeledFinding(ContractModel):
+    """An interpretation the investigator can accept or reject by ``finding_id``."""
+
+    finding_id: Annotated[str, StringConstraints(pattern=r"^f[1-9]$")]
+    text: ShortText
+    evidence: list[CitationRef] = Field(min_length=1, max_length=8)
+    label: SourceLabel
+
+
+class LabeledStep(ContractModel):
+    text: ShortText
+    evidence: list[CitationRef] = Field(default_factory=list, max_length=8)
+    label: SourceLabel
+    playbook_check_id: Annotated[str, StringConstraints(max_length=64)] | None = None
+    # Steps a safety hold requires come first and are not written by the model.
+    required_by_hold: bool = False
+
+
+class RuleComparison(ContractModel):
+    """The independent rule baseline next to the assessed risk. Disagreements are shown."""
+
+    baseline_risk: RiskLevel
+    assessed_risk: RiskLevel
+    agrees: bool
+    baseline_reasons: list[ShortText] = Field(min_length=1, max_length=6)
+
+    @model_validator(mode="after")
+    def _agreement(self) -> Self:
+        if self.agrees != (self.baseline_risk is self.assessed_risk):
+            raise ValueError("agrees must say whether the two risk levels match")
+        return self
+
+
+class GuidanceRetrieval(ContractModel):
+    """What public guidance search returned for this case, before the model ran."""
+
+    status: SourceStatus
+    reason_code: ReasonCode | None = None
+    mode: RetrievalMode | None = None
+    queries: list[Annotated[str, StringConstraints(max_length=200)]] = Field(max_length=4)
+    passages: list[KnowledgePassage] = Field(default_factory=list, max_length=5)
+    bundle_version: VersionLabel | None = None
+
+    @model_validator(mode="after")
+    def _status_rules(self) -> Self:
+        available = self.status is SourceStatus.AVAILABLE
+        if available != bool(self.passages):
+            raise ValueError("only an available retrieval carries passages")
+        if available != (self.mode is not None):
+            raise ValueError("only an available retrieval has a mode")
+        # Hybrid needs no explanation; keyword-only and every non-available result do.
+        needs_reason = not available or self.mode is RetrievalMode.KEYWORD_ONLY
+        if needs_reason != (self.reason_code is not None):
+            raise ValueError("a reason_code explains every non-available or keyword-only result")
+        return self
+
+
+class AssessmentVersions(ContractModel):
+    """Everything that, if changed, makes a saved assessment out of date."""
+
+    prompt_version: VersionLabel
+    draft_schema_version: VersionLabel
+    playbook_version: VersionLabel
+    referral_fingerprint: Sha256
+    knowledge_bundle_version: VersionLabel | None
+    knowledge_corpus_sha256: Sha256 | None
+
+
+class AssessmentRecord(ContractModel):
+    """One saved assessment version. ``draft`` is None for a rules-only fallback."""
+
+    summary: AssessmentSummary
+    lane: Lane
+    holds: list[CaseHold] = Field(default_factory=list, max_length=10)
+    rule_comparison: RuleComparison
+    draft: AssessmentDraft | None
+    findings: list[LabeledFinding] = Field(default_factory=list, max_length=3)
+    steps: list[LabeledStep] = Field(min_length=1, max_length=6)
+    evidence: list[EvidenceItem] = Field(min_length=1)
+    guidance: GuidanceRetrieval
+    versions: AssessmentVersions
+    model: Annotated[str, StringConstraints(min_length=1, max_length=100)] | None
+    generated_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        case_id = self.summary.ref.case_id
+        is_draft = self.draft is not None
+        if is_draft != (self.summary.fallback_reason is None):
+            raise ValueError("only a rules-only fallback has no draft")
+        if is_draft and self.model is None:
+            raise ValueError("an AI draft must name the model that wrote it")
+        if self.lane is Lane.QUICK_REVIEW and self.holds:
+            raise ValueError("a case with a safety hold cannot be in Quick review")
+        if self.rule_comparison.assessed_risk is not self.summary.risk_level:
+            raise ValueError("the rule comparison must use the assessed risk")
+        if any(item.citation.case_id != case_id for item in self.evidence):
+            raise ValueError("evidence must belong to this case")
+        return self
+
+
+class AssessmentDetail(ContractModel):
+    """A saved assessment as the API serves it, with the batch it came from."""
+
+    assessment: AssessmentRecord
+    batch: AssessmentBatchInfo
+    live_ai: LiveAIStatus
+
+
+class CitationResolution(ContractModel):
+    """What a citation opens: a supplied field (E), an uploaded page (D) or a public passage (K)."""
+
+    citation: CitationRef
+    evidence: EvidenceItem | None = None
+    document_page: DocumentPage | None = None
+    passage: KnowledgePassage | None = None
+
+    @model_validator(mode="after")
+    def _one_target(self) -> Self:
+        expected = {
+            CitationKind.CASE_EVIDENCE: self.evidence,
+            CitationKind.DOCUMENT: self.document_page,
+            CitationKind.PUBLIC_GUIDANCE: self.passage,
+        }
+        if self.citation.kind not in expected or expected[self.citation.kind] is None:
+            raise ValueError(f"a {self.citation.kind.value} citation must include its target")
+        if sum(target is not None for target in expected.values()) != 1:
+            raise ValueError("a citation resolves to exactly one target")
+        return self

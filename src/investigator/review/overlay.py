@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import Counter
 
 from investigator.assessments.reader import AssessmentReader
+from investigator.contracts.assessment_detail import AssessmentDetail, CitationResolution
 from investigator.contracts.cases import (
     CaseDetail,
     Lane,
@@ -55,6 +56,15 @@ class ReviewStatusOverlay:
                 "lane": lanes.get(case_id, case.lane),
             }
         )
+
+    # Saved assessments and citations carry no human status, so they pass straight through.
+    def get_assessment(
+        self, case_id: str, assessment_id: str, live_ai: LiveAIStatus
+    ) -> AssessmentDetail:
+        return self._inner.get_assessment(case_id, assessment_id, live_ai)
+
+    def resolve_citation(self, case_id: str, citation_id: str) -> CitationResolution:
+        return self._inner.resolve_citation(case_id, citation_id)
 
 
 def _apply(item: QueueItem, statuses: dict[str, ReviewStatus], lanes: dict[str, Lane]) -> QueueItem:

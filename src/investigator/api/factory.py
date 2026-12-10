@@ -14,7 +14,9 @@ from investigator.api.errors import install_error_handlers
 from investigator.api.frontend import mount_frontend
 from investigator.api.request_context import RequestContextMiddleware
 from investigator.api.routes import discover_routers
-from investigator.assessments.reader import AssessmentReader, UnavailableAssessmentReader
+from investigator.assessments.reader import AssessmentReader
+from investigator.assessments.snapshot import SnapshotAssessmentReader
+from investigator.assessments.store import AssessmentStore
 from investigator.config import Settings
 from investigator.documents import (
     DocumentService,
@@ -75,21 +77,24 @@ def create_app(
         generate_unique_id_function=_operation_id,
     )
     app.state.settings = settings
-    # Tests and PR #5 inject a real reader; the default reports that no batch is loaded.
-    batch_reader = assessment_reader or UnavailableAssessmentReader()
+    app.state.referral_reader = referral_reader
+    # Documents share the referral reader, so uploads check the same case list the queue uses.
+    document_service = DocumentService(
+        referrals=referral_reader,
+        store=document_store,
+        repository=SqliteDocumentRepository(settings.sqlite_path),
+    )
+    app.state.document_service = document_service
+    # The saved batch in SQLite; with none loaded, routes report assessments_not_ready.
+    batch_reader = assessment_reader or SnapshotAssessmentReader(
+        AssessmentStore(settings.sqlite_path), referral_reader, documents=document_service
+    )
     review_repository = SqliteReviewRepository(settings.sqlite_path)
     # Queue and case reads show the investigator's saved status; review checks the raw batch.
     app.state.assessment_reader = ReviewStatusOverlay(batch_reader, review_repository)
     app.state.review_service = ReviewService(
         lambda case_id: batch_reader.get_case(case_id, settings.live_ai_status()),
         review_repository,
-    )
-    app.state.referral_reader = referral_reader
-    # Documents share the referral reader, so uploads check the same case list the queue uses.
-    app.state.document_service = DocumentService(
-        referrals=referral_reader,
-        store=document_store,
-        repository=SqliteDocumentRepository(settings.sqlite_path),
     )
 
     install_error_handlers(app)

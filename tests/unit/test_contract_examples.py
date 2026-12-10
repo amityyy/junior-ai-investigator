@@ -8,11 +8,13 @@ import pytest
 from pydantic import BaseModel
 
 from investigator.contracts import (
+    AssessmentDetail,
     BatchProvenance,
     CaseDetail,
     CaseDocumentDetail,
     CaseDocumentsRead,
     CaseReview,
+    CitationResolution,
     DispositionRecord,
     DocumentPage,
     DocumentUploadResult,
@@ -37,6 +39,8 @@ EXAMPLE_CONTRACTS: dict[str, type[BaseModel]] = {
     "disposition.quick-close.json": DispositionRecord,
     "records-request.template.json": RecordsRequestDraft,
     "error.review-blocked.json": ErrorEnvelope,
+    "assessment-detail.fixture.json": AssessmentDetail,
+    "citation.public-passage.json": CitationResolution,
 }
 
 

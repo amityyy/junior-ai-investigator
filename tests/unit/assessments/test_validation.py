@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from investigator.assessments.evidence_pack import build_pack
+from investigator.assessments.triage import guidance_source
+from investigator.assessments.validation import DraftRejectedError, check_draft
+from investigator.contracts.assessment_detail import (
+    ActionType,
+    DraftAction,
+    DraftArgument,
+    DraftFinding,
+    GuidanceRetrieval,
+    HypothesisKind,
+)
+from investigator.contracts.assessments import RiskLevel, TriageCall
+from investigator.contracts.common import SourceStatus
+from investigator.contracts.knowledge import RetrievalMode
+from investigator.rules import BaselineReport
+from tests.unit.assessments.fakes import PASSAGE, draft_for
+
+GUIDANCE = GuidanceRetrieval(
+    status=SourceStatus.AVAILABLE,
+    reason_code="embedding_not_configured",
+    mode=RetrievalMode.KEYWORD_ONLY,
+    queries=["duplicate claim"],
+    passages=[PASSAGE],
+)
+BASE = draft_for("C9002")
+
+
+def _problems(report: BaselineReport, case_id: str, **changes: Any) -> str:
+    pack = build_pack(report.get(case_id), (guidance_source(GUIDANCE),))
+    try:
+        check_draft(draft_for(case_id, **changes), pack, GUIDANCE)
+    except DraftRejectedError as exc:
+        return str(exc)
+    return ""
+
+
+def _step_citing(guidance_id: str) -> DraftAction:
+    step = BASE.recommended_action.steps[0].model_copy(update={"guidance_ids": [guidance_id]})
+    return DraftAction(action_type=ActionType.REQUEST_RECORDS, steps=[step])
+
+
+def test_a_well_formed_draft_passes(report: BaselineReport) -> None:
+    assert _problems(report, "C9002") == ""
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        (
+            {"case_for": DraftArgument(text="x", evidence_ids=["E:C9001:weekly_visit_frequency"])},
+            "not present evidence on this case",
+        ),
+        (
+            {
+                "findings": [
+                    DraftFinding(text="Guidance says so.", evidence_ids=[PASSAGE.citation_id])
+                ]
+            },
+            "must cite case evidence (E)",
+        ),
+        ({"recommended_action": _step_citing("K:never-retrieved")}, "this search did not return"),
+        ({"signal_weighting": BASE.signal_weighting[:1]}, "at least two pieces of evidence"),
+        (
+            {"risk_level": RiskLevel.LOW, "triage_call": TriageCall.LIKELY_FALSE_POSITIVE},
+            "must mark duplicate_service_billed as discounted",
+        ),
+        (
+            {"hypotheses": [h for h in BASE.hypotheses if h.kind is HypothesisKind.CONCERNING]},
+            "one concerning and one legitimate",
+        ),
+        (
+            {
+                "findings": [
+                    DraftFinding(
+                        text="14 weekly visits is high.",
+                        evidence_ids=["E:C9002:weekly_visit_frequency"],
+                    )
+                ]
+            },
+            "numbers not in the evidence: 14",
+        ),
+        ({"takeaway": "Fraud occurred on this claim."}, "conclusion the AI may not draw"),
+        (
+            {"what_would_change_my_mind": "Duplicate billing was confirmed by the provider."},
+            "conclusion the AI may not draw",
+        ),
+        (
+            {"verification_guidance": [], "guidance_not_used_reason": None},
+            "guidance_not_used_reason",
+        ),
+    ],
+    ids=[
+        "other-case-evidence",
+        "guidance-as-fact",
+        "unretrieved-passage",
+        "high-with-one-citation",
+        "low-without-discounting",
+        "no-legitimate-hypothesis",
+        "invented-number",
+        "fraud-conclusion",
+        "confirmed-billing",
+        "unexplained-unused-guidance",
+    ],
+)
+def test_rejects_unsafe_or_unsupported_drafts(
+    report: BaselineReport, changes: dict[str, Any], problem: str
+) -> None:
+    assert problem in _problems(report, "C9002", **changes)
+
+
+def test_a_conditional_is_not_a_conclusion(report: BaselineReport) -> None:
+    text = "If duplicate billing is confirmed by payment records, the priority would rise."
+
+    assert _problems(report, "C9002", what_would_change_my_mind=text) == ""
+
+
+def test_a_held_case_cannot_be_completed(report: BaselineReport) -> None:
+    action = BASE.recommended_action.model_copy(update={"action_type": ActionType.COMPLETE_REVIEW})
+
+    problems = _problems(report, "C9009", recommended_action=action)
+
+    assert "complete_review is not allowed while a safety hold applies" in problems

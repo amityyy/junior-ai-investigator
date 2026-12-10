@@ -1,5 +1,6 @@
 import { ApiRequestError, errorFromResponse } from './errors'
 import type {
+  AssessmentDetail,
   CaseDetail,
   CaseDocumentDetail,
   CaseDocumentsRead,
@@ -7,6 +8,7 @@ import type {
   CaseReview,
   DispositionRecord,
   DispositionRequest,
+  CitationResolution,
   DocumentCategory,
   DocumentPage,
   DocumentUploadResult,
@@ -58,6 +60,10 @@ export interface ApiClient {
   moveToVerifyNext(caseId: string, request: LaneOverrideRequest): Promise<LaneOverride>
   getRecordsRequest(caseId: string, signal?: AbortSignal): Promise<RecordsRequestDraft>
   saveRecordsRequest(caseId: string, request: RecordsRequestSave): Promise<RecordsRequestDraft>
+  /** One saved assessment version, exactly as validated. */
+  getAssessment(caseId: string, assessmentId: string, signal?: AbortSignal): Promise<AssessmentDetail>
+  /** What an E, D or K citation opens on this case. */
+  resolveCitation(caseId: string, citationId: string, signal?: AbortSignal): Promise<CitationResolution>
 }
 
 export interface ApiClientOptions {
@@ -154,5 +160,15 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       requestJson<RecordsRequestDraft>(`${casePath(caseId)}/records-request`, { signal }),
     saveRecordsRequest: (caseId, request) =>
       sendJson<RecordsRequestDraft>(`${casePath(caseId)}/records-request`, request),
+    getAssessment: (caseId, assessmentId, signal) =>
+      requestJson<AssessmentDetail>(
+        `${casePath(caseId)}/assessments/${encodeURIComponent(assessmentId)}`,
+        { signal },
+      ),
+    resolveCitation: (caseId, citationId, signal) =>
+      requestJson<CitationResolution>(
+        `${casePath(caseId)}/citations/${encodeURIComponent(citationId)}`,
+        { signal },
+      ),
   }
 }

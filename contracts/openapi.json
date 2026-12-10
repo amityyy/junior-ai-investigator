@@ -1,6 +1,15 @@
 {
   "components": {
     "schemas": {
+      "ActionType": {
+        "enum": [
+          "escalate_for_review",
+          "request_records",
+          "complete_review"
+        ],
+        "title": "ActionType",
+        "type": "string"
+      },
       "AssessmentBatchInfo": {
         "additionalProperties": false,
         "properties": {
@@ -102,6 +111,121 @@
         "title": "AssessmentBatchRead",
         "type": "object"
       },
+      "AssessmentDetail": {
+        "additionalProperties": false,
+        "description": "A saved assessment as the API serves it, with the batch it came from.",
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/AssessmentRecord"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/AssessmentBatchInfo"
+          },
+          "live_ai": {
+            "$ref": "#/components/schemas/LiveAIStatus"
+          }
+        },
+        "required": [
+          "assessment",
+          "batch",
+          "live_ai"
+        ],
+        "title": "AssessmentDetail",
+        "type": "object"
+      },
+      "AssessmentDraft": {
+        "additionalProperties": false,
+        "description": "Exactly what the model returns. Hypotheses are ranked, best fit first.",
+        "properties": {
+          "case_against": {
+            "$ref": "#/components/schemas/DraftArgument"
+          },
+          "case_for": {
+            "$ref": "#/components/schemas/DraftArgument"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence"
+          },
+          "confidence_reason": {
+            "title": "Confidence Reason",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/DraftFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "guidance_not_used_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidance Not Used Reason"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/DraftHypothesis"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "recommended_action": {
+            "$ref": "#/components/schemas/DraftAction"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "signal_weighting": {
+            "items": {
+              "$ref": "#/components/schemas/DraftSignalWeighting"
+            },
+            "title": "Signal Weighting",
+            "type": "array"
+          },
+          "takeaway": {
+            "title": "Takeaway",
+            "type": "string"
+          },
+          "triage_call": {
+            "$ref": "#/components/schemas/TriageCall"
+          },
+          "verification_guidance": {
+            "items": {
+              "$ref": "#/components/schemas/DraftGuidanceLink"
+            },
+            "title": "Verification Guidance",
+            "type": "array"
+          },
+          "what_would_change_my_mind": {
+            "title": "What Would Change My Mind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "triage_call",
+          "risk_level",
+          "confidence",
+          "confidence_reason",
+          "signal_weighting",
+          "hypotheses",
+          "case_for",
+          "case_against",
+          "takeaway",
+          "findings",
+          "recommended_action",
+          "what_would_change_my_mind",
+          "verification_guidance",
+          "guidance_not_used_reason"
+        ],
+        "title": "AssessmentDraft",
+        "type": "object"
+      },
       "AssessmentKind": {
         "enum": [
           "ai_draft",
@@ -109,6 +233,104 @@
         ],
         "title": "AssessmentKind",
         "type": "string"
+      },
+      "AssessmentRecord": {
+        "additionalProperties": false,
+        "description": "One saved assessment version. ``draft`` is None for a rules-only fallback.",
+        "properties": {
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/LabeledFinding"
+            },
+            "maxItems": 3,
+            "title": "Findings",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "guidance": {
+            "$ref": "#/components/schemas/GuidanceRetrieval"
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/CaseHold"
+            },
+            "maxItems": 10,
+            "title": "Holds",
+            "type": "array"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "rule_comparison": {
+            "$ref": "#/components/schemas/RuleComparison"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LabeledStep"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AssessmentSummary"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/AssessmentVersions"
+          }
+        },
+        "required": [
+          "summary",
+          "lane",
+          "holds",
+          "rule_comparison",
+          "draft",
+          "findings",
+          "steps",
+          "evidence",
+          "guidance",
+          "versions",
+          "model",
+          "generated_at"
+        ],
+        "title": "AssessmentRecord",
+        "type": "object"
       },
       "AssessmentRef": {
         "additionalProperties": false,
@@ -292,6 +514,70 @@
         "title": "AssessmentSummary",
         "type": "object"
       },
+      "AssessmentVersions": {
+        "additionalProperties": false,
+        "description": "Everything that, if changed, makes a saved assessment out of date.",
+        "properties": {
+          "draft_schema_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Draft Schema Version",
+            "type": "string"
+          },
+          "knowledge_bundle_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Bundle Version"
+          },
+          "knowledge_corpus_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Corpus Sha256"
+          },
+          "playbook_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Playbook Version",
+            "type": "string"
+          },
+          "prompt_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "referral_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Referral Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt_version",
+          "draft_schema_version",
+          "playbook_version",
+          "referral_fingerprint",
+          "knowledge_bundle_version",
+          "knowledge_corpus_sha256"
+        ],
+        "title": "AssessmentVersions",
+        "type": "object"
+      },
       "BatchProvenance": {
         "description": "Where the assessments on screen came from, so the UI never passes one off as another.",
         "enum": [
@@ -332,6 +618,16 @@
         ],
         "title": "Body_upload_document",
         "type": "object"
+      },
+      "CareSetting": {
+        "description": "Care-setting groups from the screening table, shared by the rules and public guidance.",
+        "enum": [
+          "adult_day",
+          "in_home",
+          "residential"
+        ],
+        "title": "CareSetting",
+        "type": "string"
       },
       "CaseDetail": {
         "additionalProperties": false,
@@ -796,6 +1092,53 @@
         "title": "CitationRef",
         "type": "object"
       },
+      "CitationResolution": {
+        "additionalProperties": false,
+        "description": "What a citation opens: a supplied field (E), an uploaded page (D) or a public passage (K).",
+        "properties": {
+          "citation": {
+            "$ref": "#/components/schemas/CitationRef"
+          },
+          "document_page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgePassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "citation",
+          "evidence",
+          "document_page",
+          "passage"
+        ],
+        "title": "CitationResolution",
+        "type": "object"
+      },
       "ClosureEligibility": {
         "additionalProperties": false,
         "description": "Whether ``no_further_siu_work`` can be saved, decided by the backend's safety limits.",
@@ -1119,6 +1462,219 @@
         "title": "DocumentWarningCode",
         "type": "string"
       },
+      "DraftAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action_type": {
+            "$ref": "#/components/schemas/ActionType"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/DraftStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "action_type",
+          "steps"
+        ],
+        "title": "DraftAction",
+        "type": "object"
+      },
+      "DraftArgument": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "evidence_ids"
+        ],
+        "title": "DraftArgument",
+        "type": "object"
+      },
+      "DraftFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "evidence_ids"
+        ],
+        "title": "DraftFinding",
+        "type": "object"
+      },
+      "DraftGuidanceLink": {
+        "additionalProperties": false,
+        "properties": {
+          "affects": {
+            "$ref": "#/components/schemas/GuidanceEffect"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "observation_id": {
+            "title": "Observation Id",
+            "type": "string"
+          },
+          "passage_id": {
+            "title": "Passage Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observation_id",
+          "passage_id",
+          "affects",
+          "effect"
+        ],
+        "title": "DraftGuidanceLink",
+        "type": "object"
+      },
+      "DraftHypothesis": {
+        "additionalProperties": false,
+        "properties": {
+          "deciding_record": {
+            "title": "Deciding Record",
+            "type": "string"
+          },
+          "evidence_against": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Against",
+            "type": "array"
+          },
+          "evidence_for": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence For",
+            "type": "array"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "guidance_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guidance Ids",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HypothesisKind"
+          }
+        },
+        "required": [
+          "kind",
+          "explanation",
+          "evidence_for",
+          "evidence_against",
+          "guidance_ids",
+          "deciding_record"
+        ],
+        "title": "DraftHypothesis",
+        "type": "object"
+      },
+      "DraftSignalWeighting": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "signal": {
+            "title": "Signal",
+            "type": "string"
+          },
+          "weight": {
+            "$ref": "#/components/schemas/SignalWeight"
+          }
+        },
+        "required": [
+          "signal",
+          "weight",
+          "reason",
+          "evidence_ids"
+        ],
+        "title": "DraftSignalWeighting",
+        "type": "object"
+      },
+      "DraftStep": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "guidance_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guidance Ids",
+            "type": "array"
+          },
+          "playbook_check_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playbook Check Id"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "evidence_ids",
+          "guidance_ids",
+          "playbook_check_id"
+        ],
+        "title": "DraftStep",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "properties": {
@@ -1289,6 +1845,89 @@
         "title": "FieldIssue",
         "type": "object"
       },
+      "GuidanceEffect": {
+        "description": "Which part of the judgment a public passage changed or clarified.",
+        "enum": [
+          "signal_weight",
+          "explanation",
+          "priority",
+          "confidence",
+          "next_check"
+        ],
+        "title": "GuidanceEffect",
+        "type": "string"
+      },
+      "GuidanceRetrieval": {
+        "additionalProperties": false,
+        "description": "What public guidance search returned for this case, before the model ran.",
+        "properties": {
+          "bundle_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bundle Version"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrievalMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgePassage"
+            },
+            "maxItems": 5,
+            "title": "Passages",
+            "type": "array"
+          },
+          "queries": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Queries",
+            "type": "array"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          }
+        },
+        "required": [
+          "status",
+          "reason_code",
+          "mode",
+          "queries",
+          "passages",
+          "bundle_version"
+        ],
+        "title": "GuidanceRetrieval",
+        "type": "object"
+      },
       "HealthResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1314,6 +1953,252 @@
         ],
         "title": "HoldCode",
         "type": "string"
+      },
+      "HypothesisKind": {
+        "enum": [
+          "concerning",
+          "legitimate"
+        ],
+        "title": "HypothesisKind",
+        "type": "string"
+      },
+      "KnowledgePassage": {
+        "additionalProperties": false,
+        "description": "A short section quoted from a public source, with where it was found.",
+        "properties": {
+          "care_settings": {
+            "items": {
+              "$ref": "#/components/schemas/CareSetting"
+            },
+            "maxItems": 3,
+            "title": "Care Settings",
+            "type": "array"
+          },
+          "citation_id": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Citation Id",
+            "type": "string"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "locator": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Locator",
+            "type": "string"
+          },
+          "passage_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{2,95}$",
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/KnowledgeSource"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeTopic"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passage_id",
+          "citation_id",
+          "source",
+          "locator",
+          "heading",
+          "text",
+          "topics",
+          "care_settings"
+        ],
+        "title": "KnowledgePassage",
+        "type": "object"
+      },
+      "KnowledgeSource": {
+        "additionalProperties": false,
+        "description": "One approved public document. ``scope`` says what it does not cover.",
+        "properties": {
+          "content_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "publisher": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Publisher",
+            "type": "string"
+          },
+          "retrieved_on": {
+            "format": "date",
+            "title": "Retrieved On",
+            "type": "string"
+          },
+          "scope": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Scope",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "publisher",
+          "title",
+          "url",
+          "scope",
+          "retrieved_on",
+          "content_sha256"
+        ],
+        "title": "KnowledgeSource",
+        "type": "object"
+      },
+      "KnowledgeTopic": {
+        "description": "Topic tags used to filter guidance. ``general_investigation`` applies to every topic.",
+        "enum": [
+          "duplicate_billing",
+          "service_overlap",
+          "visit_frequency",
+          "provider_distance",
+          "weekend_billing",
+          "peer_amount",
+          "round_dollar_billing",
+          "shared_contact",
+          "policy_change",
+          "prior_claims",
+          "services_not_provided",
+          "caregiver_arrangement",
+          "facility_stay",
+          "care_settings",
+          "general_investigation"
+        ],
+        "title": "KnowledgeTopic",
+        "type": "string"
+      },
+      "LabeledFinding": {
+        "additionalProperties": false,
+        "description": "An interpretation the investigator can accept or reject by ``finding_id``.",
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CitationRef"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "finding_id": {
+            "pattern": "^f[1-9]$",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/SourceLabel"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "text",
+          "evidence",
+          "label"
+        ],
+        "title": "LabeledFinding",
+        "type": "object"
+      },
+      "LabeledStep": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CitationRef"
+            },
+            "maxItems": 8,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "label": {
+            "$ref": "#/components/schemas/SourceLabel"
+          },
+          "playbook_check_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playbook Check Id"
+          },
+          "required_by_hold": {
+            "default": false,
+            "title": "Required By Hold",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "evidence",
+          "label",
+          "playbook_check_id",
+          "required_by_hold"
+        ],
+        "title": "LabeledStep",
+        "type": "object"
       },
       "Lane": {
         "enum": [
@@ -1499,9 +2384,16 @@
             "type": "string"
           },
           "claim_amount_cents": {
-            "minimum": 0.0,
-            "title": "Claim Amount Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Amount Cents"
           },
           "holds": {
             "items": {
@@ -1674,6 +2566,14 @@
         "title": "RecordsRequestSave",
         "type": "object"
       },
+      "RetrievalMode": {
+        "enum": [
+          "hybrid",
+          "keyword_only"
+        ],
+        "title": "RetrievalMode",
+        "type": "string"
+      },
       "ReviewStatus": {
         "description": "Human-owned case status. Only an investigator's confirmed action changes it.",
         "enum": [
@@ -1695,6 +2595,41 @@
         ],
         "title": "RiskLevel",
         "type": "string"
+      },
+      "RuleComparison": {
+        "additionalProperties": false,
+        "description": "The independent rule baseline next to the assessed risk. Disagreements are shown.",
+        "properties": {
+          "agrees": {
+            "title": "Agrees",
+            "type": "boolean"
+          },
+          "assessed_risk": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "baseline_reasons": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Baseline Reasons",
+            "type": "array"
+          },
+          "baseline_risk": {
+            "$ref": "#/components/schemas/RiskLevel"
+          }
+        },
+        "required": [
+          "baseline_risk",
+          "assessed_risk",
+          "agrees",
+          "baseline_reasons"
+        ],
+        "title": "RuleComparison",
+        "type": "object"
       },
       "RuntimeInfo": {
         "additionalProperties": false,
@@ -1719,6 +2654,15 @@
         ],
         "title": "RuntimeInfo",
         "type": "object"
+      },
+      "SignalWeight": {
+        "enum": [
+          "drives_call",
+          "supports",
+          "discounted"
+        ],
+        "title": "SignalWeight",
+        "type": "string"
       },
       "SourceAvailability": {
         "additionalProperties": false,
@@ -1774,6 +2718,16 @@
           "public_guidance"
         ],
         "title": "SourceKind",
+        "type": "string"
+      },
+      "SourceLabel": {
+        "description": "Attached by the app from validated citations; the model can never set it.",
+        "enum": [
+          "source_backed",
+          "from_the_data",
+          "prototype_assumption"
+        ],
+        "title": "SourceLabel",
         "type": "string"
       },
       "SourceStatus": {
@@ -1878,6 +2832,183 @@
         "summary": "Get Case",
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/assessments/{assessment_id}": {
+      "get": {
+        "description": "One saved assessment version, exactly as validated, with its evidence and guidance.",
+        "operationId": "get_assessment",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Assessment ID shown with the call",
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "description": "Assessment ID shown with the call",
+              "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Assessment",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/citations/{citation_id}": {
+      "get": {
+        "description": "Open a citation: the supplied field, the uploaded page or the public passage it points to.",
+        "operationId": "resolve_citation",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "E, D or K citation ID, e.g. E:C1050:state",
+            "in": "path",
+            "name": "citation_id",
+            "required": true,
+            "schema": {
+              "description": "E, D or K citation ID, e.g. E:C1050:state",
+              "maxLength": 200,
+              "minLength": 3,
+              "title": "Citation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitationResolution"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Resolve Citation",
+        "tags": [
+          "assessments"
         ]
       }
     },

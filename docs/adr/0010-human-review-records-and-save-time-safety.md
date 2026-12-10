@@ -1,4 +1,4 @@
-# 0009. Keep human review in append-only records and enforce safety limits at save time
+# 0010. Keep human review in append-only records and enforce safety limits at save time
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
