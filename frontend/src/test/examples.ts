@@ -1,5 +1,7 @@
 // Contract examples shared with the backend tests. `.fixture` files are test data, not AI output.
+import assessmentDetailFixture from '../../../contracts/examples/assessment-detail.fixture.json'
 import caseDetailFixture from '../../../contracts/examples/case-detail.fixture.json'
+import citationPassage from '../../../contracts/examples/citation.public-passage.json'
 import documentDetail from '../../../contracts/examples/document-detail.partial-text.json'
 import documentPage from '../../../contracts/examples/document-page.extracted.json'
 import documentUpload from '../../../contracts/examples/document-upload.created.json'
@@ -9,9 +11,11 @@ import queueFixture from '../../../contracts/examples/queue.fixture.json'
 import runtimeFixture from '../../../contracts/examples/runtime.fixture.json'
 import runtimeNotReady from '../../../contracts/examples/runtime.not-ready.json'
 import type {
+  AssessmentDetail,
   CaseDetail,
   CaseDocumentDetail,
   CaseDocumentsRead,
+  CitationResolution,
   DocumentPage,
   DocumentUploadResult,
   ErrorEnvelope,
@@ -20,7 +24,9 @@ import type {
 } from '../api/types'
 
 export const examples = {
+  assessmentDetailFixture: assessmentDetailFixture as AssessmentDetail,
   caseDetailFixture: caseDetailFixture as CaseDetail,
+  citationPassage: citationPassage as CitationResolution,
   documentDetail: documentDetail as CaseDocumentDetail,
   documentPage: documentPage as DocumentPage,
   documentUpload: documentUpload as DocumentUploadResult,

@@ -14,7 +14,9 @@ from investigator.api.errors import install_error_handlers
 from investigator.api.frontend import mount_frontend
 from investigator.api.request_context import RequestContextMiddleware
 from investigator.api.routes import discover_routers
-from investigator.assessments.reader import AssessmentReader, UnavailableAssessmentReader
+from investigator.assessments.reader import AssessmentReader
+from investigator.assessments.snapshot import SnapshotAssessmentReader
+from investigator.assessments.store import AssessmentStore
 from investigator.config import Settings
 from investigator.documents import (
     DocumentService,
@@ -74,14 +76,17 @@ def create_app(
         generate_unique_id_function=_operation_id,
     )
     app.state.settings = settings
-    # Tests and PR #5 inject a real reader; the default reports that no batch is loaded.
-    app.state.assessment_reader = assessment_reader or UnavailableAssessmentReader()
     app.state.referral_reader = referral_reader
     # Documents share the referral reader, so uploads check the same case list the queue uses.
-    app.state.document_service = DocumentService(
+    document_service = DocumentService(
         referrals=referral_reader,
         store=document_store,
         repository=SqliteDocumentRepository(settings.sqlite_path),
+    )
+    app.state.document_service = document_service
+    # The saved batch in SQLite; with none loaded, routes report assessments_not_ready.
+    app.state.assessment_reader = assessment_reader or SnapshotAssessmentReader(
+        AssessmentStore(settings.sqlite_path), referral_reader, documents=document_service
     )
 
     install_error_handlers(app)

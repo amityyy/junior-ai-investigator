@@ -48,8 +48,8 @@ class CaseHold(ContractModel):
 class QueueItem(ContractModel):
     case_id: CaseId
     care_type: ShortText
-    claim_amount_cents: Annotated[int, Field(ge=0)]
-    """Context only. Never used to rank or score a case."""
+    claim_amount_cents: Annotated[int, Field(ge=0)] | None
+    """Context only, never used to rank a case. None when the amount is missing or invalid."""
     lane: Lane
     review_status: ReviewStatus
     rule_baseline_risk: RiskLevel

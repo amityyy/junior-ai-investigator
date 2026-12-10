@@ -18,6 +18,8 @@ export function stubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     getDocument: unexpected('getDocument'),
     getDocumentPage: unexpected('getDocumentPage'),
     documentFileUrl: unexpected('documentFileUrl'),
+    getAssessment: unexpected('getAssessment'),
+    resolveCitation: unexpected('resolveCitation'),
     ...overrides,
   }
 }
