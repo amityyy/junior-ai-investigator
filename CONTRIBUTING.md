@@ -37,13 +37,9 @@ npm --prefix .\frontend test
 npm --prefix .\frontend run build
 ```
 
-Optional suites run when their resource is configured:
+`pytest -m supplied_data` runs only the checks on the supplied 50-case CSV (`data/sample_cases.csv`, or `INVESTIGATOR_REFERRALS_CSV`); they skip with the reason when the file is absent.
 
-| Marker | Enable with | Example |
-|---|---|---|
-| `postgres` | `INVESTIGATOR_TEST_DATABASE_URL` pointing at a disposable database with pgvector | `pytest -m postgres` |
-| `supplied_data` | The supplied CSV at `data/sample_cases.csv` or `INVESTIGATOR_REFERRALS_CSV` | `pytest -m supplied_data` |
-| `live_model` | `INVESTIGATOR_RUN_LIVE_TESTS=1`, `OPENAI_API_KEY` and `OPENAI_MODEL` | `pytest -m live_model` |
+The suite keeps tests for the product's guarantees: input validation, the rule baseline and safety holds, draft checks with retry and fallback, replay integrity, citations, chat, human review, knowledge fingerprints and labeled degradation, the event log, the launcher and the main API routes. Add a test when you add or fix one of those behaviors, not to cover plumbing.
 
 ## Conventions
 
@@ -68,7 +64,7 @@ Optional suites run when their resource is configured:
 
 1. Change the models in `src/investigator/contracts/` and the route.
 2. Run `python -m investigator export-openapi`.
-3. Add or update an example in `contracts/examples/` and register it in `tests/unit/test_contract_examples.py`.
+3. Add or update the example in `contracts/examples/` that the API and frontend tests read.
 4. Run the frontend checks; the TypeScript types regenerate automatically.
 
 ### Storage

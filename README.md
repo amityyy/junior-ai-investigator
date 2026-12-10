@@ -148,7 +148,7 @@ Install the test and lint tools once, then run both suites:
 npm --prefix .\frontend test
 ```
 
-Backend tests use temporary databases and never call a model; tests that need PostgreSQL, the supplied CSV or a live model skip with a reason unless configured. To run the knowledge integration tests, set `INVESTIGATOR_TEST_DATABASE_URL` to a disposable pgvector database and run `pytest -m postgres`; each test creates and drops its own schema. The full set of checks a PR must pass is in [CONTRIBUTING.md](CONTRIBUTING.md#checks).
+The tests cover the product's guarantees (input validation, rule baseline and safety holds, draft checks with retry and fallback, citations, chat, human review, the event log and the launcher). They use temporary databases and fake models, so they never need PostgreSQL, a key or the network. The checks on the supplied 50-case CSV skip with a reason if the file is missing. The full set of checks a PR must pass is in [CONTRIBUTING.md](CONTRIBUTING.md#checks).
 
 ## Documentation
 

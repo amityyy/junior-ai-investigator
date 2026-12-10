@@ -42,9 +42,7 @@ filterwarnings = ["error"]
 # Registered once here so parallel PRs do not edit the same list. Tests that need an external
 # resource use the matching fixture in tests/conftest.py, which skips with a reason when absent.
 markers = [
-    "postgres: needs PostgreSQL with pgvector at INVESTIGATOR_TEST_DATABASE_URL (postgres_url fixture)",
     "supplied_data: needs the supplied referral CSV (supplied_referrals_csv fixture)",
-    "live_model: calls the real model; runs only with INVESTIGATOR_RUN_LIVE_TESTS=1 and a key",
 ]
 
 [tool.ruff]

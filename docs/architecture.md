@@ -38,7 +38,7 @@ Saved assessments, evidence and human review work without a key. Live chat and r
 | CLI | `investigator.cli` | Services, contracts and the app factory | Contain business rules |
 | Frontend | `frontend/src` | `ApiClient` and the generated types | Call the model or a database, or duplicate triage rules |
 
-`tests/unit/test_architecture.py` enforces the Python rules.
+Code review keeps to these rules; there is no automated layering test.
 
 ## Repository map
 
@@ -47,7 +47,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | Path | Contents | Owner | Status |
 |---|---|---|---|
 | `contracts/openapi.json` | API contract generated from the backend; the frontend generates its types from it | PR #1 | Implemented |
-| `contracts/examples/` | Example responses validated by backend and frontend tests; `.fixture` files are test data | PR #1 | Implemented |
+| `contracts/examples/` | Example responses read by frontend tests and some API tests; `.fixture` files are test data | PR #1 | Implemented |
 | `src/investigator/contracts/` | Pydantic API shapes: IDs, citations, source status, assessments, queue, case, runtime, errors, public knowledge | PR #1; each PR adds a module | Implemented |
 | `src/investigator/config.py` | App-wide settings and the `env_value` helper for feature settings | PR #1 | Implemented |
 | `src/investigator/api/` | App factory, error envelope, request IDs, dependencies, static UI serving | PR #1 | Implemented |
@@ -190,7 +190,7 @@ Pydantic models (src/investigator/contracts)
   → npm run generate:api → frontend/src/api/schema.gen.ts (generated before dev, build, typecheck, test)
 ```
 
-Examples in `contracts/examples` are validated against the Pydantic models in backend tests and imported by frontend tests, so a contract change breaks both sides until they agree.
+Examples in `contracts/examples` are imported by frontend tests and loaded through the Pydantic models by the API test fixtures, so a contract change that breaks them fails one side or the other.
 
 ## Extension points
 
@@ -204,7 +204,7 @@ Add a file instead of editing a shared registry:
 | Feature settings | `src/investigator/<feature>/settings.py`, reading variables with `env_value` |
 | An API shape | `src/investigator/contracts/<feature>.py`, exported from `contracts/__init__.py` |
 | A UI feature | `frontend/src/features/<feature>/` |
-| A test resource | Use the `postgres_url`, `supplied_referrals_csv` or `live_model` fixture with its marker |
+| A test resource | Use the `supplied_referrals_csv` fixture with the `supplied_data` marker; tests never need PostgreSQL or a live model |
 | A logged event | Call `log_event` in the service with IDs, labels and counts; assert it with the `log_events` fixture and add it to the event table in [docs/reference.md](reference.md#read-the-event-log) |
 | A collaborator routes need | A keyword argument on `create_app` with a production default, stored on `app.state` and exposed in `api/dependencies.py`. Reuse `referral_reader` and `document_store` rather than adding parallel ones. |
 | An `ApiClient` method | Add it to `frontend/src/api/client.ts` and to `stubApiClient` in `frontend/src/test/apiClient.ts`, so existing tests keep compiling |
