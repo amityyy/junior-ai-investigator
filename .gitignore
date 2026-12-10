@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local runtime state: SQLite, uploads, regenerated assessments
+.local/
+
+# The supplied interview CSV. Publish it only after the repository owner confirms it may be shared.
+data/sample_cases.csv
+
+# Secrets
+.env
+.env.*
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/src/api/schema.gen.ts
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

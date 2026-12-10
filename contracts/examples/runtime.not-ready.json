@@ -1,0 +1,14 @@
+{
+  "app_version": "0.1.0",
+  "assessments": {
+    "data": null,
+    "reason_code": "not_generated",
+    "source_id": "assessment_batch",
+    "status": "unavailable"
+  },
+  "live_ai": {
+    "enabled": false,
+    "model": null,
+    "reason_code": "missing_api_key"
+  }
+}

@@ -1,0 +1,114 @@
+# Architecture
+
+This guide describes how the code is organized and the rules that keep parallel work safe. The product and its reasoning approach are in the [design plan](design-plan.md); significant decisions are in the [decision records](adr/README.md); the workflow and checks are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## System context
+
+```mermaid
+flowchart LR
+    Investigator((Investigator)) --> React["React app<br/>frontend/"]
+    React -->|"same-origin /api, JSON"| API["FastAPI<br/>investigator.api"]
+    API --> Services["Feature services<br/>referrals, rules, knowledge,<br/>assessments, review, conversation"]
+    CLI["CLI<br/>python -m investigator"] --> Services
+    Services --> SQLite[("SQLite<br/>investigation state")]
+    Services --> Postgres[("PostgreSQL + pgvector<br/>public guidance only")]
+    Services --> Files[("Local document store<br/>case uploads")]
+    Services --> CSV[/"Referral CSV"/]
+    Services -.->|"live AI only"| Model["OpenAI API"]
+```
+
+The browser talks only to `/api`. It never reaches a database, a file or the model directly. The CLI calls the same services as the API, so batch preparation and the browser see identical results.
+
+## Run modes
+
+| Mode | Processes | Live AI | Use |
+|---|---|---|---|
+| Reviewer | FastAPI serves the built React app and `/api` from one process | Off unless `OPENAI_API_KEY` and `OPENAI_MODEL` are set | Trying the prototype |
+| Development | FastAPI plus the Vite dev server, which forwards `/api` | Same | Changing the UI with live reload |
+
+Saved assessments, evidence and human review work without a key. Live chat and reassessment need one.
+
+## Layers and dependency rules
+
+| Layer | Package | May depend on | Must not |
+|---|---|---|---|
+| Contracts | `investigator.contracts` | The standard library and Pydantic | Import FastAPI or any other `investigator` package |
+| Feature services | `investigator.<feature>`, `investigator.storage`, `investigator.config` | Contracts and other services | Import FastAPI, Starlette or `investigator.api` |
+| HTTP API | `investigator.api` | Services and contracts | Contain business rules; routes translate HTTP to service calls |
+| CLI | `investigator.cli` | Services, contracts and the app factory | Contain business rules |
+| Frontend | `frontend/src` | `ApiClient` and the generated types | Call the model or a database, or duplicate triage rules |
+
+`tests/unit/test_architecture.py` enforces the Python rules.
+
+## Repository map
+
+Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds it). Keep this table current when your PR adds or changes a folder.
+
+| Path | Contents | Owner | Status |
+|---|---|---|---|
+| `contracts/openapi.json` | API contract generated from the backend; the frontend generates its types from it | PR #1 | Implemented |
+| `contracts/examples/` | Example responses validated by backend and frontend tests; `.fixture` files are test data | PR #1 | Implemented |
+| `src/investigator/contracts/` | Pydantic API shapes: IDs, citations, source status, assessments, queue, case, runtime, errors | PR #1; each PR adds a module | Implemented |
+| `src/investigator/config.py` | App-wide settings and the `env_value` helper for feature settings | PR #1 | Implemented |
+| `src/investigator/api/` | App factory, error envelope, request IDs, dependencies, static UI serving | PR #1 | Implemented |
+| `src/investigator/api/routes/` | One module per feature with `router = APIRouter()`; mounted under `/api` automatically | PR #1; each PR adds a module | Implemented |
+| `src/investigator/cli/commands/` | One module per command with `register(subparsers)`; discovered automatically | PR #1; each PR adds a module | Implemented |
+| `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
+| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (empty) |
+| `src/investigator/assessments/` | The reader the queue and case routes use; later, batch triage and replay | PR #1, PR #5 | Reader implemented; triage planned |
+| `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Planned |
+| `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Planned |
+| `src/investigator/sources/` | The source registry: which sources exist and whether each is connected | PR #2 | Planned |
+| `src/investigator/knowledge/` | `KnowledgeReader`, PostgreSQL schema, bundle loader and hybrid search | PR #3 | Planned |
+| `data/knowledge/` | Versioned public-guidance bundle: sources, passages, cards and embeddings | PR #3 | Planned |
+| `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation and page extraction | PR #4 | Planned |
+| `src/investigator/review/` | Finding decisions, notes, dispositions and stale-write checks | PR #6 | Planned |
+| `src/investigator/conversation/` | Case conversation, read-only tools, citation checks and reassessment | PR #7 | Planned |
+| `frontend/src/api/` | Typed `ApiClient` and the generated `schema.gen.ts` (not committed) | PR #1 | Implemented |
+| `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` implemented |
+| `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client | Each PR | Implemented |
+| `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range | Each PR | Planned |
+| `docs/` | Design plan, PR handoffs, this guide and decision records | Everyone | Implemented |
+
+`data/sample_cases.csv`, the supplied 50-case file, stays out of Git until the repository owner confirms it may be published. Point `INVESTIGATOR_REFERRALS_CSV` at a local copy.
+
+## Data stores
+
+| Store | Holds | Never holds | Schema changes |
+|---|---|---|---|
+| SQLite (`.local/investigator.sqlite3`) | Investigation state: reviews, notes, conversations, document metadata, assessment snapshots | Public guidance | SQL migrations applied at startup and by `python -m investigator migrate` |
+| PostgreSQL with pgvector | Approved public passages, cards and embeddings | Case data, uploads, notes or chat | DDL owned by the knowledge package, applied by `init-knowledge` |
+| Local document store | Original uploaded files, outside any public static folder | Anything served without a case check | Managed by the documents package |
+
+## Request lifecycle
+
+1. `RequestContextMiddleware` assigns a request ID, or keeps a well-formed incoming `X-Request-ID`, and echoes it on the response.
+2. The route validates path and body with Pydantic and asks for collaborators through `api/dependencies.py`.
+3. A service does the work and returns a contract model. Expected failures raise `ApiError` with an `ErrorCode`.
+4. Error handlers turn every failure into one `ErrorEnvelope` with a stable code, message, request ID and `retryable` flag. Validation errors name the field without echoing the value.
+5. One JSON access-log line records the request ID, method, path, status and duration. Logs never contain keys, chat text, notes or file contents.
+
+## Contract flow
+
+```text
+Pydantic models (src/investigator/contracts)
+  → FastAPI OpenAPI (/api/openapi.json)
+  → python -m investigator export-openapi → contracts/openapi.json (committed, drift-tested)
+  → npm run generate:api → frontend/src/api/schema.gen.ts (generated before dev, build, typecheck, test)
+```
+
+Examples in `contracts/examples` are validated against the Pydantic models in backend tests and imported by frontend tests, so a contract change breaks both sides until they agree.
+
+## Extension points
+
+Add a file instead of editing a shared registry:
+
+| To add | Create |
+|---|---|
+| Endpoints | `src/investigator/api/routes/<feature>.py` with `router = APIRouter(tags=[...])` |
+| A CLI command | `src/investigator/cli/commands/<command>.py` with `register(subparsers)` |
+| A SQLite table | `src/investigator/storage/migrations/NNNN_<name>.sql` in your PR's range |
+| Feature settings | `src/investigator/<feature>/settings.py`, reading variables with `env_value` |
+| An API shape | `src/investigator/contracts/<feature>.py`, exported from `contracts/__init__.py` |
+| A UI feature | `frontend/src/features/<feature>/` |
+| A test resource | Use the `postgres_url`, `supplied_referrals_csv` or `live_model` fixture with its marker |

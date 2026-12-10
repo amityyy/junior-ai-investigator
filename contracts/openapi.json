@@ -1,0 +1,1113 @@
+{
+  "components": {
+    "schemas": {
+      "AssessmentBatchInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_draft_count": {
+            "minimum": 0.0,
+            "title": "Ai Draft Count",
+            "type": "integer"
+          },
+          "batch_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "case_count": {
+            "minimum": 0.0,
+            "title": "Case Count",
+            "type": "integer"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/BatchProvenance"
+          },
+          "rules_only_fallback_count": {
+            "minimum": 0.0,
+            "title": "Rules Only Fallback Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "provenance",
+          "generated_at",
+          "case_count",
+          "ai_draft_count",
+          "rules_only_fallback_count",
+          "model"
+        ],
+        "title": "AssessmentBatchInfo",
+        "type": "object"
+      },
+      "AssessmentBatchRead": {
+        "additionalProperties": false,
+        "description": "The loaded assessment batch, or why none is loaded.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentBatchInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          }
+        },
+        "required": [
+          "status",
+          "source_id",
+          "data",
+          "reason_code"
+        ],
+        "title": "AssessmentBatchRead",
+        "type": "object"
+      },
+      "AssessmentKind": {
+        "enum": [
+          "ai_draft",
+          "rules_only_fallback"
+        ],
+        "title": "AssessmentKind",
+        "type": "string"
+      },
+      "AssessmentRef": {
+        "additionalProperties": false,
+        "description": "Pins a decision, chat turn or citation to one exact assessment version.",
+        "properties": {
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssessmentKind"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "case_id",
+          "version",
+          "digest",
+          "kind",
+          "created_at"
+        ],
+        "title": "AssessmentRef",
+        "type": "object"
+      },
+      "AssessmentSummary": {
+        "additionalProperties": false,
+        "description": "The part of an assessment shown in the queue and at the top of a case.",
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationRef"
+            },
+            "maxItems": 20,
+            "title": "Citations",
+            "type": "array"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "first_step": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Step"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/AssessmentRef"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "takeaway": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Takeaway",
+            "type": "string"
+          },
+          "triage_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriageCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "risk_level",
+          "triage_call",
+          "confidence",
+          "takeaway",
+          "first_step",
+          "citations",
+          "fallback_reason"
+        ],
+        "title": "AssessmentSummary",
+        "type": "object"
+      },
+      "BatchProvenance": {
+        "description": "Where the assessments on screen came from, so the UI never passes one off as another.",
+        "enum": [
+          "replay",
+          "generated",
+          "fixture"
+        ],
+        "title": "BatchProvenance",
+        "type": "string"
+      },
+      "CaseDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/AssessmentBatchInfo"
+          },
+          "care_type": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Care Type",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "claim_number": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "current_assessment": {
+            "$ref": "#/components/schemas/AssessmentSummary"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/CaseHold"
+            },
+            "maxItems": 10,
+            "title": "Holds",
+            "type": "array"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "live_ai": {
+            "$ref": "#/components/schemas/LiveAIStatus"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          },
+          "rule_baseline_risk": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAvailability"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "claim_number",
+          "care_type",
+          "lane",
+          "review_status",
+          "rule_baseline_risk",
+          "current_assessment",
+          "holds",
+          "evidence",
+          "sources",
+          "batch",
+          "live_ai"
+        ],
+        "title": "CaseDetail",
+        "type": "object"
+      },
+      "CaseHold": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/HoldCode"
+          },
+          "message": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "related_case_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Related Case Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "related_case_ids"
+        ],
+        "title": "CaseHold",
+        "type": "object"
+      },
+      "CitationKind": {
+        "enum": [
+          "E",
+          "D",
+          "K",
+          "N",
+          "P"
+        ],
+        "title": "CitationKind",
+        "type": "string"
+      },
+      "CitationRef": {
+        "additionalProperties": false,
+        "description": "A clickable reference shown next to a statement. The API resolves it to the source.",
+        "properties": {
+          "case_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "citation_id": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Citation Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CitationKind"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "citation_id",
+          "kind",
+          "label",
+          "case_id"
+        ],
+        "title": "CitationRef",
+        "type": "object"
+      },
+      "Confidence": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "Confidence",
+        "type": "string"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 20,
+            "title": "Details",
+            "type": "object"
+          },
+          "field_issues": {
+            "items": {
+              "$ref": "#/components/schemas/FieldIssue"
+            },
+            "maxItems": 50,
+            "title": "Field Issues",
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "pattern": "^[A-Za-z0-9._-]{8,64}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "retryable",
+          "field_issues",
+          "details"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "invalid_request",
+          "not_found",
+          "method_not_allowed",
+          "payload_too_large",
+          "stale_assessment",
+          "assessments_not_ready",
+          "live_ai_unavailable",
+          "upstream_timeout",
+          "invalid_model_output",
+          "internal_error"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "EvidenceItem": {
+        "additionalProperties": false,
+        "description": "One supplied field as the investigator sees it, linked to its original source.",
+        "properties": {
+          "citation": {
+            "$ref": "#/components/schemas/CitationRef"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "value_status": {
+            "$ref": "#/components/schemas/EvidenceValueStatus"
+          }
+        },
+        "required": [
+          "citation",
+          "label",
+          "value",
+          "value_status"
+        ],
+        "title": "EvidenceItem",
+        "type": "object"
+      },
+      "EvidenceValueStatus": {
+        "enum": [
+          "present",
+          "missing",
+          "invalid"
+        ],
+        "title": "EvidenceValueStatus",
+        "type": "string"
+      },
+      "FieldIssue": {
+        "additionalProperties": false,
+        "description": "Which input was wrong. Never echoes the submitted value, which may be chat text.",
+        "properties": {
+          "location": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Location",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location",
+          "message"
+        ],
+        "title": "FieldIssue",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "ok",
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "HoldCode": {
+        "description": "Safety limits that keep a case out of Quick review whatever the AI says.",
+        "enum": [
+          "shared_claim_number",
+          "missing_required_input",
+          "ai_rules_disagreement"
+        ],
+        "title": "HoldCode",
+        "type": "string"
+      },
+      "Lane": {
+        "enum": [
+          "priority_review",
+          "verify_next",
+          "quick_review"
+        ],
+        "title": "Lane",
+        "type": "string"
+      },
+      "LaneCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          }
+        },
+        "required": [
+          "lane",
+          "count"
+        ],
+        "title": "LaneCount",
+        "type": "object"
+      },
+      "LiveAIStatus": {
+        "additionalProperties": false,
+        "description": "Whether chat and reassessment can call the model. Saved assessments work either way.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          }
+        },
+        "required": [
+          "enabled",
+          "model",
+          "reason_code"
+        ],
+        "title": "LiveAIStatus",
+        "type": "object"
+      },
+      "QueueItem": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/AssessmentSummary"
+          },
+          "care_type": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Care Type",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "claim_amount_cents": {
+            "minimum": 0.0,
+            "title": "Claim Amount Cents",
+            "type": "integer"
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/CaseHold"
+            },
+            "maxItems": 10,
+            "title": "Holds",
+            "type": "array"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "pattern_tags": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Pattern Tags",
+            "type": "array"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          },
+          "rule_baseline_risk": {
+            "$ref": "#/components/schemas/RiskLevel"
+          }
+        },
+        "required": [
+          "case_id",
+          "care_type",
+          "claim_amount_cents",
+          "lane",
+          "review_status",
+          "rule_baseline_risk",
+          "assessment",
+          "holds",
+          "pattern_tags"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
+      "QueueResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/AssessmentBatchInfo"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lane_counts": {
+            "items": {
+              "$ref": "#/components/schemas/LaneCount"
+            },
+            "title": "Lane Counts",
+            "type": "array"
+          },
+          "live_ai": {
+            "$ref": "#/components/schemas/LiveAIStatus"
+          }
+        },
+        "required": [
+          "batch",
+          "live_ai",
+          "lane_counts",
+          "items"
+        ],
+        "title": "QueueResponse",
+        "type": "object"
+      },
+      "ReviewStatus": {
+        "description": "Human-owned case status. Only an investigator's confirmed action changes it.",
+        "enum": [
+          "not_started",
+          "awaiting_evidence",
+          "escalated_for_review",
+          "no_further_siu_work"
+        ],
+        "title": "ReviewStatus",
+        "type": "string"
+      },
+      "RiskLevel": {
+        "description": "Review priority, not a fraud probability.",
+        "enum": [
+          "low",
+          "moderate",
+          "high",
+          "uncertain"
+        ],
+        "title": "RiskLevel",
+        "type": "string"
+      },
+      "RuntimeInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "app_version": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "App Version",
+            "type": "string"
+          },
+          "assessments": {
+            "$ref": "#/components/schemas/AssessmentBatchRead"
+          },
+          "live_ai": {
+            "$ref": "#/components/schemas/LiveAIStatus"
+          }
+        },
+        "required": [
+          "app_version",
+          "live_ai",
+          "assessments"
+        ],
+        "title": "RuntimeInfo",
+        "type": "object"
+      },
+      "SourceAvailability": {
+        "additionalProperties": false,
+        "description": "What a single source reported for a case, without the data itself.",
+        "properties": {
+          "display_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          }
+        },
+        "required": [
+          "source_id",
+          "kind",
+          "display_name",
+          "status",
+          "reason_code"
+        ],
+        "title": "SourceAvailability",
+        "type": "object"
+      },
+      "SourceKind": {
+        "enum": [
+          "referrals",
+          "documents",
+          "payments",
+          "policy",
+          "investigation_history",
+          "public_guidance"
+        ],
+        "title": "SourceKind",
+        "type": "string"
+      },
+      "SourceStatus": {
+        "description": "Outcome of asking one source about one case. ``empty``: working source, no match;\n``unavailable``: not supplied or connected, so unknown; ``error``: the read failed.",
+        "enum": [
+          "available",
+          "empty",
+          "unavailable",
+          "error"
+        ],
+        "title": "SourceStatus",
+        "type": "string"
+      },
+      "TriageCall": {
+        "enum": [
+          "likely_false_positive",
+          "needs_verification",
+          "likely_genuine_concern"
+        ],
+        "title": "TriageCall",
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "summary": "Prepared referral assessments, evidence and human review for investigators.",
+    "title": "Junior AI Investigator API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/cases/{case_id}": {
+      "get": {
+        "description": "One case with its current assessment, supplied evidence and source availability.",
+        "operationId": "get_case",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "description": "Liveness check used by the browser and launch scripts. Makes no model call.",
+        "operationId": "get_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          }
+        },
+        "summary": "Get Health",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/queue": {
+      "get": {
+        "description": "The prepared queue, grouped into review lanes.",
+        "operationId": "get_queue",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Queue",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/runtime": {
+      "get": {
+        "description": "Tell the UI whether it is showing replayed, generated or fixture assessments and whether\nlive AI (chat and reassessment) is available. Never includes secrets.",
+        "operationId": "get_runtime",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          }
+        },
+        "summary": "Get Runtime",
+        "tags": [
+          "system"
+        ]
+      }
+    }
+  }
+}
