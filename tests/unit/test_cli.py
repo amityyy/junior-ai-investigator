@@ -15,6 +15,7 @@ def test_lists_the_discovered_commands() -> None:
 
     assert "export-openapi" in help_text
     assert "migrate" in help_text
+    assert "baseline" in help_text
 
 
 def test_a_command_is_required() -> None:

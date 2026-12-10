@@ -199,6 +199,9 @@ Branch: feat/document-uploads
 Expected on origin/main: PR #1's API foundation and PR #2's stable case lookup.
 Depends on: PR #2. Can run independently of PR #3 and PR #5.
 
+From PR #2, look up cases with ReferralReader.read_batch().get(case_id), which
+raises ReferralNotFoundError, and compare uploads with referral.claim_number.
+
 Implement DocumentStore and a local adapter, plus the case-scoped multipart
 upload endpoint. Validate the upload, retain file hash and case ownership,
 extract text-PDF pages with PyMuPDF, and expose stable document and page IDs to
@@ -219,6 +222,12 @@ Branch: feat/ai-assessments
 Expected on origin/main: PR #2's case evidence and rules plus PR #3's knowledge
 reader. PR #4 may still be in flight.
 Depends on: PR #2 and PR #3. Does not depend on PR #4.
+
+Reuse PR #2 instead of re-deriving it: investigator.referrals.evidence_items for
+E-cited case evidence, investigator.rules.evaluate_batch/evaluate_case for the
+baseline and its holds, lane_for(ai_risk, holds) for the final lane after you add
+ai_rules_disagreement holds, check_closure for "No further SIU work", and
+default_source_registry().with_source(...) to register public guidance.
 
 Implement batch triage: retrieve public guidance before model assessment, keep
 it separate from case evidence, and don't show the rule baseline to the model.

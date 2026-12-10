@@ -16,6 +16,7 @@ from investigator.contracts.runtime import AssessmentBatchRead, LiveAIStatus
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
 DEFAULT_SUPPLIED_REFERRALS_CSV = REPO_ROOT / "data" / "sample_cases.csv"
+EDGE_CASES_CSV = REPO_ROOT / "tests" / "fixtures" / "referrals" / "edge_cases.csv"
 
 
 def postgres_test_url(environ: Mapping[str, str] | None = None) -> str | None:
