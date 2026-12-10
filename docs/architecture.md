@@ -54,21 +54,22 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/api/routes/` | One module per feature with `router = APIRouter()`; mounted under `/api` automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/cli/commands/` | One module per command with `register(subparsers)`; discovered automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
-| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (empty) |
+| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents) |
 | `src/investigator/assessments/` | The reader the queue and case routes use; later, batch triage and replay | PR #1, PR #5 | Reader implemented; triage planned |
 | `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
 | `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Implemented |
 | `src/investigator/sources/` | The source registry: which sources exist and whether each is connected | PR #2 | Implemented |
 | `src/investigator/knowledge/` | `KnowledgeReader`, PostgreSQL schema, bundle loader and hybrid search | PR #3 | Planned |
 | `data/knowledge/` | Versioned public-guidance bundle: sources, passages, cards and embeddings | PR #3 | Planned |
-| `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation and page extraction | PR #4 | Planned |
+| `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation, page extraction and case-scoped reads | PR #4 | Implemented |
 | `src/investigator/review/` | Finding decisions, notes, dispositions and stale-write checks | PR #6 | Planned |
 | `src/investigator/conversation/` | Case conversation, read-only tools, citation checks and reassessment | PR #7 | Planned |
-| `frontend/src/api/` | Typed `ApiClient` and the generated `schema.gen.ts` (not committed) | PR #1 | Implemented |
+| `frontend/src/api/` | Typed `ApiClient` (runtime, queue, case and document calls) and the generated `schema.gen.ts` (not committed) | PR #1, PR #4 | Implemented |
+| `frontend/src/test/` | Shared test helpers: contract examples and `stubApiClient` | PR #1, PR #4 | Implemented |
 | `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` implemented |
 | `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client; `tests/unit/<feature>/` mirrors a feature package | Each PR | Implemented |
 | `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case | Each PR | Implemented |
-| `tests/builders.py` | Builders for synthetic referral rows and CSV bytes | PR #2 | Implemented |
+| `tests/builders.py` | Builders for synthetic referral rows, CSV bytes, PDFs and images | PR #2, PR #4 | Implemented |
 | `docs/` | Design plan, PR handoffs, this guide and decision records | Everyone | Implemented |
 
 `data/sample_cases.csv`, the supplied 50-case file, stays out of Git until the repository owner confirms it may be published. Point `INVESTIGATOR_REFERRALS_CSV` at a local copy.
@@ -91,13 +92,29 @@ Referral CSV ─ ReferralReader (CsvReferralReader) ─→ ReferralBatch
 - **`check_closure` blocks "No further SIU work"** while a `shared_claim_number` or `missing_required_input` hold is open.
 - **`default_source_registry()`** lists the referral file as available, investigator uploads as `not_supplied`, and payments, policy and investigation history as `not_connected`. PR #5 registers public guidance.
 
+## Case documents
+
+```text
+POST /api/cases/{case}/documents (multipart)
+  → referral lookup (unknown case: 404) → size, type and content checks
+  → PyMuPDF / UTF-8 page text → claim-number check → duplicate check (same hash on this case)
+  → DocumentStore.save(case, doc) + SQLite metadata, in one transaction
+GET .../documents/{doc}/pages/{n} → DocumentPage with citation D:{case}:{doc}:p{n}
+```
+
+- **Case-scoped:** document IDs are numbered per case (`doc-1`, `doc-2`). Every read includes the case ID, so another case gets `404`, never the file.
+- **Not presented as read:** pages without text, and images, are stored but marked `no_text`, with a **Text not extracted: needs live mode** warning. Text from a document is data, never instructions.
+- **Claim-number check:** the claim number is looked for in the text. A different number of the same shape becomes an `other_claim_number` warning.
+- **No effect on the case:** uploading never changes an assessment, review status or safety hold.
+- **Interfaces for later PRs:** `CaseDocumentReader` (`list_documents`, `read_excerpt(case, doc, "p2")`) is the read side the citation resolver and chat tools use. `DocumentStore` is the seam for an insurer document system. See [ADR 0007](adr/0007-local-document-store-and-pymupdf.md).
+
 ## Data stores
 
 | Store | Holds | Never holds | Schema changes |
 |---|---|---|---|
 | SQLite (`.local/investigator.sqlite3`) | Investigation state: reviews, notes, conversations, document metadata, assessment snapshots | Public guidance | SQL migrations applied at startup and by `python -m investigator migrate` |
 | PostgreSQL with pgvector | Approved public passages, cards and embeddings | Case data, uploads, notes or chat | DDL owned by the knowledge package, applied by `init-knowledge` |
-| Local document store | Original uploaded files, outside any public static folder | Anything served without a case check | Managed by the documents package |
+| Local document store (`.local/documents`) | Original uploaded files, outside any public static folder | Anything served without a case check | Managed by the documents package; metadata and page text in SQLite |
 
 ## Request lifecycle
 
@@ -131,3 +148,5 @@ Add a file instead of editing a shared registry:
 | An API shape | `src/investigator/contracts/<feature>.py`, exported from `contracts/__init__.py` |
 | A UI feature | `frontend/src/features/<feature>/` |
 | A test resource | Use the `postgres_url`, `supplied_referrals_csv` or `live_model` fixture with its marker |
+| A collaborator routes need | A keyword argument on `create_app` with a production default, stored on `app.state` and exposed in `api/dependencies.py`. Reuse `referral_reader` and `document_store` rather than adding parallel ones. |
+| An `ApiClient` method | Add it to `frontend/src/api/client.ts` and to `stubApiClient` in `frontend/src/test/apiClient.ts`, so existing tests keep compiling |

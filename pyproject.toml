@@ -11,6 +11,8 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.165,<0.166",
     "pydantic>=2.14,<3",
+    "pymupdf>=2.2,<2.3",
+    "python-multipart>=0.0.34,<0.1",
     "uvicorn[standard]>=0.55,<0.56",
 ]
 
@@ -59,3 +61,8 @@ mypy_path = "src"
 packages = ["investigator"]
 strict = true
 warn_unreachable = true
+
+# PyMuPDF ships partial type hints; only the extraction module calls it.
+[[tool.mypy.overrides]]
+module = "investigator.documents.extraction"
+disallow_untyped_calls = false

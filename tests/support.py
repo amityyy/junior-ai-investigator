@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
 DEFAULT_SUPPLIED_REFERRALS_CSV = REPO_ROOT / "data" / "sample_cases.csv"
 EDGE_CASES_CSV = REPO_ROOT / "tests" / "fixtures" / "referrals" / "edge_cases.csv"
+FIXED_UPLOADED_AT = datetime(2026, 1, 15, 9, 30, tzinfo=UTC)
 
 
 def postgres_test_url(environ: Mapping[str, str] | None = None) -> str | None:

@@ -1,11 +1,19 @@
 // Contract examples shared with the backend tests. `.fixture` files are test data, not AI output.
 import caseDetailFixture from '../../../contracts/examples/case-detail.fixture.json'
+import documentDetail from '../../../contracts/examples/document-detail.partial-text.json'
+import documentPage from '../../../contracts/examples/document-page.extracted.json'
+import documentUpload from '../../../contracts/examples/document-upload.created.json'
+import documentsNotSupplied from '../../../contracts/examples/documents.not-supplied.json'
 import staleAssessmentError from '../../../contracts/examples/error.stale-assessment.json'
 import queueFixture from '../../../contracts/examples/queue.fixture.json'
 import runtimeFixture from '../../../contracts/examples/runtime.fixture.json'
 import runtimeNotReady from '../../../contracts/examples/runtime.not-ready.json'
 import type {
   CaseDetail,
+  CaseDocumentDetail,
+  CaseDocumentsRead,
+  DocumentPage,
+  DocumentUploadResult,
   ErrorEnvelope,
   QueueResponse,
   RuntimeInfo,
@@ -13,6 +21,10 @@ import type {
 
 export const examples = {
   caseDetailFixture: caseDetailFixture as CaseDetail,
+  documentDetail: documentDetail as CaseDocumentDetail,
+  documentPage: documentPage as DocumentPage,
+  documentUpload: documentUpload as DocumentUploadResult,
+  documentsNotSupplied: documentsNotSupplied as CaseDocumentsRead,
   queueFixture: queueFixture as QueueResponse,
   runtimeFixture: runtimeFixture as RuntimeInfo,
   runtimeNotReady: runtimeNotReady as RuntimeInfo,

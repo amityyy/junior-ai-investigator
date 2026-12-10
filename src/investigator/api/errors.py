@@ -21,9 +21,13 @@ _DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.NOT_FOUND: "The requested resource was not found.",
     ErrorCode.METHOD_NOT_ALLOWED: "This endpoint does not support that method.",
     ErrorCode.PAYLOAD_TOO_LARGE: "The request is larger than this endpoint accepts.",
+    ErrorCode.UPLOAD_REJECTED: "The file was not accepted. Check its type, size and contents.",
     ErrorCode.STALE_ASSESSMENT: "The case changed since you opened it. Refresh and try again.",
     ErrorCode.ASSESSMENTS_NOT_READY: (
         "No assessment batch is loaded. Prepare or load the assessments, then reload."
+    ),
+    ErrorCode.REFERRALS_UNAVAILABLE: (
+        "The referral file could not be loaded. Check INVESTIGATOR_REFERRALS_CSV, then reload."
     ),
     ErrorCode.LIVE_AI_UNAVAILABLE: "Live AI is not configured on the backend.",
     ErrorCode.UPSTREAM_TIMEOUT: "The AI service took too long to respond. Try again.",
@@ -39,8 +43,10 @@ _STATUS_BY_CODE: dict[ErrorCode, int] = {
     ErrorCode.NOT_FOUND: 404,
     ErrorCode.METHOD_NOT_ALLOWED: 405,
     ErrorCode.PAYLOAD_TOO_LARGE: 413,
+    ErrorCode.UPLOAD_REJECTED: 422,
     ErrorCode.STALE_ASSESSMENT: 409,
     ErrorCode.ASSESSMENTS_NOT_READY: 503,
+    ErrorCode.REFERRALS_UNAVAILABLE: 503,
     ErrorCode.LIVE_AI_UNAVAILABLE: 503,
     ErrorCode.UPSTREAM_TIMEOUT: 504,
     ErrorCode.INVALID_MODEL_OUTPUT: 502,
