@@ -42,9 +42,7 @@ filterwarnings = ["error"]
 # Registered once here so parallel PRs do not edit the same list. Tests that need an external
 # resource use the matching fixture in tests/conftest.py, which skips with a reason when absent.
 markers = [
-    "postgres: needs PostgreSQL with pgvector at INVESTIGATOR_TEST_DATABASE_URL (postgres_url fixture)",
     "supplied_data: needs the supplied referral CSV (supplied_referrals_csv fixture)",
-    "live_model: calls the real model; runs only with INVESTIGATOR_RUN_LIVE_TESTS=1 and a key",
 ]
 
 [tool.ruff]
@@ -58,6 +56,8 @@ ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# The launcher runs fixed commands from resolved paths and opens only https or 127.0.0.1 URLs.
+"scripts/start.py" = ["S310", "S603"]
 
 [tool.mypy]
 python_version = "3.11"

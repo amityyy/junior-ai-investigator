@@ -19,7 +19,7 @@
 - [ ] `mypy`
 - [ ] `export-openapi --check`
 - [ ] Frontend `typecheck`, `lint`, `test` and `build`
-- [ ] Optional suites run: `postgres` / `supplied_data` / `live_model` (or why not)
+- [ ] `supplied_data` checks ran on the supplied CSV (or why not); live-model behavior checked by hand if the PR touches it
 
 ## Contract, data and docs
 
