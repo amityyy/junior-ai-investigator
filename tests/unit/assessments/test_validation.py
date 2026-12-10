@@ -18,7 +18,8 @@ from investigator.contracts.assessment_detail import (
 from investigator.contracts.assessments import RiskLevel, TriageCall
 from investigator.contracts.common import SourceStatus
 from investigator.contracts.knowledge import RetrievalMode
-from investigator.rules import BaselineReport
+from investigator.rules import BaselineReport, evaluate_batch
+from tests.builders import batch_of, row
 from tests.unit.assessments.fakes import PASSAGE, draft_for
 
 GUIDANCE = GuidanceRetrieval(
@@ -118,6 +119,39 @@ def test_a_conditional_is_not_a_conclusion(report: BaselineReport) -> None:
     text = "If duplicate billing is confirmed by payment records, the priority would rise."
 
     assert _problems(report, "C9002", what_would_change_my_mind=text) == ""
+
+
+@pytest.mark.parametrize(
+    ("case_id", "statement", "grounded"),
+    [
+        ("C9002", "Billing is 50% of the peer average.", False),
+        ("C9002", "Billing is below the peer average.", False),
+        ("C9002", "Billing is near the peer average.", False),
+        ("C9002", "Billing is 10% above the peer average.", False),
+        ("C9002", "Billing is 50% above the peer average.", True),
+        ("C9002", "Check whether billing is below the peer average.", True),
+        ("C9001", "Billing is not above the peer average.", True),
+        ("C9015", "Billing is not above the peer average.", False),
+    ],
+)
+def test_peer_comparisons_use_the_actual_signed_delta(
+    report: BaselineReport, case_id: str, statement: str, grounded: bool
+) -> None:
+    finding = DraftFinding(text=statement, evidence_ids=[f"E:{case_id}:amount_vs_peer_avg_pct"])
+
+    problems = _problems(report, case_id, findings=[finding])
+    assert ("contradicts the signed" not in problems) == grounded
+
+
+def test_model_evidence_explains_the_direction_of_a_negative_peer_delta() -> None:
+    report = evaluate_batch(batch_of(row(amount_vs_peer_avg_pct="-8")))
+    case = report.cases[0]
+    pack = build_pack(case, ())
+
+    assert pack.model_input()["peer_amount_comparison"] == {
+        "id": f"E:{case.case_id}:amount_vs_peer_avg_pct",
+        "meaning": "8% below the peer average",
+    }
 
 
 def test_a_held_case_cannot_be_completed(report: BaselineReport) -> None:

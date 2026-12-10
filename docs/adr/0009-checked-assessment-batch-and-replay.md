@@ -26,6 +26,7 @@ The AI makes the review call for each of the 50 referrals. That call must be gro
   - there is no legitimate hypothesis
   - `complete_review` is chosen while a hold applies
   - a number appears that is not in the evidence or cutoffs
+  - an explicit peer-average comparison misstates the signed percent difference
   - the text states a prohibited conclusion (fraud occurred, intent, deny the claim, confirmed double billing)
 - **Retry once, then fall back with a label.** A transient error or a rejected draft is retried once. After that, the case gets a **rules-only fallback** that carries its reason. It is counted separately and never shown or graded as an AI draft.
 - **Apply safety limits after validation.** The app adds:
@@ -42,5 +43,5 @@ The AI makes the review call for each of the 50 referrals. That call must be gro
 
 - Browsing never calls a model; only `assess`, `evaluate-assessments --compare-guidance` and later chat need a key.
 - Code checks catch wrong citations and unsafe wording, but not unsound reasoning. The golden rubric and a human read of the drafts cover that.
-- A changed prompt, schema, playbook, corpus or referral file makes the replay out of date until it is regenerated. This is deliberate.
+- A changed prompt, schema, playbook, corpus or referral file makes a normal replay out of date until regenerated. The marked editorial demo is pinned to its original prompt for provenance and passes the current draft checks at load time.
 - Revisit concurrency, queueing and caching before running more than a few hundred cases.

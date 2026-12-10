@@ -139,7 +139,8 @@ def test_warns_about_another_claim_number(documents_client: TestClient) -> None:
     warning = body["document"]["warnings"][0]
     assert warning["code"] == "other_claim_number"
     assert warning["message"] == (
-        "This document mentions CLM-9019, not this case's claim number CLM-9002."
+        "This document mentions CLM-9019, not this case's claim number CLM-9002. "
+        "It is not used as AI evidence."
     )
 
 

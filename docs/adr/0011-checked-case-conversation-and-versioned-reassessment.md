@@ -34,10 +34,11 @@ Options considered:
   - the reply states a prohibited conclusion
 
   A failure is retried once. After that the API returns a retryable error and saves nothing, so the same question can be asked again.
+  Public passages cited by the reply are saved with the turn (migration `0702`) and resolve only on that case.
 - **Reassessment adds a version.** `POST .../reassessments` names the version the investigator is looking at; if a newer one exists it returns `409 stale_assessment` with the current ID.
-  - It reuses PR #5's `retrieve_guidance`, `build_pack`, `check_draft` and `build_ai_record`. The case's uploaded pages are added as `D` evidence, labeled investigator-supplied.
-  - The result is saved as version n+1 in the same batch, and a `v1 -> v2` marker is added to the thread. Earlier versions and review status are never changed; a failure keeps the current version.
-- **Batch prompts stay byte-identical.** Reassessment adds its note through `extra_instructions` and records `prompt_version` as `<batch>+reassess`. Documents enter the model input only when present, so the replay stays valid and a reassessment is never mistaken for a replayable batch draft.
+  - It reuses PR #5's `retrieve_guidance`, `build_pack`, `check_draft` and `build_ai_record`. Eligible uploaded pages are added as investigator-supplied `D` evidence. Uploads naming only a different claim are excluded from both reassessment and chat evidence.
+  - The current version is rechecked inside the SQLite write lock, after the model call. Version n+1 and the thread marker commit together. Earlier versions and review status stay unchanged.
+- **Prompt provenance.** Batch, chat and reassessment use the same signed peer-average definition. Reassessment adds its own instructions and records `prompt_version` as `<batch>+reassess`; it is not a replayable batch draft.
 - **Demo documents are generated and labeled.** `demo-documents` writes SYNTHETIC PDFs for C1050 (a corrected invoice) and C1037 (an attendance log) into `data/demo/`, reusing claim numbers from the supplied file.
 
 ## Consequences

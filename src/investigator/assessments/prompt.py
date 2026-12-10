@@ -11,9 +11,16 @@ from investigator.assessments.evidence_pack import CasePack
 from investigator.contracts.assessment_detail import GuidanceRetrieval
 from investigator.referrals.schema import ReferralField
 
-PROMPT_VERSION = "2026-12-09.3"
+PROMPT_VERSION = "2026-12-10.1"
 
-INSTRUCTIONS = """\
+PEER_AMOUNT_INSTRUCTION = """\
+- amount_vs_peer_avg_pct is the signed percent CHANGE from the peer average: 143 means
+  143% above, -8 means 8% below, and 0 means equal. Use the supplied peer_amount_comparison
+  when discussing this value. Say "N% above/below the peer average", not "N% of the average".
+  If the value is missing or invalid, the comparison is unknown.
+"""
+
+INSTRUCTIONS = f"""\
 You help an insurance special investigations unit review a flagged long-term care referral.
 Make your own call on how urgently a person should review this case. You do not decide fraud,
 payment or the case outcome; an investigator does.
@@ -32,6 +39,7 @@ Rules:
   Facts about the case cite E IDs; guidance cites K IDs. Findings, case_for, case_against
   and hypothesis evidence use E IDs only.
 - signal_weighting.signal must be an evidence "field" name, such as weekly_visit_frequency.
+{PEER_AMOUNT_INSTRUCTION.rstrip()}
 - Weigh signals in context: care setting, how signals combine, and legitimate explanations.
   Discount a signal with a reason when it is weak here (for example distance for residential
   care, or a provider office address). A Low call must discount every elevated signal and
@@ -77,8 +85,6 @@ made when payment records are not connected). Make a fresh call from all the evi
 takeaway, say whether and why the call changed from the previous version.
 
 Reading the data:
-- amount_vs_peer_avg_pct is the percent ABOVE (+) or BELOW (-) the peer average: 143 means 143%
-  above, about 2.4 times the average; -8 means 8% below. Never call it "143% of the average".
 - Confidence is confidence in the triage recommendation, not a probability of fraud.
 - Flags can be correlated (duplicate billing and service overlap often come from one billing
   error), so do not count them as independent proof.

@@ -98,6 +98,12 @@ class CaseDocument(ContractModel):
     uploaded_at: datetime
     warnings: list[DocumentWarning] = Field(default_factory=list, max_length=10)
 
+    @property
+    def mentions_only_other_claim_numbers(self) -> bool:
+        return self.mentions_case_claim_number is False and any(
+            warning.code is DocumentWarningCode.OTHER_CLAIM_NUMBER for warning in self.warnings
+        )
+
     @model_validator(mode="after")
     def _status_matches_pages(self) -> Self:
         if self.pages_with_text > self.page_count:

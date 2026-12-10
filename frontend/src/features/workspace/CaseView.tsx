@@ -364,6 +364,13 @@ function DocumentsTab({
                     {document.file_name} · {document.page_count} page(s) · supplied by the
                     investigator
                   </div>
+                  {document.warnings.length > 0 && (
+                    <ul className="notice tone-warning">
+                      {document.warnings.map((warning) => (
+                        <li key={warning.code}>{warning.message}</li>
+                      ))}
+                    </ul>
+                  )}
                   <div>
                     {Array.from({ length: document.page_count }, (_, index) => index + 1).map(
                       (page) => (
@@ -392,10 +399,10 @@ function DocumentsTab({
           ))}
         <h3>Add a document</h3>
         <UploadForm client={client} caseId={caseId} onUploaded={() => setVersion((n) => n + 1)} />
-        <h3>Reassess with these documents</h3>
+        <h3>Reassess with available evidence</h3>
         <p className="muted small">
-          Makes a new AI assessment version that also reads the uploaded pages. Earlier versions,
-          your verdicts and the case status stay as they are. Needs live AI.
+          Makes a new AI assessment version. Uploads that name only another claim are not used.
+          Earlier versions, your verdicts and the case status stay as they are. Needs live AI.
         </p>
         <div className="actions">
           <button
@@ -403,7 +410,7 @@ function DocumentsTab({
             onClick={reassess}
             disabled={reassessing || documents.length === 0 || !detail.live_ai.enabled}
           >
-            {reassessing ? 'Reassessing…' : 'Reassess with uploaded documents'}
+            {reassessing ? 'Reassessing…' : 'Reassess with available evidence'}
           </button>
         </div>
         {error && <WriteError error={error} onRefresh={onReassessed} />}

@@ -256,12 +256,16 @@ def _warnings(
         found_on = sorted(
             {page for pages in claim_check.other_claim_numbers.values() for page in pages}
         )
+        message = (
+            f"This document also mentions {shown}. Verify how the claims are related."
+            if claim_check.mentions_case_claim_number
+            else f"This document mentions {shown}, not this case's claim number {claim_number}. "
+            "It is not used as AI evidence."
+        )
         warnings.append(
             DocumentWarning(
                 code=DocumentWarningCode.OTHER_CLAIM_NUMBER,
-                message=_clip(
-                    f"This document mentions {shown}, not this case's claim number {claim_number}."
-                ),
+                message=_clip(message),
                 claim_numbers=others[:10],
                 page_numbers=found_on,
             )
