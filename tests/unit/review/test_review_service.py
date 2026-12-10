@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -20,12 +21,14 @@ from investigator.contracts.review import (
 from investigator.contracts.runtime import LiveAIStatus
 from investigator.review import (
     SECOND_LOOK_EVERY,
+    ReviewBlockedError,
     ReviewService,
     SqliteReviewRepository,
+    StaleAssessmentError,
     build_records_request,
 )
 from investigator.storage.sqlite import connect, migrate
-from tests.support import WorkspaceFixtureReader
+from tests.support import EventLog, WorkspaceFixtureReader
 
 LIVE_OFF = LiveAIStatus(enabled=False, reason_code="missing_api_key")
 FIXED = datetime(2026, 1, 16, 9, 0, tzinfo=UTC)
@@ -171,3 +174,58 @@ def test_the_template_does_not_double_the_period_after_a_deciding_record() -> No
 
     assert "The record that decides it: Payment history for both lines.\n" in body
     assert ".." not in body
+
+
+def test_human_actions_are_logged_against_the_ai_call_without_their_text(
+    service: ReviewService, log_events: EventLog
+) -> None:
+    held = "asm_C9002_v1_b2b2b2b2b2b2"
+    with pytest.raises(ReviewBlockedError):
+        service.decide(
+            "C9002",
+            DispositionRequest(
+                expected_assessment_id=held,
+                status=ReviewStatus.NO_FURTHER_SIU_WORK,
+                reason="Looks fine.",
+                confirmed=True,
+            ),
+        )
+    with pytest.raises(StaleAssessmentError):
+        service.decide(
+            "C9004",
+            DispositionRequest(
+                expected_assessment_id="asm_C9004_v1_d4d4d4d4d4d4",
+                status=ReviewStatus.AWAITING_EVIDENCE,
+                reason="Requested logs.",
+            ),
+        )
+    service.add_note("C9001", NoteCreate(text="Member says the aide is her daughter."))
+    service.decide(
+        "C9001",
+        DispositionRequest(
+            expected_assessment_id="asm_C9001_v1_a1a1a1a1a1a1",
+            status=ReviewStatus.ESCALATED_FOR_REVIEW,
+            reason="Overlapping visits need a field check.",
+        ),
+    )
+
+    blocked = log_events.one("review.write_blocked")
+    assert (blocked["case_id"], blocked["reason"], blocked["level"]) == (
+        "C9002",
+        "closure_blocked",
+        "WARNING",
+    )
+    assert blocked["holds"] == ["shared_claim_number", "missing_required_input"]
+    stale = log_events.one("review.stale_write_rejected")
+    assert stale["current_assessment_id"] == "asm_C9004_v2_d4d4d4d4d4d4"
+    saved = log_events.one("review.disposition_saved")
+    assert (saved["status"], saved["ai_risk_level"], saved["assessment_id"]) == (
+        "escalated_for_review",
+        "high",
+        "asm_C9001_v1_a1a1a1a1a1a1",
+    )
+    assert log_events.one("review.note_added")["note_id"] == "note-1"
+    # Notes and reasons are the investigator's words: stored in SQLite, never logged.
+    logged = json.dumps(log_events.events())
+    assert "daughter" not in logged
+    assert "field check" not in logged

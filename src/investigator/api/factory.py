@@ -85,7 +85,7 @@ def create_app(
     conversation_service: ConversationService | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_file)
     # Reads the file on each request, so a missing CSV is a 503 later, not a startup failure.
     referral_reader = referral_reader or CsvReferralReader(ReferralSettings.from_env().csv_path)
     if document_store is None:

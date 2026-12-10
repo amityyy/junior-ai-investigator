@@ -4,10 +4,12 @@ reassessment adds a new version and a thread marker. Neither changes the case's 
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
 from investigator.assessments.build import DRAFT_SCHEMA_VERSION, build_ai_record, shown_value
+from investigator.assessments.events import elapsed_ms, log_assessment, log_attempt_failed
 from investigator.assessments.evidence_pack import build_pack
 from investigator.assessments.model import AssessmentModel, FallbackReason, ModelCallError
 from investigator.assessments.playbook import PLAYBOOK_VERSION
@@ -44,6 +46,7 @@ from investigator.conversation.validation import ReplyRejectedError, check_reply
 from investigator.documents.service import DocumentService
 from investigator.knowledge.bundle import CorpusFingerprint
 from investigator.knowledge.reader import KnowledgeReader
+from investigator.logging_config import log_event
 from investigator.referrals import (
     ReferralBatch,
     ReferralBatchError,
@@ -140,6 +143,8 @@ class ConversationService:
         )
         allowed = _assessment_citations(record)
         reason = FallbackReason.INVALID_MODEL_OUTPUT
+        started = time.perf_counter()
+        attempt = 0
         for attempt in range(1, MAX_ATTEMPTS + 1):
             tools = ToolBox(
                 pack=build_pack(case, tuple(sources)),
@@ -148,26 +153,64 @@ class ConversationService:
                 knowledge=self._knowledge,
                 review_context=self._review_context,
             )
+            attempt_started = time.perf_counter()
             try:
                 draft = self._chat_model.reply(CHAT_INSTRUCTIONS, input_items, tools)
                 check_reply(draft, case_id=case_id, allowed_ids=allowed | tools.readable_ids)
             except ModelCallError as exc:
                 reason = exc.reason
-                logger.warning("%s chat attempt %d: %s", case_id, attempt, exc.reason.value)
+                log_attempt_failed(
+                    "conversation.attempt_failed",
+                    case_id,
+                    attempt,
+                    exc.reason,
+                    attempt_started,
+                    retryable=exc.retryable,
+                )
                 if not exc.retryable:
                     break
                 continue
             except ReplyRejectedError as exc:
                 reason = FallbackReason.INVALID_MODEL_OUTPUT
-                logger.warning(
-                    "%s chat attempt %d: reply rejected: %s",
+                log_attempt_failed(
+                    "conversation.attempt_failed",
                     case_id,
                     attempt,
-                    "; ".join(exc.problems[:3]),
+                    reason,
+                    attempt_started,
+                    retryable=True,
+                    problems=exc.problems[:3],
                 )
                 continue
-            return self._save_turn(case_id, request, record, draft, tools)
+            turn = self._save_turn(case_id, request, record, draft, tools)
+            log_event(
+                logger,
+                "conversation.turn_completed",
+                case_id=case_id,
+                assessment_id=request.assessment_id,
+                is_current_version=record is versions[-1],
+                response_kind=draft.kind,
+                citation_count=len(turn.reply.citations),
+                citation_kinds=sorted({c.kind for c in turn.reply.citations}),
+                tool_calls=tools.calls,
+                sources_checked=[s.source_id for s in turn.reply.sources_checked],
+                documents_attached=len(request.document_ids),
+                attempts=attempt,
+                model=self._chat_model.name,
+                duration_ms=elapsed_ms(started),
+            )
+            return turn
         # Nothing is saved, so the investigator can retry the same question.
+        log_event(
+            logger,
+            "conversation.turn_failed",
+            level=logging.WARNING,
+            case_id=case_id,
+            assessment_id=request.assessment_id,
+            reason=reason,
+            attempts=attempt,
+            duration_ms=elapsed_ms(started),
+        )
         raise ConversationFailedError(reason)
 
     def reassess(self, case_id: str, expected_assessment_id: str) -> ReassessResult:
@@ -177,9 +220,18 @@ class ConversationService:
             raise CaseNotFoundError(case_id)
         current = versions[-1]
         if current.summary.ref.assessment_id != expected_assessment_id:
+            log_event(
+                logger,
+                "assessment.reassess_stale",
+                level=logging.WARNING,
+                case_id=case_id,
+                expected_assessment_id=expected_assessment_id,
+                current_assessment_id=current.summary.ref.assessment_id,
+            )
             raise StaleAssessmentError(current.summary.ref.assessment_id)
         if self._assessment_model is None:
             raise LiveAIUnavailableError
+        started = time.perf_counter()
         case = evaluate_case(referrals, case_id)
         guidance = retrieve_guidance(case, self._knowledge)
         sources = case_sources(self._registry, self._documents, case_id, current)
@@ -192,19 +244,35 @@ class ConversationService:
         brief = review_brief(self._review_context(case_id))
         request = build_request(pack, guidance, extra_instructions=REASSESS_NOTE + previous + brief)
         reason = FallbackReason.INVALID_MODEL_OUTPUT
+        attempt = 0
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            attempt_started = time.perf_counter()
             try:
                 draft = self._assessment_model.draft(request)
                 check_draft(draft, pack, guidance)
             except ModelCallError as exc:
                 reason = exc.reason
+                log_attempt_failed(
+                    "assessment.reassess_attempt_failed",
+                    case_id,
+                    attempt,
+                    exc.reason,
+                    attempt_started,
+                    retryable=exc.retryable,
+                )
                 if not exc.retryable:
                     break
                 continue
             except DraftRejectedError as exc:
                 reason = FallbackReason.INVALID_MODEL_OUTPUT
-                logger.warning(
-                    "%s reassess attempt %d: %s", case_id, attempt, "; ".join(exc.problems[:3])
+                log_attempt_failed(
+                    "assessment.reassess_attempt_failed",
+                    case_id,
+                    attempt,
+                    reason,
+                    attempt_started,
+                    retryable=True,
+                    problems=exc.problems[:3],
                 )
                 continue
             record = build_ai_record(
@@ -216,8 +284,28 @@ class ConversationService:
                 generated_at=self._clock(),
                 version=current.summary.ref.version + 1,
             )
-            return self._save_version(case_id, stored, current, record)
+            result = self._save_version(case_id, stored, current, record)
+            log_assessment(
+                "assessment.reassessed",
+                record,
+                previous_assessment_id=current.summary.ref.assessment_id,
+                previous_risk_level=current.summary.risk_level,
+                document_pages=len(pack.documents),
+                attempts=attempt,
+                duration_ms=elapsed_ms(started),
+            )
+            return result
         # The current version stays; a failed reassessment never replaces it with a fallback.
+        log_event(
+            logger,
+            "assessment.reassess_failed",
+            level=logging.WARNING,
+            case_id=case_id,
+            assessment_id=current.summary.ref.assessment_id,
+            reason=reason,
+            attempts=attempt,
+            duration_ms=elapsed_ms(started),
+        )
         raise ConversationFailedError(reason)
 
     def _case(self, case_id: str) -> tuple[ReferralBatch, StoredBatch]:

@@ -196,6 +196,28 @@ Both need `OPENAI_API_KEY` and `OPENAI_MODEL`. Set `DATABASE_URL` to a loaded kn
 
 Upload `C1050-corrected-invoice.pdf` to C1050, ask whether it changes the duplicate-billing concern, then reassess. In a live check with `gpt-5.4-mini`, the reply cited the invoice page and reassessment moved C1050 from moderate to low. A later question about v1 still explained v1.
 
+### Read the event log
+
+The backend and the CLI write one JSON line per event to stderr. Set `INVESTIGATOR_LOG_FILE` to keep the same lines in a file. Each line has an `event` name, the `request_id` when it came from an HTTP request, and IDs, labels, counts and timings, never note, chat or document text.
+
+| Event | Written when | Answers |
+|---|---|---|
+| `assessment.case_completed` | Batch triage finishes a case | AI draft or rules-only fallback, risk, triage call, rule baseline and whether they agree, lane, holds, guidance used, attempts and time |
+| `assessment.attempt_failed` | A model call fails or a draft fails the checks | Which check or error, and whether it was retried |
+| `assessment.batch_completed` | `assess` finishes | Draft and fallback counts, AI-rules disagreements, total time |
+| `conversation.turn_completed` / `conversation.turn_failed` | A case question is answered or gives up | Which assessment version was asked about, cited kinds, tool calls, sources checked |
+| `assessment.reassessed` / `assessment.reassess_failed` / `assessment.reassess_stale` | Reassessment saves, fails or is refused | Old and new version and risk, uploaded pages read |
+| `review.finding_decided`, `review.note_added`, `review.disposition_saved`, `review.lane_overridden`, `review.records_request_saved` | An investigator saves a review action | The human decision next to the AI call it was made against |
+| `review.write_blocked` / `review.stale_write_rejected` | A safety limit or an out-of-date screen refuses a write | Which hold or which current version |
+
+For example, after `assess` with `INVESTIGATOR_LOG_FILE=.local\events.jsonl`, count fallbacks by reason:
+
+```powershell
+Get-Content .local\events.jsonl | ConvertFrom-Json |
+  Where-Object event -eq 'assessment.case_completed' |
+  Group-Object kind, fallback_reason | Select-Object Count, Name
+```
+
 ### Configuration
 
 Set these in the backend's shell. Never put secrets in the frontend or in Git. Keep this table sorted by variable name.
@@ -205,6 +227,7 @@ Set these in the backend's shell. Never put secrets in the frontend or in Git. K
 | `DATABASE_URL` | unset | PostgreSQL with pgvector for public knowledge. Needed by `init-knowledge`, `search-knowledge`, and by `assess`, chat and reassessment to retrieve guidance. Never printed or logged. |
 | `INVESTIGATOR_DOCUMENTS_DIR` | `.local/documents` | Where uploaded originals are stored. Must not be inside the built UI folder. |
 | `INVESTIGATOR_FRONTEND_DIST` | `frontend/dist` | Built UI served by FastAPI. Skipped if there is no build. |
+| `INVESTIGATOR_LOG_FILE` | unset | Also write the JSON event log to this file, one event per line. Read by the app and the CLI. |
 | `INVESTIGATOR_LOG_LEVEL` | `INFO` | Log level for the JSON application logs. |
 | `INVESTIGATOR_REFERRALS_CSV` | `data/sample_cases.csv` | Referral file read by the `baseline`, `assess` and `load-replay` commands and by the case routes. |
 | `INVESTIGATOR_SQLITE_PATH` | `.local/investigator.sqlite3` | Local investigation state. Created on startup. |
