@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ApiClient } from '../../api/client'
 import { ApiRequestError } from '../../api/errors'
 import type { RuntimeInfo } from '../../api/types'
+import { stubApiClient } from '../../test/apiClient'
 import { examples } from '../../test/examples'
 import { RuntimeStatus } from './RuntimeStatus'
 
@@ -13,12 +14,7 @@ function clientReturning(...results: Array<RuntimeInfo | Error>): ApiClient {
     if (result instanceof Error) getRuntime.mockRejectedValueOnce(result)
     else getRuntime.mockResolvedValueOnce(result)
   }
-  return {
-    getRuntime,
-    getHealth: vi.fn(),
-    getQueue: vi.fn(),
-    getCase: vi.fn(),
-  }
+  return stubApiClient({ getRuntime })
 }
 
 describe('RuntimeStatus', () => {

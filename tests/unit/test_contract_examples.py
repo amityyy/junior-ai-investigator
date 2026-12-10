@@ -10,6 +10,10 @@ from pydantic import BaseModel
 from investigator.contracts import (
     BatchProvenance,
     CaseDetail,
+    CaseDocumentDetail,
+    CaseDocumentsRead,
+    DocumentPage,
+    DocumentUploadResult,
     ErrorEnvelope,
     QueueResponse,
     RuntimeInfo,
@@ -22,6 +26,10 @@ EXAMPLE_CONTRACTS: dict[str, type[BaseModel]] = {
     "queue.fixture.json": QueueResponse,
     "case-detail.fixture.json": CaseDetail,
     "error.stale-assessment.json": ErrorEnvelope,
+    "documents.not-supplied.json": CaseDocumentsRead,
+    "document-upload.created.json": DocumentUploadResult,
+    "document-detail.partial-text.json": CaseDocumentDetail,
+    "document-page.extracted.json": DocumentPage,
 }
 
 

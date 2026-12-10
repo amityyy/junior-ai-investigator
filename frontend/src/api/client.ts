@@ -1,13 +1,47 @@
 import { ApiRequestError, errorFromResponse } from './errors'
-import type { CaseDetail, HealthResponse, QueueResponse, RuntimeInfo } from './types'
+import type {
+  CaseDetail,
+  CaseDocumentDetail,
+  CaseDocumentsRead,
+  DocumentCategory,
+  DocumentPage,
+  DocumentUploadResult,
+  HealthResponse,
+  QueueResponse,
+  RuntimeInfo,
+} from './types'
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
+
+export interface DocumentUpload {
+  file: Blob
+  /** Sent as the file name; its extension must match the file's contents. */
+  fileName: string
+  category?: DocumentCategory
+  title?: string
+}
 
 export interface ApiClient {
   getHealth(signal?: AbortSignal): Promise<HealthResponse>
   getRuntime(signal?: AbortSignal): Promise<RuntimeInfo>
   getQueue(signal?: AbortSignal): Promise<QueueResponse>
   getCase(caseId: string, signal?: AbortSignal): Promise<CaseDetail>
+  listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentsRead>
+  /** Resolves for both a new upload and a duplicate; check `duplicate` on the result. */
+  uploadDocument(
+    caseId: string,
+    upload: DocumentUpload,
+    signal?: AbortSignal,
+  ): Promise<DocumentUploadResult>
+  getDocument(caseId: string, documentId: string, signal?: AbortSignal): Promise<CaseDocumentDetail>
+  getDocumentPage(
+    caseId: string,
+    documentId: string,
+    pageNumber: number,
+    signal?: AbortSignal,
+  ): Promise<DocumentPage>
+  /** A same-origin link that downloads the original file. */
+  documentFileUrl(caseId: string, documentId: string): string
 }
 
 export interface ApiClientOptions {
@@ -22,12 +56,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   // Wrap the global fetch so it is not called with the client object as `this`.
   const fetchImpl: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
 
-  async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
     let response: Response
     try {
       response = await fetchImpl(`${baseUrl}${path}`, {
+        ...init,
         headers: { Accept: 'application/json' },
-        signal,
       })
     } catch (error) {
       // A cancelled request is not a failure; let the caller ignore it.
@@ -56,11 +90,35 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     }
   }
 
+  const casePath = (caseId: string) => `/cases/${encodeURIComponent(caseId)}`
+  const documentPath = (caseId: string, documentId: string) =>
+    `${casePath(caseId)}/documents/${encodeURIComponent(documentId)}`
+
   return {
-    getHealth: (signal) => getJson<HealthResponse>('/health', signal),
-    getRuntime: (signal) => getJson<RuntimeInfo>('/runtime', signal),
-    getQueue: (signal) => getJson<QueueResponse>('/queue', signal),
-    getCase: (caseId, signal) =>
-      getJson<CaseDetail>(`/cases/${encodeURIComponent(caseId)}`, signal),
+    getHealth: (signal) => requestJson<HealthResponse>('/health', { signal }),
+    getRuntime: (signal) => requestJson<RuntimeInfo>('/runtime', { signal }),
+    getQueue: (signal) => requestJson<QueueResponse>('/queue', { signal }),
+    getCase: (caseId, signal) => requestJson<CaseDetail>(casePath(caseId), { signal }),
+    listDocuments: (caseId, signal) =>
+      requestJson<CaseDocumentsRead>(`${casePath(caseId)}/documents`, { signal }),
+    uploadDocument: (caseId, upload, signal) => {
+      const form = new FormData()
+      form.append('file', upload.file, upload.fileName)
+      if (upload.category) form.append('category', upload.category)
+      if (upload.title) form.append('title', upload.title)
+      // No Content-Type header: the browser adds the multipart boundary itself.
+      return requestJson<DocumentUploadResult>(`${casePath(caseId)}/documents`, {
+        method: 'POST',
+        body: form,
+        signal,
+      })
+    },
+    getDocument: (caseId, documentId, signal) =>
+      requestJson<CaseDocumentDetail>(documentPath(caseId, documentId), { signal }),
+    getDocumentPage: (caseId, documentId, pageNumber, signal) =>
+      requestJson<DocumentPage>(`${documentPath(caseId, documentId)}/pages/${pageNumber}`, {
+        signal,
+      }),
+    documentFileUrl: (caseId, documentId) => `${baseUrl}${documentPath(caseId, documentId)}/file`,
   }
 }

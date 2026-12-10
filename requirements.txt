@@ -1,5 +1,8 @@
 # Runtime dependencies, pinned for a reproducible local review.
 fastapi==0.165.0
 pydantic==2.14.4
+# PDF text extraction for investigator uploads (AGPL-3.0; see docs/adr/0007).
+pymupdf==2.2
+# Multipart form parsing for FastAPI file uploads.
+python-multipart==0.0.34
 uvicorn[standard]==0.55.0
--e .

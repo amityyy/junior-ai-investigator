@@ -57,6 +57,7 @@ def test_migrate_creates_the_local_database(
 
     assert main(["migrate", "--database", str(database)]) == 0
     assert database.is_file()
+    assert main(["migrate", "--database", str(database)]) == 0
     assert "up to date" in capsys.readouterr().out
 
 

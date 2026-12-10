@@ -1,0 +1,14 @@
+{
+  "case_id": "C9002",
+  "citation": {
+    "case_id": "C9002",
+    "citation_id": "D:C9002:doc-1:p1",
+    "kind": "D",
+    "label": "SYNTHETIC corrected invoice, page 1"
+  },
+  "document_id": "doc-1",
+  "page_number": 1,
+  "text": "SYNTHETIC\nCorrected invoice for claim CLM-9002\nService 2025-08-04: original line VOID\nService 2025-08-04: corrected line $4,800.50\nPrior invoice referenced claim CLM-9019",
+  "text_status": "extracted",
+  "truncated": false
+}

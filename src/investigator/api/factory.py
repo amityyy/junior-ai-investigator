@@ -16,7 +16,16 @@ from investigator.api.request_context import RequestContextMiddleware
 from investigator.api.routes import discover_routers
 from investigator.assessments.reader import AssessmentReader, UnavailableAssessmentReader
 from investigator.config import Settings
+from investigator.documents import (
+    DocumentService,
+    DocumentSettings,
+    DocumentStore,
+    LocalDocumentStore,
+    SqliteDocumentRepository,
+    ensure_private,
+)
 from investigator.logging_config import configure_logging
+from investigator.referrals import CsvReferralReader, ReferralReader, ReferralSettings
 from investigator.storage.sqlite import migrate
 
 API_PREFIX = "/api"
@@ -33,9 +42,18 @@ def create_app(
     settings: Settings | None = None,
     *,
     assessment_reader: AssessmentReader | None = None,
+    referral_reader: ReferralReader | None = None,
+    document_store: DocumentStore | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     configure_logging(settings.log_level)
+    # Reads the file on each request, so a missing CSV is a 503 later, not a startup failure.
+    referral_reader = referral_reader or CsvReferralReader(ReferralSettings.from_env().csv_path)
+    if document_store is None:
+        store_dir = DocumentSettings.from_env().store_dir
+        # Originals are only ever served after a case check, never as static files.
+        ensure_private(store_dir, [settings.frontend_dist])
+        document_store = LocalDocumentStore(store_dir)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -58,6 +76,13 @@ def create_app(
     app.state.settings = settings
     # Tests and PR #5 inject a real reader; the default reports that no batch is loaded.
     app.state.assessment_reader = assessment_reader or UnavailableAssessmentReader()
+    app.state.referral_reader = referral_reader
+    # Documents share the referral reader, so uploads check the same case list the queue uses.
+    app.state.document_service = DocumentService(
+        referrals=referral_reader,
+        store=document_store,
+        repository=SqliteDocumentRepository(settings.sqlite_path),
+    )
 
     install_error_handlers(app)
     app.add_middleware(RequestContextMiddleware)

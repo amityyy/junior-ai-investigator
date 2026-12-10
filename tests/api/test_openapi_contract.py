@@ -1,8 +1,17 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi.testclient import TestClient
+
+FOUNDATION_PATHS = {"/api/health", "/api/runtime", "/api/queue", "/api/cases/{case_id}"}
+DOCUMENT_PATHS = {
+    "/api/cases/{case_id}/documents",
+    "/api/cases/{case_id}/documents/{document_id}",
+    "/api/cases/{case_id}/documents/{document_id}/pages/{page_number}",
+    "/api/cases/{case_id}/documents/{document_id}/file",
+}
 
 
 def _openapi(client: TestClient) -> dict[str, Any]:
@@ -12,10 +21,12 @@ def _openapi(client: TestClient) -> dict[str, Any]:
     return document
 
 
-def test_publishes_the_foundation_endpoints(client: TestClient) -> None:
-    paths = _openapi(client)["paths"]
+def test_publishes_the_foundation_and_feature_endpoints(client: TestClient) -> None:
+    paths = set(_openapi(client)["paths"])
 
-    assert set(paths) == {"/api/health", "/api/runtime", "/api/queue", "/api/cases/{case_id}"}
+    # Feature PRs add paths; none may drop or rename one the frontend already uses.
+    assert paths >= FOUNDATION_PATHS
+    assert paths >= DOCUMENT_PATHS
 
 
 def test_operation_ids_are_readable_and_unique(client: TestClient) -> None:
@@ -25,7 +36,9 @@ def test_operation_ids_are_readable_and_unique(client: TestClient) -> None:
         for operation in path.values()
     ]
 
-    assert sorted(operations) == ["get_case", "get_health", "get_queue", "get_runtime"]
+    assert len(operations) == len(set(operations))
+    assert all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in operations), operations
+    assert {"get_case", "get_health", "get_queue", "get_runtime"} <= set(operations)
 
 
 def test_every_documented_error_uses_the_envelope(client: TestClient) -> None:
