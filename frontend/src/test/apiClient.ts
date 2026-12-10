@@ -27,6 +27,10 @@ export function stubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     saveRecordsRequest: unexpected('saveRecordsRequest'),
     getAssessment: unexpected('getAssessment'),
     resolveCitation: unexpected('resolveCitation'),
+    getAssessmentHistory: unexpected('getAssessmentHistory'),
+    getChat: unexpected('getChat'),
+    sendChat: unexpected('sendChat'),
+    reassess: unexpected('reassess'),
     ...overrides,
   }
 }

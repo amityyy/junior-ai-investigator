@@ -65,6 +65,25 @@ class AssessmentStore:
                 ],
             )
 
+    def add_version(self, batch_id: str, record: AssessmentRecord) -> None:
+        """Save a reassessment as a new version. The primary key stops it replacing one."""
+        ref = record.summary.ref
+        with self._transaction() as conn:
+            conn.execute(
+                "INSERT INTO assessments"
+                " (batch_id, case_id, version, assessment_id, kind, digest, record_json)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    batch_id,
+                    ref.case_id,
+                    ref.version,
+                    ref.assessment_id,
+                    ref.kind.value,
+                    ref.digest,
+                    record.model_dump_json(),
+                ),
+            )
+
     def current_batch(self) -> StoredBatch | None:
         with closing(connect(self._path)) as conn:
             row = conn.execute(

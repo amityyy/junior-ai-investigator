@@ -3,29 +3,18 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 from investigator.assessments.model import OpenAIAssessmentModel
 from investigator.config import Settings
 from investigator.knowledge.bundle import BundleError, CorpusFingerprint, load_bundle
-from investigator.knowledge.embeddings import query_embedder_for
-from investigator.knowledge.postgres import open_postgres_reader
-from investigator.knowledge.reader import KnowledgeReader
-from investigator.knowledge.settings import KnowledgeSettings
+from investigator.knowledge.connect import KnowledgeConnection, connect_knowledge
 from investigator.referrals import ReferralBatch, ReferralBatchError, load_referral_csv
 
 BLOCKED_WITHOUT_MODEL = (
     "Blocked: set OPENAI_API_KEY and OPENAI_MODEL to generate AI assessments. "
     "Without them, load the committed replay with `python -m investigator load-replay`."
 )
-
-
-@dataclass(frozen=True, slots=True)
-class Knowledge:
-    reader: KnowledgeReader | None
-    corpus: CorpusFingerprint | None
-    note: str
 
 
 def live_model(settings: Settings) -> OpenAIAssessmentModel | None:
@@ -50,20 +39,8 @@ def bundle_corpus(bundle_dir: Path) -> CorpusFingerprint | None:
         return None
 
 
-def knowledge(bundle_dir: Path, settings: Settings, *, enabled: bool) -> Knowledge:
-    """The guidance reader, or None with a note saying why guidance will be unavailable."""
+def knowledge(bundle_dir: Path, settings: Settings, *, enabled: bool) -> KnowledgeConnection:
     if not enabled:
-        return Knowledge(None, None, "Public guidance off (--no-guidance).")
-    database_url = KnowledgeSettings.from_env().database_url
-    if database_url is None:
-        return Knowledge(None, None, "Public guidance not connected: DATABASE_URL is not set.")
-    try:
-        bundle = load_bundle(bundle_dir)
-    except BundleError as exc:
-        return Knowledge(None, None, f"Public guidance not connected: {exc}")
+        return KnowledgeConnection(None, None, "Public guidance off (--no-guidance).")
     # Batch runs allow more embedding retries; the SDK backs off between them on rate limits.
-    embedder = query_embedder_for(bundle.fingerprint, settings.openai_api_key(), max_retries=3)
-    reader = open_postgres_reader(database_url, bundle, embedder=embedder)
-    return Knowledge(
-        reader, bundle.fingerprint, f"Public guidance: {bundle.fingerprint.describe()}"
-    )
+    return connect_knowledge(settings.openai_api_key(), bundle_dir, max_retries=3)

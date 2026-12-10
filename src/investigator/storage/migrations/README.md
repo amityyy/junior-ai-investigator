@@ -21,8 +21,7 @@ Parallel PRs use separate ranges so they never claim the same number:
 | `0400`–`0499` | PR #4 uploaded documents |
 | `0500`–`0599` | PR #5 assessment snapshots |
 | `0600`–`0699` | PR #6 human review |
-| `0700`–`0799` | PR #7 case conversation and reassessment |
-| `0800`–`0899` | PR #8 reviewer release fixes |
-| `0900`+ | Follow-up work after the core PRs |
+| `0700`–`0799` | PR #7 case conversation, reassessment and reviewer release fixes |
+| `0800`+ | Follow-up work after the core PRs |
 
 If you switch branches and the app reports migrations it does not know about, delete `.local/investigator.sqlite3`. It holds only local demo state.

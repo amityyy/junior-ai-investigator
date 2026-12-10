@@ -49,7 +49,7 @@ class DraftRejectedError(ValueError):
 _CONDITIONAL = re.compile(r"\b(?:if|whether|unless|until|would|could|before)\b", re.IGNORECASE)
 
 
-def _states_conclusion(text: str) -> bool:
+def states_conclusion(text: str) -> bool:
     """True if the text asserts a prohibited conclusion. "If duplicate billing is confirmed"
     describes what would change the call, so a conditional word just before it is allowed."""
     for match in _PROHIBITED.finditer(text):
@@ -182,14 +182,15 @@ class _Checker:
             if invented:
                 self._fail(f"{name} uses numbers not in the evidence: {', '.join(invented)}")
         for name, text in [("takeaway", self.draft.takeaway), *self._texts()]:
-            if _states_conclusion(text):
+            if states_conclusion(text):
                 self._fail(f"{name} states a conclusion the AI may not draw")
 
     def _evidence_id(self, where: str, citation_id: str) -> None:
         kind = self._kind(where, citation_id)
         if kind is None:
             return
-        if kind is not CitationKind.CASE_EVIDENCE:
+        # D pages count as case evidence only on reassessment, when they are in the pack.
+        if kind not in (CitationKind.CASE_EVIDENCE, CitationKind.DOCUMENT):
             self._fail(f"{where} must cite case evidence (E), not {citation_id!r}")
         elif citation_id not in self.pack.present_evidence_ids:
             self._fail(f"{where} cites {citation_id!r}, which is not present evidence on this case")

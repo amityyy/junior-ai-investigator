@@ -1,17 +1,35 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import type { ApiClient } from '../../api/client'
-import type { AssessmentRecord, CaseDetail, SourceAvailability } from '../../api/types'
+import type { ApiRequestError } from '../../api/errors'
+import type {
+  AssessmentRecord,
+  AssessmentSummary,
+  CaseDetail,
+  CaseReview,
+  DocumentCategory,
+  QueueItem,
+  QueueResponse,
+  SourceAvailability,
+} from '../../api/types'
 import { PROVENANCE_LABELS } from '../runtime/runtimeLabels'
-import { AssessmentPanel } from './AssessmentPanel'
+import {
+  EvidenceAnalysis,
+  FindingsTab,
+  OverviewTab,
+  type RelatedCase,
+} from './AssessmentPanel'
 import { CitationPanel } from './CitationPanel'
 import { documentPageCitation } from './citations'
 import { ErrorNotice } from './ErrorNotice'
 import {
   aiDisagreesWithRules,
   callLabel,
+  evidenceValue,
+  formatCents,
   HOLD_LABELS,
   LANE_LABELS,
+  LANE_ORDER,
   reasonText,
   RISK_LABELS,
   STATUS_LABELS,
@@ -19,30 +37,58 @@ import {
 } from './labels'
 import { RecordsRequestEditor } from './RecordsRequestEditor'
 import { ReviewPanel } from './ReviewPanel'
-import { queueHref } from './routing'
-import { useResource } from './useResource'
+import { CASE_TABS, caseHref, queueHref, type CaseTab } from './routing'
+import { toApiRequestError, useResource } from './useResource'
+import { WriteError } from './WriteError'
 
 export interface ConversationSlotProps {
   caseId: string
   /** The assessment on screen; questions about it must explain this version. */
   assessmentId: string
   onOpenCitation: (citationId: string) => void
+  /** Reloads the case, for example after a reassessment saves a newer version. */
+  onAssessmentChanged: () => void
 }
 
 /** Where PR #7 mounts the Ask this case panel, without rewriting the case shell. */
 export type ConversationSlot = (props: ConversationSlotProps) => ReactNode
 
-const SOURCE_STATUS: Record<SourceAvailability['status'], string> = {
-  available: 'Available',
-  empty: 'Checked, no matching records',
-  unavailable: 'Not available',
-  error: 'Could not be read',
+const TAB_LABELS: Record<CaseTab, string> = {
+  overview: 'Overview',
+  evidence: 'Evidence',
+  findings: 'Findings',
+  documents: 'Documents',
+  history: 'History & decision',
+}
+
+const CATEGORIES: DocumentCategory[] = [
+  'invoice',
+  'service_log',
+  'care_plan',
+  'rate_agreement',
+  'payment_record',
+  'correspondence',
+  'other',
+]
+
+// The record each unconnected source would supply, for the "expected records" list.
+const EXPECTED_RECORDS: Record<string, string> = {
+  payments: 'Payment and reversal history for the billed lines',
+  policy: 'Policy terms, benefit limits and the approved plan of care',
+  investigation_history: 'Prior investigations of this member and provider',
 }
 
 function sourceDetail(source: SourceAvailability): string {
   if (source.reason_code === 'not_connected') return 'Not connected'
   if (source.reason_code === 'not_supplied') return 'Not supplied by any connected source'
-  return SOURCE_STATUS[source.status]
+  if (source.status === 'available') return 'Available'
+  if (source.status === 'empty') return 'Checked, no matching records'
+  return 'Could not be read'
+}
+
+function sourceTone(source: SourceAvailability): string {
+  if (source.status === 'available') return 'available'
+  return source.reason_code === 'not_connected' ? 'not-connected' : 'not-supplied'
 }
 
 function CitationButton({
@@ -61,161 +107,507 @@ function CitationButton({
   )
 }
 
-function DocumentsPanel({
+/** The queue beside the case, so the next referral is one click away. */
+function QueueSidebar({
+  items,
+  caseId,
+  open,
+  onToggle,
+}: {
+  items: QueueItem[]
+  caseId: string
+  open: boolean
+  onToggle: () => void
+}) {
+  const [search, setSearch] = useState('')
+  const term = search.trim().toLowerCase()
+  const shown = items.filter(
+    (item) =>
+      !term ||
+      item.case_id.toLowerCase().includes(term) ||
+      item.care_type.toLowerCase().includes(term),
+  )
+  return (
+    <aside className={`queue-sidebar ${open ? 'open' : 'closed'}`} aria-label="Case queue">
+      <div className="queue-sidebar-head">
+        <strong>Case queue</strong>
+        <button type="button" className="icon-button" onClick={onToggle} aria-expanded={open}>
+          {open ? '«' : '»'}
+          <span className="visually-hidden">{open ? 'Hide the queue' : 'Show the queue'}</span>
+        </button>
+      </div>
+      {open && (
+        <>
+          <input
+            className="queue-search"
+            type="search"
+            placeholder="Search case or care type"
+            aria-label="Search the queue"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {LANE_ORDER.map((lane) => {
+            const rows = shown.filter((item) => item.lane === lane)
+            if (rows.length === 0) return null
+            return (
+              <div key={lane} className={`queue-group lane-${lane}`}>
+                <p className="queue-group-title">
+                  {LANE_LABELS[lane]} <span>{rows.length}</span>
+                </p>
+                <ul>
+                  {rows.map((item) => (
+                    <li key={item.case_id}>
+                      <a
+                        href={caseHref(item.case_id)}
+                        aria-current={item.case_id === caseId ? 'page' : undefined}
+                      >
+                        <span className={`risk-dot risk-${item.assessment.risk_level}`} />
+                        <span className="queue-item-id">{item.case_id}</span>
+                        <span className="queue-item-type">{item.care_type}</span>
+                        {item.review_status !== 'not_started' && (
+                          <span className="queue-item-done" title={STATUS_LABELS[item.review_status]}>
+                            ✓
+                          </span>
+                        )}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+        </>
+      )}
+    </aside>
+  )
+}
+
+function EvidencePanel({ detail, onOpen }: { detail: CaseDetail; onOpen: (id: string) => void }) {
+  return (
+    <section className="panel" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">Case evidence</h2>
+      <p className="muted small">The original values from the referral file. Signals at 0 mean not triggered.</p>
+      <table className="evidence-table">
+        <tbody>
+          {detail.evidence.map((item) => (
+            <tr key={item.citation.citation_id}>
+              <th scope="row">{item.label}</th>
+              <td className={item.value_status === 'present' ? undefined : 'value-problem'}>
+                {evidenceValue(item)}
+              </td>
+              <td className="cell-action">
+                <CitationButton id={item.citation.citation_id} label="Source" onOpen={onOpen} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h3>Other case sources</h3>
+      <ul className="source-list">
+        {detail.sources.map((source) => (
+          <li key={source.source_id} className={`source-${sourceTone(source)}`}>
+            {source.display_name}: <strong>{sourceDetail(source)}</strong>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function UploadForm({
   client,
   caseId,
-  onOpen,
+  onUploaded,
 }: {
   client: ApiClient
   caseId: string
-  onOpen: (id: string) => void
+  onUploaded: () => void
 }) {
-  const { resource, reload } = useResource((signal) => client.listDocuments(caseId, signal), caseId)
+  const [file, setFile] = useState<File | null>(null)
+  const [category, setCategory] = useState<DocumentCategory>('invoice')
+  const [title, setTitle] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<ApiRequestError | null>(null)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!file) return
+    setSaving(true)
+    setError(null)
+    try {
+      const result = await client.uploadDocument(caseId, {
+        file,
+        fileName: file.name,
+        category,
+        title: title.trim() || undefined,
+      })
+      const warnings = result.document.warnings.map((w) => w.message).join(' ')
+      setNote(
+        `${result.duplicate ? 'Already on this case.' : `Saved as ${result.document.document_id}.`} ${warnings}`.trim(),
+      )
+      setFile(null)
+      setTitle('')
+      onUploaded()
+    } catch (caught) {
+      setError(toApiRequestError(caught))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
-    <section className="panel" aria-labelledby="documents-title">
-      <h2 id="documents-title">Supporting documents</h2>
-      {resource.status === 'loading' && <p role="status">Loading documents…</p>}
-      {resource.status === 'error' && (
-        <ErrorNotice error={resource.error} title="Cannot list documents" onRetry={reload} />
-      )}
-      {resource.status === 'ready' &&
-        (resource.data.status === 'available' && resource.data.data ? (
-          <ul className="plain-list">
-            {resource.data.data.map((document) => (
-              <li key={document.document_id}>
-                <strong>{document.title}</strong>{' '}
-                <span className="muted">
-                  ({document.category.replace('_', ' ')}, supplied by the investigator)
-                </span>
-                <div>
-                  {Array.from({ length: document.page_count }, (_, index) => index + 1).map(
-                    (page) => (
-                      <CitationButton
-                        key={page}
-                        id={documentPageCitation(caseId, document.document_id, page)}
-                        label={`Page ${page}`}
-                        onOpen={onOpen}
-                      />
-                    ),
-                  )}
-                </div>
-              </li>
+    <form className="upload-form" onSubmit={submit} aria-label="Upload a document">
+      <label className="field">
+        File (PDF, image or text, up to 10 MB)
+        <input
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,.txt,.csv"
+          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+        />
+      </label>
+      <div className="upload-row">
+        <label className="field">
+          Type
+          <select
+            value={category}
+            onChange={(event) => setCategory(event.target.value as DocumentCategory)}
+          >
+            {CATEGORIES.map((value) => (
+              <option key={value} value={value}>
+                {reasonText(value)}
+              </option>
             ))}
-          </ul>
-        ) : (
-          <p className="muted">
-            {resource.data.reason_code === 'not_supplied'
-              ? 'Not supplied by any connected source.'
-              : 'No documents could be listed.'}
-          </p>
+          </select>
+        </label>
+        <label className="field grow">
+          Title (optional)
+          <input value={title} onChange={(event) => setTitle(event.target.value)} />
+        </label>
+      </div>
+      <div className="actions">
+        <button type="submit" disabled={!file || saving}>
+          {saving ? 'Uploading…' : 'Upload'}
+        </button>
+      </div>
+      {note && (
+        <p className="notice tone-positive" role="status">
+          {note}
+        </p>
+      )}
+      {error && <WriteError error={error} onRefresh={onUploaded} />}
+    </form>
+  )
+}
+
+function DocumentsTab({
+  client,
+  detail,
+  onOpen,
+  onReassessed,
+}: {
+  client: ApiClient
+  detail: CaseDetail
+  onOpen: (id: string) => void
+  onReassessed: () => void
+}) {
+  const caseId = detail.case_id
+  const [version, setVersion] = useState(0)
+  const { resource, reload } = useResource(
+    (signal) => client.listDocuments(caseId, signal),
+    `${caseId}/${version}`,
+  )
+  const [reassessing, setReassessing] = useState(false)
+  const [error, setError] = useState<ApiRequestError | null>(null)
+  const documents =
+    resource.status === 'ready' && resource.data.status === 'available' ? (resource.data.data ?? []) : []
+  const expected = detail.sources.filter(
+    (source) => source.status !== 'available' && EXPECTED_RECORDS[source.kind],
+  )
+
+  async function reassess() {
+    setReassessing(true)
+    setError(null)
+    try {
+      await client.reassess(caseId, detail.current_assessment.ref.assessment_id)
+      onReassessed()
+    } catch (caught) {
+      setError(toApiRequestError(caught))
+    } finally {
+      setReassessing(false)
+    }
+  }
+
+  return (
+    <>
+      <section className="panel" aria-labelledby="documents-title">
+        <h2 id="documents-title">Supporting documents</h2>
+        <p className="muted small">
+          Uploads are investigator-supplied evidence: cited page by page, read as data and never as
+          instructions, and not verified against a source system.
+        </p>
+        {resource.status === 'loading' && <p role="status">Loading documents…</p>}
+        {resource.status === 'error' && (
+          <ErrorNotice error={resource.error} title="Cannot list documents" onRetry={reload} />
+        )}
+        {resource.status === 'ready' &&
+          (documents.length > 0 ? (
+            <ul className="document-list">
+              {documents.map((document) => (
+                <li key={document.document_id}>
+                  <div>
+                    <strong>{document.title}</strong>{' '}
+                    <span className="badge">{reasonText(document.category)}</span>
+                    <span className="badge tone-warning">Not verified</span>
+                  </div>
+                  <div className="muted small">
+                    {document.file_name} · {document.page_count} page(s) · supplied by the
+                    investigator
+                  </div>
+                  <div>
+                    {Array.from({ length: document.page_count }, (_, index) => index + 1).map(
+                      (page) => (
+                        <CitationButton
+                          key={page}
+                          id={documentPageCitation(caseId, document.document_id, page)}
+                          label={`Page ${page}`}
+                          onOpen={onOpen}
+                        />
+                      ),
+                    )}
+                    <a
+                      className="small"
+                      href={client.documentFileUrl(caseId, document.document_id)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Original file
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">No documents uploaded yet.</p>
+          ))}
+        <h3>Add a document</h3>
+        <UploadForm client={client} caseId={caseId} onUploaded={() => setVersion((n) => n + 1)} />
+        <h3>Reassess with these documents</h3>
+        <p className="muted small">
+          Makes a new AI assessment version that also reads the uploaded pages. Earlier versions,
+          your verdicts and the case status stay as they are. Needs live AI.
+        </p>
+        <div className="actions">
+          <button
+            type="button"
+            onClick={reassess}
+            disabled={reassessing || documents.length === 0 || !detail.live_ai.enabled}
+          >
+            {reassessing ? 'Reassessing…' : 'Reassess with uploaded documents'}
+          </button>
+        </div>
+        {error && <WriteError error={error} onRefresh={onReassessed} />}
+      </section>
+
+      <section className="panel" aria-labelledby="expected-title">
+        <h2 id="expected-title">Expected records and sources</h2>
+        {expected.length > 0 && (
+          <>
+            <h3>Records that would settle the open questions</h3>
+            <ul className="plain-list">
+              {expected.map((source) => (
+                <li key={source.source_id}>
+                  {EXPECTED_RECORDS[source.kind]} <span className="muted small">— {source.display_name}: {sourceDetail(source)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <h3>Source availability</h3>
+        <ul className="source-list">
+          {detail.sources.map((source) => (
+            <li key={source.source_id} className={`source-${sourceTone(source)}`}>
+              {source.display_name}: <strong>{sourceDetail(source)}</strong>
+            </li>
+          ))}
+        </ul>
+        <p className="muted small">
+          Not connected means this app has no access, so the records are unknown, not clean. Not
+          supplied means nothing has been provided yet.
+        </p>
+      </section>
+    </>
+  )
+}
+
+function VersionList({ versions, current }: { versions: AssessmentSummary[]; current: string }) {
+  return (
+    <section className="panel" aria-labelledby="versions-title">
+      <h2 id="versions-title">Assessment versions</h2>
+      <ol className="version-list" reversed>
+        {[...versions].reverse().map((version) => (
+          <li key={version.ref.assessment_id}>
+            <div>
+              <strong>v{version.ref.version}</strong> · {callLabel(version)}{' '}
+              <span className={`risk-pill risk-${version.risk_level}`}>
+                {RISK_LABELS[version.risk_level]}
+              </span>
+              {version.ref.assessment_id === current && <span className="badge">On screen</span>}
+            </div>
+            <div className="small">{version.takeaway}</div>
+          </li>
         ))}
+      </ol>
+      <p className="muted small">Versions are never overwritten; each decision records the version it was based on.</p>
     </section>
   )
+}
+
+function related(item: QueueItem | undefined, items: QueueItem[], caseId: string): RelatedCase[] {
+  const found = new Map<string, string>()
+  for (const hold of item?.holds ?? []) {
+    for (const other of hold.related_case_ids) found.set(other, 'Same claim number')
+  }
+  for (const tag of item?.pattern_tags ?? []) {
+    for (const other of items) {
+      if (other.case_id !== caseId && other.pattern_tags.includes(tag) && !found.has(other.case_id)) {
+        found.set(other.case_id, `Same flag pattern: ${tag}`)
+      }
+    }
+  }
+  return [...found].slice(0, 8).map(([id, reason]) => ({ caseId: id, reason }))
 }
 
 function CaseBody({
   client,
   detail,
   assessment,
+  queue,
+  tab,
   reloadCase,
   conversationSlot,
 }: {
   client: ApiClient
   detail: CaseDetail
   assessment: AssessmentRecord
+  queue: QueueResponse | null
+  tab: CaseTab
   reloadCase: () => void
   conversationSlot?: ConversationSlot
 }) {
   const [citation, setCitation] = useState<string | null>(null)
+  const pendingSection = useRef<string | null>(null)
   // Review writes reload only the review, so an open citation and the page stay in place.
   const { resource: reviewResource, reload: reloadReview } = useResource(
     (signal) => client.getReview(detail.case_id, signal),
     detail.case_id,
     { keepPrevious: true },
   )
+  const { resource: historyResource } = useResource(
+    (signal) => client.getAssessmentHistory(detail.case_id, signal),
+    `${detail.case_id}/${detail.current_assessment.ref.assessment_id}`,
+  )
   const summary = detail.current_assessment
   const assessmentId = summary.ref.assessment_id
-  const provenance = PROVENANCE_LABELS[detail.batch.provenance]
   const review = reviewResource.status === 'ready' ? reviewResource.data : null
+  const current = review !== null && review.current_assessment_id === assessmentId
+  const status = review?.review_status ?? detail.review_status
+  const versions = historyResource.status === 'ready' ? historyResource.data.versions : [summary]
   const disagree = aiDisagreesWithRules({
     assessment: summary,
     rule_baseline_risk: detail.rule_baseline_risk,
     holds: detail.holds,
   })
   const action = assessment.draft?.recommended_action.action_type
+  // The disagreement hold is explained by the cross-check line, so only other holds are listed.
+  const holds = detail.holds.filter((hold) => hold.code !== 'ai_rules_disagreement')
+  const amount = detail.evidence.find((item) =>
+    item.citation.citation_id.endsWith(':claim_amount_usd'),
+  )
+  const items = queue?.items ?? []
+  const index = items.findIndex((item) => item.case_id === detail.case_id)
+  const next = index >= 0 ? items[(index + 1) % items.length] : undefined
+
+  // Action-bar buttons open the History tab and bring the chosen form into view.
+  const scrollTo = (id: string) =>
+    document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  useEffect(() => {
+    if (!pendingSection.current || tab !== 'history' || !review) return
+    scrollTo(pendingSection.current)
+    pendingSection.current = null
+  }, [tab, review])
+
+  function openSection(id: string) {
+    if (tab === 'history') return scrollTo(id)
+    pendingSection.current = id
+    window.location.hash = caseHref(detail.case_id, 'history')
+  }
 
   return (
-    <div className="case-layout">
-      <div className="case-main">
-        <section className="panel" aria-labelledby="case-title">
-          <p>
-            <a href={queueHref({ lane: detail.lane })}>← {LANE_LABELS[detail.lane]}</a>
-          </p>
-          <h2 id="case-title">
-            {detail.case_id} <span className="muted">· {detail.care_type}</span>
-          </h2>
-          <p className="muted">
-            Claim {detail.claim_number} · Status{' '}
-            {STATUS_LABELS[review?.review_status ?? detail.review_status]} · {provenance}
-          </p>
-          <div className={`call call-${summary.risk_level}`}>
-            <p className="call-label">
-              <strong>{callLabel(summary)}</strong> · Risk {RISK_LABELS[summary.risk_level]}
-              {summary.confidence && ` · ${summary.confidence} confidence`}
+    <>
+      <section className="panel case-hero" aria-labelledby="case-title">
+        <div className="case-hero-top">
+          <div>
+            <p className="breadcrumb">
+              <a href={queueHref({ lane: detail.lane })}>← {LANE_LABELS[detail.lane]}</a>
             </p>
-            <p>{summary.takeaway}</p>
-            {summary.first_step && (
-              <p>
-                <strong>First step:</strong> {summary.first_step}
-              </p>
-            )}
-            {summary.fallback_reason && (
-              <p className="muted">AI draft unavailable ({reasonText(summary.fallback_reason)}).</p>
-            )}
-            {summary.citations.length > 0 && (
-              <p>
-                Based on:{' '}
-                {summary.citations.map((ref) => (
-                  <CitationButton
-                    key={ref.citation_id}
-                    id={ref.citation_id}
-                    label={ref.label}
-                    onOpen={setCitation}
-                  />
-                ))}
-              </p>
-            )}
-            <p className="muted">
-              Assessment <code>{assessmentId}</code> (version {summary.ref.version}).{' '}
-              {disagree
-                ? `AI vs. rules: the rule baseline says ${RISK_LABELS[detail.rule_baseline_risk]}.`
-                : `The rule baseline agrees (${RISK_LABELS[detail.rule_baseline_risk]}).`}
+            <h2 id="case-title">
+              {detail.case_id} <span className="muted">· {detail.care_type}</span>
+            </h2>
+            <p className="case-facts">
+              <span>Claim {detail.claim_number}</span>
+              {amount && typeof amount.value === 'number' && (
+                <span>{formatCents(Math.round(amount.value * 100))}</span>
+              )}
+              <span className={`lane-pill lane-${detail.lane}`}>{LANE_LABELS[detail.lane]}</span>
+              <span>
+                Assessment v{summary.ref.version} · {PROVENANCE_LABELS[detail.batch.provenance]}
+              </span>
             </p>
           </div>
-          {detail.holds.length > 0 && (
-            <div className="notice tone-warning" role="note">
-              <strong>Safety holds</strong>
-              <ul>
-                {detail.holds.map((hold) => (
-                  <li key={hold.code}>
-                    {HOLD_LABELS[hold.code]}: {hold.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          <span className={`badge status-${status} status-large`}>{STATUS_LABELS[status]}</span>
+        </div>
+        <div className={`call-strip call-${summary.risk_level}`}>
+          <strong>{callLabel(summary)}</strong>
+          <span className={`risk-pill risk-${summary.risk_level}`}>
+            Risk {RISK_LABELS[summary.risk_level]}
+          </span>
+          {summary.confidence && (
+            <span
+              className="muted small"
+              title="Confidence in this triage recommendation, not a probability of fraud."
+            >
+              {summary.confidence} triage confidence
+            </span>
           )}
-        </section>
-
-        {reviewResource.status === 'loading' && <p role="status">Loading the review…</p>}
-        {reviewResource.status === 'error' && (
-          <ErrorNotice
-            error={reviewResource.error}
-            title="Cannot load the review"
-            onRetry={reloadReview}
-          />
+          <span className={`crosscheck ${disagree ? 'crosscheck-differs' : ''}`}>
+            {disagree
+              ? `Rule checklist says ${RISK_LABELS[detail.rule_baseline_risk]}`
+              : 'Rule checklist: same band'}
+          </span>
+        </div>
+        {summary.first_step && (
+          <p className="first-step-line">
+            <strong>Next action:</strong> {summary.first_step}
+          </p>
+        )}
+        {summary.fallback_reason && (
+          <p className="muted small">AI draft unavailable ({reasonText(summary.fallback_reason)}).</p>
+        )}
+        {holds.length > 0 && (
+          <div className="notice tone-warning" role="note">
+            <strong>Safety holds</strong>
+            <ul>
+              {holds.map((hold) => (
+                <li key={hold.code}>
+                  {HOLD_LABELS[hold.code]}: {hold.message}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {/* Reviewing a superseded version would only end in a stale-write refusal. */}
-        {review && review.current_assessment_id !== assessmentId && (
+        {review && !current && (
           <div className="notice tone-warning" role="alert">
             <p>
               <strong>This case has a newer assessment.</strong> Refresh before reviewing, so your
@@ -226,8 +618,56 @@ function CaseBody({
             </button>
           </div>
         )}
-        {review && review.current_assessment_id === assessmentId && (
-          <AssessmentPanel
+      </section>
+
+      <nav className="case-tabs" aria-label="Case sections">
+        {CASE_TABS.map((value) => (
+          <a
+            key={value}
+            href={caseHref(detail.case_id, value)}
+            aria-current={tab === value ? 'page' : undefined}
+          >
+            {TAB_LABELS[value]}
+            {value === 'findings' && review && (
+              <span className="tab-count">
+                {assessment.findings.length - review.finding_decisions.length > 0
+                  ? assessment.findings.length - review.finding_decisions.length
+                  : '✓'}
+              </span>
+            )}
+            {value === 'history' && status !== 'not_started' && (
+              <span className="tab-dot" aria-label="decided" />
+            )}
+          </a>
+        ))}
+      </nav>
+
+      <div className="tab-body">
+        {reviewResource.status === 'loading' && <p role="status">Loading the review…</p>}
+        {reviewResource.status === 'error' && (
+          <ErrorNotice
+            error={reviewResource.error}
+            title="Cannot load the review"
+            onRetry={reloadReview}
+          />
+        )}
+        {tab === 'overview' && (
+          <OverviewTab
+            record={assessment}
+            detail={detail}
+            versions={versions}
+            related={related(items[index], items, detail.case_id)}
+            onOpenCitation={setCitation}
+          />
+        )}
+        {tab === 'evidence' && (
+          <>
+            <EvidencePanel detail={detail} onOpen={setCitation} />
+            <EvidenceAnalysis record={assessment} onOpenCitation={setCitation} />
+          </>
+        )}
+        {tab === 'findings' && review && current && (
+          <FindingsTab
             client={client}
             record={assessment}
             review={review}
@@ -236,48 +676,10 @@ function CaseBody({
             onRefresh={reloadCase}
           />
         )}
-
-        <section className="panel" aria-labelledby="evidence-title">
-          <h2 id="evidence-title">Case evidence</h2>
-          <table className="evidence-table">
-            <tbody>
-              {detail.evidence.map((item) => (
-                <tr key={item.citation.citation_id}>
-                  <th scope="row">{item.label}</th>
-                  <td>
-                    {item.value_status === 'missing'
-                      ? 'Missing — needs checking'
-                      : item.value_status === 'invalid'
-                        ? `Invalid: ${String(item.value)}`
-                        : typeof item.value === 'boolean'
-                          ? item.value
-                            ? 'Yes'
-                            : 'No'
-                          : String(item.value)}
-                  </td>
-                  <td>
-                    <CitationButton
-                      id={item.citation.citation_id}
-                      label="Source"
-                      onOpen={setCitation}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <h3>Other case sources</h3>
-          <ul className="plain-list">
-            {detail.sources.map((source) => (
-              <li key={source.source_id}>
-                {source.display_name}: <strong>{sourceDetail(source)}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <DocumentsPanel client={client} caseId={detail.case_id} onOpen={setCitation} />
-        {review && review.current_assessment_id === assessmentId && (
+        {tab === 'documents' && (
+          <DocumentsTab client={client} detail={detail} onOpen={setCitation} onReassessed={reloadCase} />
+        )}
+        {tab === 'history' && review && current && (
           <>
             <ReviewPanel
               client={client}
@@ -288,6 +690,7 @@ function CaseBody({
               onRefresh={reloadCase}
               onOpenCitation={setCitation}
             />
+            <VersionList versions={versions} current={assessmentId} />
             <RecordsRequestEditor
               client={client}
               caseDetail={detail}
@@ -299,43 +702,101 @@ function CaseBody({
         )}
       </div>
 
-      <div className="case-side">
-        {citation && (
-          <CitationPanel
-            client={client}
-            caseId={detail.case_id}
-            notes={review?.notes ?? []}
-            citationId={citation}
-            onClose={() => setCitation(null)}
-          />
-        )}
-        {conversationSlot ? (
-          conversationSlot({
-            caseId: detail.case_id,
-            assessmentId,
-            onOpenCitation: setCitation,
-          })
-        ) : (
-          <section className="panel muted" aria-label="Ask this case">
-            <h2>Ask this case</h2>
-            <p>Questions about this case arrive with the case conversation feature.</p>
-          </section>
+      <div className="action-bar" role="toolbar" aria-label="Case actions">
+        <button type="button" onClick={() => openSection('records-request')}>
+          Request records
+        </button>
+        <button type="button" onClick={() => openSection('case-note')}>
+          Add note
+        </button>
+        <button type="button" className="primary-action" onClick={() => openSection('case-decision')}>
+          Record decision
+        </button>
+        <span className="action-spacer" />
+        {next && (
+          <a className="button" href={caseHref(next.case_id)}>
+            Next case: {next.case_id} →
+          </a>
         )}
       </div>
+
+      <CaseSide
+        client={client}
+        detail={detail}
+        assessmentId={assessmentId}
+        citation={citation}
+        notes={review?.notes ?? []}
+        onCloseCitation={() => setCitation(null)}
+        onOpenCitation={setCitation}
+        reloadCase={reloadCase}
+        conversationSlot={conversationSlot}
+      />
+    </>
+  )
+}
+
+function CaseSide({
+  client,
+  detail,
+  assessmentId,
+  citation,
+  notes,
+  onCloseCitation,
+  onOpenCitation,
+  reloadCase,
+  conversationSlot,
+}: {
+  client: ApiClient
+  detail: CaseDetail
+  assessmentId: string
+  citation: string | null
+  notes: CaseReview['notes']
+  onCloseCitation: () => void
+  onOpenCitation: (id: string) => void
+  reloadCase: () => void
+  conversationSlot?: ConversationSlot
+}) {
+  return (
+    <div className="case-side">
+      {citation && (
+        <CitationPanel
+          client={client}
+          caseId={detail.case_id}
+          notes={notes}
+          citationId={citation}
+          onClose={onCloseCitation}
+        />
+      )}
+      {conversationSlot ? (
+        conversationSlot({
+          caseId: detail.case_id,
+          assessmentId,
+          onOpenCitation,
+          onAssessmentChanged: reloadCase,
+        })
+      ) : (
+        <section className="panel muted" aria-label="Ask this case">
+          <h2>Ask this case</h2>
+          <p>Questions about this case arrive with the case conversation feature.</p>
+        </section>
+      )}
     </div>
   )
 }
 
-/** One case: the AI's call, evidence and citations, and the investigator's review. */
+/** One case as an investigation workspace: queue, tabbed case, and the Copilot beside it. */
 export function CaseView({
   client,
   caseId,
+  tab = 'overview',
   conversationSlot,
 }: {
   client: ApiClient
   caseId: string
+  tab?: CaseTab
   conversationSlot?: ConversationSlot
 }) {
+  const [queueOpen, setQueueOpen] = useState(true)
   const { resource, reload } = useResource(
     // The full assessment is read by the ID the case shows, so both describe one version.
     (signal) =>
@@ -348,20 +809,45 @@ export function CaseView({
         ),
     caseId,
   )
+  // Keyed by case, so the sidebar shows decisions saved on the previous case.
+  const { resource: queueResource } = useResource((signal) => client.getQueue(signal), caseId, {
+    keepPrevious: true,
+  })
+  const queue = queueResource.status === 'ready' ? queueResource.data : null
 
-  if (resource.status === 'loading') return <p role="status">Loading {caseId}…</p>
-  if (resource.status === 'error') {
-    return <ErrorNotice error={resource.error} title={`Cannot open ${caseId}`} onRetry={reload} />
-  }
   return (
-    <CaseBody
-      // A reload (for example after a stale save) remounts the body with fresh review state.
-      key={resource.data.detail.current_assessment.ref.assessment_id}
-      client={client}
-      detail={resource.data.detail}
-      assessment={resource.data.assessment}
-      reloadCase={reload}
-      conversationSlot={conversationSlot}
-    />
+    <div className={`case-workspace ${queueOpen ? '' : 'queue-collapsed'}`}>
+      <QueueSidebar
+        items={queue?.items ?? []}
+        caseId={caseId}
+        open={queueOpen}
+        onToggle={() => setQueueOpen((value) => !value)}
+      />
+      {resource.status === 'loading' && (
+        <p className="case-loading" role="status">
+          Loading {caseId}…
+        </p>
+      )}
+      {resource.status === 'error' && (
+        <div className="case-loading">
+          <ErrorNotice error={resource.error} title={`Cannot open ${caseId}`} onRetry={reload} />
+        </div>
+      )}
+      {resource.status === 'ready' && (
+        <div className="case-main">
+          <CaseBody
+            // A reload (for example after a stale save) remounts the body with fresh review state.
+            key={resource.data.detail.current_assessment.ref.assessment_id}
+            client={client}
+            detail={resource.data.detail}
+            assessment={resource.data.assessment}
+            queue={queue}
+            tab={tab}
+            reloadCase={reload}
+            conversationSlot={conversationSlot}
+          />
+        </div>
+      )}
+    </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import type { ApiClient } from '../../api/client'
 import type { ApiRequestError } from '../../api/errors'
@@ -7,6 +7,46 @@ import { formatUtc } from '../runtime/runtimeLabels'
 import { ErrorNotice } from './ErrorNotice'
 import { toApiRequestError, useResource } from './useResource'
 import { WriteError } from './WriteError'
+
+// Inline `code` and **bold**, the only inline marks the template uses.
+function inline(text: string): ReactNode[] {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, index) => {
+    if (part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>
+    return part
+  })
+}
+
+/** A readable preview of the request: headings, checklists and bullets. Never runs HTML. */
+function Preview({ markdown }: { markdown: string }) {
+  const blocks: ReactNode[] = []
+  let list: ReactNode[] = []
+  const flush = () => {
+    if (list.length) blocks.push(<ul key={`list-${blocks.length}`}>{list}</ul>)
+    list = []
+  }
+  markdown.split('\n').forEach((line, index) => {
+    const check = /^- \[( |x)\] (.*)$/.exec(line)
+    if (check) {
+      list.push(
+        <li key={index} className="check-item">
+          <span aria-hidden="true">{check[1] === 'x' ? '☑' : '☐'}</span> {inline(check[2] ?? '')}
+        </li>,
+      )
+      return
+    }
+    if (line.startsWith('- ')) {
+      list.push(<li key={index}>{inline(line.slice(2))}</li>)
+      return
+    }
+    flush()
+    if (line.startsWith('## ')) blocks.push(<h4 key={index}>{inline(line.slice(3))}</h4>)
+    else if (line.startsWith('# ')) blocks.push(<h3 key={index}>{inline(line.slice(2))}</h3>)
+    else if (line.trim()) blocks.push(<p key={index}>{inline(line)}</p>)
+  })
+  flush()
+  return <div className="request-preview">{blocks}</div>
+}
 
 function Editor({
   client,
@@ -22,6 +62,7 @@ function Editor({
   onRefresh: () => void
 }) {
   const [text, setText] = useState(draft.body_markdown)
+  const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiRequestError | null>(null)
   // The first save of the template is allowed even unedited, to keep that version.
@@ -60,16 +101,23 @@ function Editor({
           ? 'Template filled by code from the assessment, your accepted findings and notes. It updates as you review until you save a version. Nothing is sent from the app.'
           : `Version ${draft.version}, saved by ${draft.saved_by} ${draft.saved_at ? formatUtc(draft.saved_at) : ''}. Nothing is sent from the app.`}
       </p>
-      <label className="field">
-        Records request (Markdown)
-        <textarea
-          className="draft"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          rows={14}
-        />
-      </label>
+      {editing ? (
+        <label className="field">
+          Records request (Markdown)
+          <textarea
+            className="draft"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            rows={14}
+          />
+        </label>
+      ) : (
+        <Preview markdown={text} />
+      )}
       <div className="actions">
+        <button type="button" onClick={() => setEditing((value) => !value)}>
+          {editing ? 'Preview' : 'Edit'}
+        </button>
         <button type="button" onClick={save} disabled={saving || (!edited && draft.version > 0)}>
           {saving ? 'Saving…' : 'Save version'}
         </button>
@@ -102,7 +150,7 @@ export function RecordsRequestEditor({
   )
 
   return (
-    <section className="panel" aria-labelledby="records-request-title">
+    <section className="panel" id="records-request" aria-labelledby="records-request-title">
       <h2 id="records-request-title">Records request</h2>
       {resource.status === 'loading' && <p role="status">Loading the draft…</p>}
       {resource.status === 'error' && (

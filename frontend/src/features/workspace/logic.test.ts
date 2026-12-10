@@ -33,7 +33,8 @@ describe('routing', () => {
     for (const route of [
       { view: 'briefing' as const },
       { view: 'quick-review' as const },
-      { view: 'case' as const, caseId: 'C9002' },
+      { view: 'case' as const, caseId: 'C9002', tab: 'overview' as const },
+      { view: 'case' as const, caseId: 'C9002', tab: 'history' as const },
       { view: 'queue' as const, filter: { lane: 'verify_next' as const, disagreements: true } },
     ]) {
       expect(parseRoute(routeHref(route))).toEqual(route)

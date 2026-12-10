@@ -11,6 +11,7 @@ from typing import Any
 from investigator.assessments.playbook import MatchedCheck, matching_checks
 from investigator.contracts.cases import EvidenceItem, EvidenceValueStatus
 from investigator.contracts.common import SourceAvailability
+from investigator.contracts.documents import DocumentPage
 from investigator.referrals.evidence import evidence_items
 from investigator.referrals.schema import FIELD_SPECS, ReferralField, ValueKind
 from investigator.rules.baseline import SignalLevel
@@ -28,6 +29,8 @@ class CasePack:
     evidence: tuple[EvidenceItem, ...]
     sources: tuple[SourceAvailability, ...]
     checks: tuple[MatchedCheck, ...]
+    # Uploaded pages with text, used on reassessment as investigator-supplied D evidence.
+    documents: tuple[DocumentPage, ...] = ()
     _by_id: dict[str, EvidenceItem] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -41,13 +44,18 @@ class CasePack:
     def evidence_item(self, citation_id: str) -> EvidenceItem | None:
         return self._by_id.get(citation_id)
 
+    def document_page(self, citation_id: str) -> DocumentPage | None:
+        return next((p for p in self.documents if p.citation.citation_id == citation_id), None)
+
     @property
     def present_evidence_ids(self) -> frozenset[str]:
-        return frozenset(
+        supplied = {
             cid
             for cid, item in self._by_id.items()
             if item.value_status is EvidenceValueStatus.PRESENT
-        )
+        }
+        pages = {page.citation.citation_id for page in self.documents if page.text}
+        return frozenset(supplied | pages)
 
     @property
     def must_discount(self) -> frozenset[str]:
@@ -68,6 +76,8 @@ class CasePack:
             # Ratios are often written as percentages (0.72 -> 72%).
             if spec.kind is ValueKind.RATIO and isinstance(item.value, float):
                 numbers.add(_normal(Decimal(str(item.value)) * 100))
+        for page in self.documents:
+            numbers |= numbers_in(page.text or "")
         for marker in self.case.baseline.markers:
             if marker.cutoff is not None:
                 for value in (marker.cutoff.watch, marker.cutoff.elevated):
@@ -78,7 +88,7 @@ class CasePack:
     def model_input(self) -> dict[str, Any]:
         """The case evidence section of the prompt. Excludes the rule baseline's risk band."""
         baseline = self.case.baseline
-        return {
+        content: dict[str, Any] = {
             "case_id": self.case_id,
             "care_type": self.case.referral.care_type,
             "care_setting": baseline.care_setting.value if baseline.care_setting else None,
@@ -121,14 +131,31 @@ class CasePack:
                 for matched in self.checks
             ],
         }
+        # Only reassessments add documents, so batch prompts stay byte-identical.
+        if self.documents:
+            content["uploaded_documents"] = [
+                {
+                    "id": page.citation.citation_id,
+                    "title": page.citation.label,
+                    "provenance": "investigator-supplied, not verified with a source system",
+                    "text": page.text,
+                }
+                for page in self.documents
+            ]
+        return content
 
 
-def build_pack(case: CaseBaseline, sources: tuple[SourceAvailability, ...]) -> CasePack:
+def build_pack(
+    case: CaseBaseline,
+    sources: tuple[SourceAvailability, ...],
+    documents: tuple[DocumentPage, ...] = (),
+) -> CasePack:
     return CasePack(
         case=case,
         evidence=tuple(evidence_items(case.referral)),
         sources=sources,
         checks=tuple(matching_checks(case)),
+        documents=tuple(page for page in documents if page.text),
     )
 
 

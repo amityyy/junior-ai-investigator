@@ -71,6 +71,7 @@ def build_ai_record(
     model: str,
     versions: AssessmentVersions,
     generated_at: datetime,
+    version: int = 1,
 ) -> AssessmentRecord:
     refs = _Refs(pack, guidance)
     disagreement = disagreement_hold(pack, draft.risk_level)
@@ -135,6 +136,7 @@ def build_ai_record(
         model=model,
         versions=versions,
         generated_at=generated_at,
+        version=version,
     )
 
 
@@ -191,6 +193,7 @@ def build_fallback_record(
         model=None,
         versions=versions,
         generated_at=generated_at,
+        version=1,
     )
 
 
@@ -215,24 +218,26 @@ def _record(
     model: str | None,
     versions: AssessmentVersions,
     generated_at: datetime,
+    version: int,
 ) -> AssessmentRecord:
     case = pack.case
-    version = 1
     # The digest covers what the assessment was based on and what it says, not when it ran.
-    digest = digest_for(
-        {
-            "case_id": case.case_id,
-            "version": version,
-            "kind": kind.value,
-            "evidence": [item.model_dump(mode="json") for item in pack.evidence],
-            "sources": [source.model_dump(mode="json") for source in pack.sources],
-            "guidance": [p.citation_id for p in guidance.passages],
-            "guidance_status": guidance.status.value,
-            "versions": versions.model_dump(mode="json"),
-            "model": model,
-            "content": content,
-        }
-    )
+    basis: dict[str, Any] = {
+        "case_id": case.case_id,
+        "version": version,
+        "kind": kind.value,
+        "evidence": [item.model_dump(mode="json") for item in pack.evidence],
+        "sources": [source.model_dump(mode="json") for source in pack.sources],
+        "guidance": [p.citation_id for p in guidance.passages],
+        "guidance_status": guidance.status.value,
+        "versions": versions.model_dump(mode="json"),
+        "model": model,
+        "content": content,
+    }
+    # Added only when present, so batch digests stay comparable with earlier runs.
+    if pack.documents:
+        basis["documents"] = [page.model_dump(mode="json") for page in pack.documents]
+    digest = digest_for(basis)
     ref = AssessmentRef(
         assessment_id=make_assessment_id(case.case_id, version, digest),
         case_id=case.case_id,
@@ -258,6 +263,7 @@ def _record(
         findings=findings,
         steps=steps,
         evidence=list(pack.evidence),
+        document_pages=list(pack.documents),
         guidance=guidance,
         versions=versions,
         model=model,
@@ -300,12 +306,15 @@ class _Refs:
 
     def one(self, citation_id: str) -> CitationRef:
         parsed = parse_citation_id(citation_id)
+        page = self._pack.document_page(citation_id)
         if parsed.kind is CitationKind.PUBLIC_GUIDANCE:
             passage = self._passages[citation_id]
             label = f"{passage.source.publisher}: {passage.heading or passage.locator}"
+        elif page is not None:
+            label = f"{page.citation.label} (investigator-supplied)"
         else:
             item = self._pack.evidence_item(citation_id)
-            label = f"{item.label}: {_shown(item.value)}" if item else citation_id
+            label = f"{item.label}: {shown_value(item.value)}" if item else citation_id
         return CitationRef(
             citation_id=citation_id,
             kind=parsed.kind,
@@ -314,7 +323,7 @@ class _Refs:
         )
 
 
-def _shown(value: object) -> str:
+def shown_value(value: object) -> str:
     if value is None:
         return "missing"
     if isinstance(value, bool):
