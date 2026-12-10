@@ -7,7 +7,6 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from investigator.knowledge.embeddings import EmbeddingUnavailableError
 from tests.support import REPO_ROOT
 
 FIXTURE_BUNDLE = REPO_ROOT / "tests" / "fixtures" / "knowledge"
@@ -44,12 +43,6 @@ class FakeEmbedder:
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         self.calls.append(list(texts))
         return [concept_vector(text) for text in texts]
-
-
-class FailingEmbedder(FakeEmbedder):
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        self.calls.append(list(texts))
-        raise EmbeddingUnavailableError("APITimeoutError")
 
 
 def copy_bundle(source: Path, target: Path) -> Path:
