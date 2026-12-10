@@ -1,0 +1,11 @@
+{
+  "assessment_digest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+  "assessment_id": "asm_C9002_v1_b2b2b2b2b2b2",
+  "case_id": "C9002",
+  "decided_at": "2026-01-16T09:00:00Z",
+  "decided_by": "Local investigator",
+  "finding_id": "f1",
+  "finding_text": "The duplicate flag with 10 weekly visits warrants reconciling the lines.",
+  "reason": "FIXTURE: The visit count matches the approved plan of care.",
+  "verdict": "rejected"
+}

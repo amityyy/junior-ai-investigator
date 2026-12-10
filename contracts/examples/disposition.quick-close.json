@@ -1,0 +1,18 @@
+{
+  "assessment": {
+    "assessment_id": "asm_C9004_v2_d4d4d4d4d4d4",
+    "digest": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+    "first_step": null,
+    "kind": "ai_draft",
+    "risk_level": "low",
+    "triage_call": "likely_false_positive"
+  },
+  "case_id": "C9004",
+  "decided_at": "2026-01-16T09:00:00Z",
+  "decided_by": "Local investigator",
+  "disposition_id": "disp-1",
+  "reason": "FIXTURE: No strong pattern in the supplied signals.",
+  "second_look": false,
+  "source": "quick_review",
+  "status": "no_further_siu_work"
+}

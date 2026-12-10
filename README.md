@@ -2,9 +2,9 @@
 
 A local prototype that prepares flagged long-term care referrals for an insurance fraud investigator. The AI drafts an assessment for each case. The investigator reviews the evidence, challenges the AI and decides what happens next. See the [design plan](docs/design-plan.md) and the [PR roadmap and Copilot handoffs](docs/copilot-pr-handoffs.md).
 
-> **Status: PR #5 AI assessments.** The React frontend and FastAPI backend run together, share a versioned API contract and report runtime status. The backend validates the referral file and computes the rule baseline and safety holds. It retrieves public guidance from PostgreSQL, asks the model for a structured assessment of each case, checks every draft in code, and saves the batch. It then serves the real queue, case, assessment and citation endpoints. Investigators can upload documents and open each page by its `D` citation.
+> **Status: PR #5 AI assessments and PR #6 investigator workspace.** The React frontend and FastAPI backend run together, share a versioned API contract and report runtime status. The backend validates the referral file and computes the rule baseline and safety holds. It retrieves public guidance from PostgreSQL, asks the model for a structured assessment of each case, checks every draft in code, and saves the batch. It then serves the real queue, case, assessment and citation endpoints. Investigators can upload documents and open each page by its `D` citation.
 >
-> A replay of 50 validated AI drafts (`gpt-5.4-mini-2026-03-17`, 0 fallbacks) has been generated and is [evaluated here](data/evaluation/report.md). Like the supplied CSV, it stays out of Git until the repository owner confirms the interview data may be published, because each draft keeps the case's supplied values. The case workspace UI and chat arrive in PRs #6 and #7.
+> A replay of 50 validated AI drafts (`gpt-5.4-mini-2026-03-17`, 0 fallbacks) has been generated and is [evaluated here](data/evaluation/report.md). Like the supplied CSV, it stays out of Git until the repository owner confirms the interview data may be published, because each draft keeps the case's supplied values. The investigator workspace (morning briefing, queue, case page, Quick review and human review) runs on that batch. Case chat arrives in PR #7.
 
 ## Prerequisites
 
@@ -63,6 +63,28 @@ curl.exe http://127.0.0.1:8000/api/cases/C1050/documents/doc-1/pages/1
 - **Effect on the case:** uploading never changes an assessment, review status or safety hold.
 - **Storage:** originals are stored under `INVESTIGATOR_DOCUMENTS_DIR`, and a document is readable only through the case it was uploaded to.
 - **Other endpoints:** `GET /api/cases/{id}/documents` lists the uploads (or `unavailable/not_supplied` when there are none). `.../documents/{doc}` lists the pages with their `D` citations, and `.../documents/{doc}/file` downloads the original.
+
+### Review cases in the workspace
+
+Load the assessments first ([Prepare assessments](#prepare-assessments); without a key, run `load-replay`), then open <http://127.0.0.1:8000>. With no batch loaded, the workspace says **No assessments loaded yet** instead of showing placeholder cases. Everything below works without an OpenAI key.
+
+- **Morning briefing:** computed from the prepared queue with no model call. It shows the AI's calls, lane counts, AI-vs-rules disagreements, data to check (such as the claim number shared by C1001 and C1031), queue patterns and review progress. Every count links to the filtered queue.
+- **Queue:** every lane, including Quick review, plus an **AI vs. rules** filter. Each row shows the call, risk and confidence, the summary and first step, holds and review status.
+- **Case page:**
+  - The call with its assessment ID, safety holds, case evidence and source availability.
+  - **Why this call:** the case for and against side by side, signal weighting, ranked explanations with the record that would decide each, recommended checks (checks a safety hold requires come first), what would change the call, the rule comparison and the public guidance retrieved.
+  - Citations open beside the case: `E` the supplied value, `D` an uploaded page (labeled investigator-supplied), `K` the public passage (labeled as guidance, never proof of a case fact), `N` a note. `E`, `D` and `K` resolve through `/api/cases/{id}/citations/{citation_id}`.
+  - The **Ask this case** slot is ready for case conversation (PR #7).
+- **Review:**
+  - Accept or reject each AI finding; rejecting needs a short reason. The latest verdict counts, and verdicts never change the case status.
+  - Notes are saved with a timestamp and never change the status.
+  - A decision is **Awaiting evidence**, **Escalated for review** or **No further SIU work**, always with a reason. The AI's recommended action preselects the matching status; closing needs confirmation.
+  - Every verdict, decision, lane move and draft save names the assessment on screen. If that assessment is no longer current, the save returns `409 stale_assessment` and nothing changes.
+  - Closing a case with a shared claim number or an input to check (C1001, for example) returns `409 review_blocked`, on screen and on the server.
+- **Quick review:** one eligible case at a time, with a code-built checklist and the case against closing: the strongest concerning explanation the AI considered, why it ranked lower, and "we do not know why the original system flagged this case." Confirm the closure, move the case to Verify next with a reason, or skip it. Look up any case ID to see why it is not there. Every 10th Quick review closure is marked **Second look**.
+- **Records request:** a template filled by code: safety-limit checks first, the recommended checks, unconnected sources named as not connected, what each result would mean, only the findings you accepted, and your notes labeled as your report. Until you save a version it follows your verdicts and notes. Edit it, save versions, download it as Markdown. Nothing is sent from the app.
+
+Verdicts, decisions, notes and drafts are stored in `INVESTIGATOR_SQLITE_PATH` and survive a restart. The endpoints are `GET /api/cases/{id}/review`, `POST .../findings/{finding_id}/decision`, `POST .../notes`, `.../disposition`, `.../lane-override`, and `GET`/`POST .../records-request`. See [ADR 0010](docs/adr/0010-human-review-records-and-save-time-safety.md).
 
 ### Public knowledge base
 

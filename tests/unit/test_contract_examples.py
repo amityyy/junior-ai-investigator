@@ -13,11 +13,15 @@ from investigator.contracts import (
     CaseDetail,
     CaseDocumentDetail,
     CaseDocumentsRead,
+    CaseReview,
     CitationResolution,
+    DispositionRecord,
     DocumentPage,
     DocumentUploadResult,
     ErrorEnvelope,
+    FindingDecision,
     QueueResponse,
+    RecordsRequestDraft,
     RuntimeInfo,
 )
 from tests.support import EXAMPLES_DIR, load_example
@@ -32,6 +36,11 @@ EXAMPLE_CONTRACTS: dict[str, type[BaseModel]] = {
     "document-upload.created.json": DocumentUploadResult,
     "document-detail.partial-text.json": CaseDocumentDetail,
     "document-page.extracted.json": DocumentPage,
+    "case-review.awaiting-evidence.json": CaseReview,
+    "disposition.quick-close.json": DispositionRecord,
+    "finding-decision.rejected.json": FindingDecision,
+    "records-request.template.json": RecordsRequestDraft,
+    "error.review-blocked.json": ErrorEnvelope,
     "assessment-detail.fixture.json": AssessmentDetail,
     "citation.public-passage.json": CitationResolution,
 }

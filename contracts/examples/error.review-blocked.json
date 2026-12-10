@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": "review_blocked",
+    "details": {
+      "holds": "shared_claim_number,missing_required_input",
+      "reason": "closure_blocked"
+    },
+    "field_issues": [],
+    "message": "No further SIU work is blocked: Claim number LTC-9000001 also appears on C9003. Billing compared with peers is missing; check it before closing.",
+    "request_id": "req_0123456789abcdef0123456789abcdef",
+    "retryable": false
+  }
+}
