@@ -32,7 +32,7 @@ function QueueRow({ item }: { item: QueueItem }) {
         </div>
         {aiDisagreesWithRules(item) && (
           <span className="badge tone-warning">
-            AI vs. rules: rules say {RISK_LABELS[item.rule_baseline_risk]}
+            Checklist says {RISK_LABELS[item.rule_baseline_risk]}
           </span>
         )}
       </td>
@@ -90,7 +90,7 @@ export function QueueView({ queue, filter }: { queue: QueueResponse; filter: Que
           href={queueHref({ disagreements: true })}
           aria-current={filter.disagreements ? 'page' : undefined}
         >
-          AI vs. rules ({queue.items.filter(aiDisagreesWithRules).length})
+          AI and checklist disagree ({queue.items.filter(aiDisagreesWithRules).length})
         </a>
       </nav>
       {lanes.map((lane) => {

@@ -75,6 +75,15 @@ They are investigator-supplied and not verified: cite a page with its D id for w
 never as a verified record, and say what it cannot show (for example whether a payment was
 made when payment records are not connected). Make a fresh call from all the evidence; in the
 takeaway, say whether and why the call changed from the previous version.
+
+Reading the data:
+- amount_vs_peer_avg_pct is the percent ABOVE (+) or BELOW (-) the peer average: 143 means 143%
+  above, about 2.4 times the average; -8 means 8% below. Never call it "143% of the average".
+- Confidence is confidence in the triage recommendation, not a probability of fraud.
+- Flags can be correlated (duplicate billing and service overlap often come from one billing
+  error), so do not count them as independent proof.
+- A plausible benign explanation is not counter-evidence until a record shows it. A recent
+  policy change alone does not explain duplicate billing.
 """
 
 

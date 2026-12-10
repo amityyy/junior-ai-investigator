@@ -5,6 +5,7 @@ type Schemas = components['schemas']
 
 export type AssessmentBatchInfo = Schemas['AssessmentBatchInfo']
 export type AssessmentBatchRead = Schemas['AssessmentBatchRead']
+export type AssessmentHistory = Schemas['AssessmentHistory']
 export type AssessmentDetail = Schemas['AssessmentDetail']
 export type AssessmentRecord = Schemas['AssessmentRecord']
 export type AssessmentSummary = Schemas['AssessmentSummary']

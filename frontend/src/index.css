@@ -83,7 +83,7 @@ code {
 }
 
 .topbar-inner {
-  max-width: 84rem;
+  max-width: 104rem;
   margin: 0 auto;
   padding: 1.2rem 1.75rem;
   display: flex;
@@ -133,7 +133,7 @@ code {
 }
 
 .app-main {
-  max-width: 84rem;
+  max-width: 104rem;
   margin: 0 auto;
   padding: 1.25rem 1.75rem 3rem;
 }
@@ -207,7 +207,9 @@ input:focus-visible {
 }
 
 textarea,
+select,
 input[type='text'],
+input[type='search'],
 input:not([type]) {
   font: inherit;
   color: var(--text);

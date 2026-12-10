@@ -78,6 +78,13 @@ class ChatTurn(ContractModel):
     reply: ChatMessage
 
 
+class AssessmentHistory(ContractModel):
+    """Every saved version of one case's assessment, oldest first. Versions are never edited."""
+
+    case_id: CaseId
+    versions: list[AssessmentSummary] = Field(min_length=1)
+
+
 class ReassessRequest(ContractModel):
     """The version the investigator is looking at; a newer one makes the request stale."""
 

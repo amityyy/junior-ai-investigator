@@ -59,6 +59,7 @@ export function WorkspaceApp({
           key={route.caseId}
           client={client}
           caseId={route.caseId}
+          tab={route.tab}
           conversationSlot={conversationSlot}
         />
       ) : (

@@ -24,6 +24,7 @@ from investigator.assessments.validation import DraftRejectedError, check_draft
 from investigator.contracts.assessment_detail import AssessmentRecord, AssessmentVersions
 from investigator.contracts.citations import CitationKind, CitationRef, parse_citation_id
 from investigator.contracts.conversation import (
+    AssessmentHistory,
     ChatMessage,
     ChatRequest,
     ChatThread,
@@ -111,6 +112,13 @@ class ConversationService:
     def thread(self, case_id: str, live_ai: LiveAIStatus) -> ChatThread:
         self._case(case_id)
         return ChatThread(case_id=case_id, messages=self._chats.messages(case_id), live_ai=live_ai)
+
+    def history(self, case_id: str) -> AssessmentHistory:
+        _, stored = self._case(case_id)
+        versions = self._assessments.case_records(stored.info.batch_id, case_id)
+        if not versions:
+            raise CaseNotFoundError(case_id)
+        return AssessmentHistory(case_id=case_id, versions=[r.summary for r in versions])
 
     def ask(self, case_id: str, request: ChatRequest) -> ChatTurn:
         referrals, stored = self._case(case_id)

@@ -19,6 +19,7 @@ from investigator.assessments.reader import (
 )
 from investigator.contracts.common import CASE_ID_PATTERN
 from investigator.contracts.conversation import (
+    AssessmentHistory,
     ChatRequest,
     ChatThread,
     ChatTurn,
@@ -88,6 +89,19 @@ def get_chat(
     """The case's one conversation thread, with version markers. Needs no model key."""
     with _errors(case_id):
         return service.thread(case_id, settings.live_ai_status())
+
+
+@router.get(
+    "/cases/{case_id}/assessment-versions",
+    response_model=AssessmentHistory,
+    responses=error_responses(ErrorCode.NOT_FOUND, ErrorCode.ASSESSMENTS_NOT_READY),
+)
+def get_assessment_versions(
+    case_id: CaseIdPath, service: ConversationServiceDep
+) -> AssessmentHistory:
+    """Every saved version of the case's assessment, so changes between versions can be shown."""
+    with _errors(case_id):
+        return service.history(case_id)
 
 
 @router.post("/cases/{case_id}/chat", response_model=ChatTurn, responses=_LIVE_ERRORS)

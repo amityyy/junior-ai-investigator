@@ -108,11 +108,11 @@ describe('ConversationPanel', () => {
 
     const box = await screen.findByLabelText('Your question')
     fireEvent.change(box, { target: { value: 'Why High?' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('req_abc12345')
     expect(box).toHaveValue('Why High?')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(await screen.findByText('The duplicate flag drove the call.')).toBeInTheDocument()
     expect(sendChat).toHaveBeenLastCalledWith('C9002', {
       message: 'Why High?',
@@ -133,9 +133,9 @@ describe('ConversationPanel', () => {
     fireEvent.change(await screen.findByLabelText(/Attach a document/), {
       target: { files: [file] },
     })
-    expect(await screen.findByText('Corrected invoice (doc-1)')).toBeInTheDocument()
+    expect(await screen.findByText(/Corrected invoice \(doc-1\)/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Does it help?' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(await screen.findByText('The duplicate flag drove the call.')).toBeInTheDocument()
     expect(sendChat).toHaveBeenCalledWith('C9002', {
@@ -143,7 +143,7 @@ describe('ConversationPanel', () => {
       assessmentId: V1,
       documentIds: ['doc-1'],
     })
-    expect(screen.queryByText('Corrected invoice (doc-1)')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Corrected invoice \(doc-1\)/)).not.toBeInTheDocument()
   })
 
   it('stays readable but disabled when live AI is off', async () => {

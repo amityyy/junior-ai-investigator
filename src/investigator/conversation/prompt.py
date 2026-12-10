@@ -9,7 +9,7 @@ from typing import Any
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.conversation import ChatMessage, MessageRole
 
-CHAT_PROMPT_VERSION = "2026-12-09.1"
+CHAT_PROMPT_VERSION = "2026-12-10.1"
 # Four completed exchanges keep context without resending the whole thread.
 RECENT_EXCHANGES = 4
 
@@ -40,6 +40,15 @@ Rules:
   connected), or updated_view (your view changed; cite what changed with E or D IDs).
 - suggested_step: one concrete next check the investigator could take, or null.
 - message: plain language, under 1200 characters.
+
+Reading the data:
+- amount_vs_peer_avg_pct is the percent ABOVE (+) or BELOW (-) the peer average: 143 means 143%
+  above, about 2.4 times the average; -8 means 8% below. Never call it "143% of the average".
+- Confidence is confidence in the triage recommendation, not a probability of fraud.
+- Flags can be correlated (duplicate billing and service overlap often come from one billing
+  error), so do not count them as independent proof.
+- A plausible benign explanation is not counter-evidence until a record shows it. A recent
+  policy change alone does not explain duplicate billing.
 """
 
 

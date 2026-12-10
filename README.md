@@ -41,10 +41,11 @@ $env:OPENAI_MODEL = "gpt-5.4-mini-2026-03-17"
 **Optional: public-guidance search.** For chat and reassessment to search public guidance, also start pgvector and load the bundle (see [Public knowledge base](#public-knowledge-base)), then set `DATABASE_URL`. Without it, replies say guidance is not connected.
 
 **Suggested walkthrough (C1050):**
-1. Open C1050 from the queue and ask "Why this risk, and were payments checked?".
-2. Attach `data/demo/C1050-corrected-invoice.pdf` (SYNTHETIC) and ask whether it changes the duplicate-billing concern.
-3. Open the cited invoice page, then choose **Reassess with current evidence**.
-4. Review the new version and record a decision.
+1. Open C1050 from the queue. The case workspace shows the queue on the left, the case in tabs (**Overview**, **Evidence**, **Findings**, **Documents**, **History & decision**), and **Ask this case** on the right.
+2. Ask "Why this risk, and were payments checked?".
+3. Attach `data/demo/C1050-corrected-invoice.pdf` (SYNTHETIC) and ask whether it changes the duplicate-billing concern.
+4. Open the cited invoice page, then choose **↻ Reassess**. Overview then shows what changed since v1.
+5. Accept or reject the findings on **Findings**, then use **Record decision** in the action bar.
 
 Use `requirements.txt` instead of `requirements-dev.txt` to run the app without the test and lint tools. On macOS or Linux, use `python3 -m venv .venv` and `.venv/bin/python`.
 

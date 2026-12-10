@@ -39,6 +39,7 @@ def test_chat_and_reassess_over_http(world: World, tmp_path: Path) -> None:
             "/api/cases/C9002/reassessments", json={"expected_assessment_id": world.v1}
         )
         thread = client.get("/api/cases/C9002/chat").json()
+        history = client.get("/api/cases/C9002/assessment-versions").json()
 
     assert sent.status_code == 200
     assert created.status_code == 201
@@ -48,6 +49,7 @@ def test_chat_and_reassess_over_http(world: World, tmp_path: Path) -> None:
         == created.json()["current"]["ref"]["assessment_id"]
     )
     assert [m["role"] for m in thread["messages"]] == ["investigator", "assistant", "marker"]
+    assert [v["ref"]["version"] for v in history["versions"]] == [1, 2]
 
 
 def test_errors_say_what_is_missing(world: World, tmp_path: Path) -> None:

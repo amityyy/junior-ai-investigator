@@ -226,6 +226,31 @@
         "title": "AssessmentDraft",
         "type": "object"
       },
+      "AssessmentHistory": {
+        "additionalProperties": false,
+        "description": "Every saved version of one case's assessment, oldest first. Versions are never edited.",
+        "properties": {
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSummary"
+            },
+            "minItems": 1,
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "versions"
+        ],
+        "title": "AssessmentHistory",
+        "type": "object"
+      },
       "AssessmentKind": {
         "enum": [
           "ai_draft",
@@ -3192,6 +3217,82 @@
         "summary": "Get Case",
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/assessment-versions": {
+      "get": {
+        "description": "Every saved version of the case's assessment, so changes between versions can be shown.",
+        "operationId": "get_assessment_versions",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Assessment Versions",
+        "tags": [
+          "conversation"
         ]
       }
     },

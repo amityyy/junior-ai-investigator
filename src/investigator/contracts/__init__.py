@@ -67,6 +67,7 @@ from investigator.contracts.common import (
     SourceStatus,
 )
 from investigator.contracts.conversation import (
+    AssessmentHistory,
     ChatMessage,
     ChatRequest,
     ChatThread,
@@ -145,6 +146,7 @@ __all__ = [
     "AssessmentBatchRead",
     "AssessmentDetail",
     "AssessmentDraft",
+    "AssessmentHistory",
     "AssessmentId",
     "AssessmentKind",
     "AssessmentRecord",

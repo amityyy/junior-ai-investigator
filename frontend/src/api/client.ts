@@ -1,6 +1,7 @@
 import { ApiRequestError, errorFromResponse } from './errors'
 import type {
   AssessmentDetail,
+  AssessmentHistory,
   CaseDetail,
   CaseDocumentDetail,
   CaseDocumentsRead,
@@ -75,6 +76,8 @@ export interface ApiClient {
   getAssessment(caseId: string, assessmentId: string, signal?: AbortSignal): Promise<AssessmentDetail>
   /** What an E, D or K citation opens on this case. */
   resolveCitation(caseId: string, citationId: string, signal?: AbortSignal): Promise<CitationResolution>
+  /** Every saved version of the case's assessment, oldest first. */
+  getAssessmentHistory(caseId: string, signal?: AbortSignal): Promise<AssessmentHistory>
   /** The case's saved conversation; readable without live AI. */
   getChat(caseId: string, signal?: AbortSignal): Promise<ChatThread>
   /** Ask about the assessment on screen. A failed reply saves nothing, so it can be retried. */
@@ -200,6 +203,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         `${casePath(caseId)}/citations/${encodeURIComponent(citationId)}`,
         { signal },
       ),
+    getAssessmentHistory: (caseId, signal) =>
+      requestJson<AssessmentHistory>(`${casePath(caseId)}/assessment-versions`, { signal }),
     getChat: (caseId, signal) => requestJson<ChatThread>(`${casePath(caseId)}/chat`, { signal }),
     sendChat: (caseId, input, signal) =>
       sendJson<ChatTurn>(

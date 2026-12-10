@@ -1,4 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
 
 import type { ApiClient } from '../../api/client'
 import { ApiRequestError } from '../../api/errors'
@@ -22,6 +29,15 @@ const REPLY_KIND: Record<NonNullable<ChatMessage['reply_kind']>, string> = {
   updated_view: 'Updated view',
 }
 
+const STARTERS = [
+  'Why this risk level?',
+  'What should I check first?',
+  'Have the payments been checked?',
+]
+
+// Citations past this count fold behind a toggle, so long answers stay readable.
+const VISIBLE_CITATIONS = 4
+
 interface Attached {
   documentId: string
   title: string
@@ -43,6 +59,8 @@ function asApiError(error: unknown): ApiRequestError {
   })
 }
 
+const versionOf = (assessmentId: string | null) => assessmentId?.match(/_v(\d+)_/)?.[1]
+
 function ErrorNote({ error }: { error: ApiRequestError }) {
   return (
     <div className="chat-error" role="alert">
@@ -53,6 +71,36 @@ function ErrorNote({ error }: { error: ApiRequestError }) {
         </p>
       )}
     </div>
+  )
+}
+
+function Citations({
+  message,
+  onOpenCitation,
+}: {
+  message: ChatMessage
+  onOpenCitation: (citationId: string) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const shown = expanded ? message.citations : message.citations.slice(0, VISIBLE_CITATIONS)
+  const hidden = message.citations.length - shown.length
+  return (
+    <ul className="chat-citations" aria-label="Citations">
+      {shown.map((citation) => (
+        <li key={citation.citation_id}>
+          <button type="button" onClick={() => onOpenCitation(citation.citation_id)}>
+            {citation.label}
+          </button>
+        </li>
+      ))}
+      {hidden > 0 && (
+        <li>
+          <button type="button" className="chat-more" onClick={() => setExpanded(true)}>
+            +{hidden} more
+          </button>
+        </li>
+      )}
+    </ul>
   )
 }
 
@@ -70,50 +118,47 @@ function Message({
   }
   if (message.role === 'investigator') {
     return (
-      <li className="chat-message chat-investigator">
-        <span className="chat-author">You</span>
-        <p>{message.text}</p>
-        {message.document_ids.length > 0 && (
-          <p className="chat-meta">Attached: {message.document_ids.join(', ')}</p>
-        )}
+      <li className="chat-row chat-row-you">
+        <div className="chat-message chat-investigator">
+          <p>{message.text}</p>
+          {message.document_ids.length > 0 && (
+            <p className="chat-attached-note">📎 {message.document_ids.join(', ')}</p>
+          )}
+        </div>
       </li>
     )
   }
   // Unconnected sources stay visible, so "no data" is never read as "no problem".
   const unavailable = message.sources_checked.filter((s) => s.status !== 'available')
+  const version = versionOf(message.assessment_id)
   return (
-    <li className="chat-message chat-assistant">
-      <span className="chat-author">
-        AI · {message.reply_kind ? REPLY_KIND[message.reply_kind] : 'Reply'}
+    <li className="chat-row chat-row-ai">
+      <span className="chat-avatar" aria-hidden="true">
+        AI
       </span>
-      {message.assessment_id !== assessmentId && (
-        <p className="chat-meta">About an earlier assessment version.</p>
-      )}
-      <p>{message.text}</p>
-      {message.suggested_step && (
-        <p>
-          <strong>Suggested step:</strong> {message.suggested_step}
-        </p>
-      )}
-      {message.citations.length > 0 && (
-        <ul className="chat-citations" aria-label="Citations">
-          {message.citations.map((citation) => (
-            <li key={citation.citation_id}>
-              <button type="button" onClick={() => onOpenCitation(citation.citation_id)}>
-                {citation.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {unavailable.length > 0 && (
-        <p className="chat-meta">
-          Checked but not available:{' '}
-          {unavailable
-            .map((s) => `${s.display_name} (${(s.reason_code ?? s.status).replaceAll('_', ' ')})`)
-            .join(', ')}
-        </p>
-      )}
+      <div className="chat-message chat-assistant">
+        <span className="chat-author">
+          {message.reply_kind ? REPLY_KIND[message.reply_kind] : 'Reply'}
+          {message.assessment_id !== assessmentId && version && ` · about v${version}`}
+        </span>
+        <p>{message.text}</p>
+        {message.suggested_step && (
+          <p className="chat-step">
+            <strong>Suggested step:</strong> {message.suggested_step}
+          </p>
+        )}
+        {message.citations.length > 0 && (
+          <Citations message={message} onOpenCitation={onOpenCitation} />
+        )}
+        {unavailable.length > 0 && (
+          <p className="chat-meta">
+            Not available:{' '}
+            {unavailable
+              .map((s) => `${s.display_name} (${(s.reason_code ?? s.status).replaceAll('_', ' ')})`)
+              .join(', ')}
+          </p>
+        )}
+      </div>
     </li>
   )
 }
@@ -135,6 +180,8 @@ export function ConversationPanel({
   const [attached, setAttached] = useState<Attached[]>([])
   const [uploading, setUploading] = useState(false)
   const [uploadNote, setUploadNote] = useState<string | null>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const messageCount = load.status === 'ready' ? load.thread.messages.length : 0
 
   useEffect(() => {
     const controller = new AbortController()
@@ -147,16 +194,22 @@ export function ConversationPanel({
     return () => controller.abort()
   }, [client, caseId, attempt])
 
+  // Keep the newest message in view, like any chat.
+  useEffect(() => {
+    const element = scroller.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [messageCount, pending])
+
   if (load.status === 'loading') {
     return (
-      <section className="panel" aria-label="Ask this case">
+      <section className="panel chat-panel" aria-label="Ask this case">
         <p role="status">Loading the conversation…</p>
       </section>
     )
   }
   if (load.status === 'error') {
     return (
-      <section className="panel tone-danger" aria-label="Ask this case">
+      <section className="panel chat-panel tone-danger" aria-label="Ask this case">
         <ErrorNote error={load.error} />
         <button
           type="button"
@@ -173,21 +226,20 @@ export function ConversationPanel({
 
   const { thread } = load
   const live = thread.live_ai.enabled
+  const busy = pending !== null || uploading
   const append = (messages: ChatMessage[]) =>
     setLoad({
       status: 'ready',
       thread: { ...thread, messages: [...thread.messages, ...messages] },
     })
 
-  async function ask(event: FormEvent) {
-    event.preventDefault()
-    const text = question.trim()
-    if (!text) return
+  async function send(text: string) {
+    if (!text.trim() || busy) return
     setPending('ask')
     setError(null)
     try {
       const turn = await client.sendChat(caseId, {
-        message: text,
+        message: text.trim(),
         assessmentId,
         documentIds: attached.map((doc) => doc.documentId),
       })
@@ -197,9 +249,23 @@ export function ConversationPanel({
       setUploadNote(null)
     } catch (failure) {
       // The question stays in the box, so retrying is one click.
+      setQuestion(text)
       setError(asApiError(failure))
     } finally {
       setPending(null)
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    void send(question)
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter sends; Shift+Enter starts a new line.
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      void send(question)
     }
   }
 
@@ -250,84 +316,124 @@ export function ConversationPanel({
 
   return (
     <section className="panel chat-panel" aria-labelledby="chat-title">
-      <h2 id="chat-title">Ask this case</h2>
-      <p className="chat-meta">
-        Answers explain the assessment on screen and cite its evidence. Chat never changes your
-        review decisions.
-      </p>
+      <header className="chat-head">
+        <div>
+          <h2 id="chat-title">Ask this case</h2>
+          <p className="chat-sub">Cited answers about this assessment. Never changes your decisions.</p>
+        </div>
+        <button
+          type="button"
+          className="chat-reassess"
+          aria-label="Reassess with current evidence"
+          title="Make a new AI assessment version that also reads uploaded documents. Earlier versions and your review stay."
+          disabled={!live || busy}
+          onClick={reassess}
+        >
+          {pending === 'reassess' ? 'Reassessing…' : '↻ Reassess'}
+        </button>
+      </header>
+
+      <div className="chat-scroll" ref={scroller}>
+        {thread.messages.length > 0 ? (
+          <ol className="chat-messages">
+            {thread.messages.map((message) => (
+              <Message
+                key={message.message_id}
+                message={message}
+                assessmentId={assessmentId}
+                onOpenCitation={onOpenCitation}
+              />
+            ))}
+          </ol>
+        ) : (
+          <div className="chat-empty">
+            <div className="chat-row chat-row-ai">
+              <span className="chat-avatar" aria-hidden="true">
+                AI
+              </span>
+              <div className="chat-message chat-assistant">
+                <p>
+                  I can explain this assessment, point to the evidence behind it, or read a document
+                  you attach.
+                </p>
+              </div>
+            </div>
+            {live && (
+              <div className="chat-starters" aria-label="Suggested questions">
+                {STARTERS.map((starter) => (
+                  <button key={starter} type="button" disabled={busy} onClick={() => send(starter)}>
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {pending === 'ask' && (
+          <div className="chat-row chat-row-ai" role="status">
+            <span className="chat-avatar" aria-hidden="true">
+              AI
+            </span>
+            <div className="chat-message chat-assistant chat-typing">Checking the case…</div>
+          </div>
+        )}
+      </div>
+
+      {error && <ErrorNote error={error} />}
       {!live && (
-        <p className="chat-meta" role="note">
+        <p className="chat-off" role="note">
           Live AI is off, so new questions and reassessment are unavailable. Earlier messages stay
           readable.
         </p>
       )}
-      {thread.messages.length > 0 ? (
-        <ol className="chat-messages">
-          {thread.messages.map((message) => (
-            <Message
-              key={message.message_id}
-              message={message}
-              assessmentId={assessmentId}
-              onOpenCitation={onOpenCitation}
-            />
-          ))}
-        </ol>
-      ) : (
-        <p className="chat-meta">No questions yet.</p>
-      )}
-      {error && <ErrorNote error={error} />}
-      <form className="chat-form" onSubmit={ask}>
-        <label htmlFor="chat-question">Your question</label>
+
+      <form className="chat-composer" onSubmit={submit}>
+        {attached.length > 0 && (
+          <ul className="chat-attached" aria-label="Attached documents">
+            {attached.map((doc) => (
+              <li key={doc.documentId}>
+                📎 {doc.title} ({doc.documentId})
+                <button
+                  type="button"
+                  aria-label={`Remove ${doc.title}`}
+                  onClick={() =>
+                    setAttached((docs) => docs.filter((d) => d.documentId !== doc.documentId))
+                  }
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {uploadNote && <p className="chat-meta">{uploadNote}</p>}
         <textarea
-          id="chat-question"
+          aria-label="Your question"
+          placeholder={live ? 'Ask about this case…' : 'Live AI is off'}
           value={question}
           maxLength={2000}
-          rows={3}
-          disabled={!live || pending !== null}
+          rows={2}
+          disabled={!live || busy}
           onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={onKeyDown}
         />
-        <div className="chat-attach">
-          <label htmlFor="chat-document">Attach a document (PDF, image or text)</label>
-          <input
-            id="chat-document"
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.txt"
-            disabled={uploading || pending !== null}
-            onChange={attach}
-          />
-          {uploading && <span role="status">Uploading…</span>}
-          {attached.length > 0 && (
-            <ul className="chat-attached" aria-label="Attached documents">
-              {attached.map((doc) => (
-                <li key={doc.documentId}>
-                  {doc.title} ({doc.documentId}){' '}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${doc.title}`}
-                    onClick={() =>
-                      setAttached((docs) => docs.filter((d) => d.documentId !== doc.documentId))
-                    }
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {uploadNote && <p className="chat-meta">{uploadNote}</p>}
-        </div>
-        <div className="chat-actions">
-          <button type="submit" disabled={!live || pending !== null || !question.trim()}>
-            {pending === 'ask' ? 'Asking…' : 'Ask'}
-          </button>
-          <button type="button" disabled={!live || pending !== null} onClick={reassess}>
-            {pending === 'reassess' ? 'Reassessing…' : 'Reassess with current evidence'}
+        <div className="chat-composer-bar">
+          <label className={`chat-attach ${!live || busy ? 'disabled' : ''}`}>
+            {uploading ? 'Uploading…' : '📎 Attach'}
+            <input
+              className="visually-hidden"
+              type="file"
+              aria-label="Attach a document (PDF, image or text)"
+              accept=".pdf,.png,.jpg,.jpeg,.txt"
+              disabled={!live || busy}
+              onChange={attach}
+            />
+          </label>
+          <span className="chat-hint">Enter to send · Shift+Enter for a new line</span>
+          <button type="submit" disabled={!live || busy || !question.trim()}>
+            {pending === 'ask' ? 'Sending…' : 'Send'}
           </button>
         </div>
-        <p className="chat-meta">
-          Reassessment adds a new version that reads uploaded documents. Earlier versions and your
-          review stay as they are.
-        </p>
       </form>
     </section>
   )
