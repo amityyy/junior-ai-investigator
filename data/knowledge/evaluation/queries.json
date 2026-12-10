@@ -1,0 +1,388 @@
+{
+ "description": "Retrieval evaluation for the public-guidance bundle. Tuning cases may be used to choose cutoffs; held-out cases are only measured. The first held-out set was viewed during development, so it was moved into tuning; the h2 held-out set was written before the revised calibration ran. A related case passes when any expected passage is in the top five; an unrelated case passes only when nothing qualifies.",
+ "cases": [
+  {
+   "case_id": "t-duplicate-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "duplicate payments same service date provider"
+   ],
+   "expected": [
+    "cms-rac-0091-description"
+   ]
+  },
+  {
+   "case_id": "t-duplicate-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "same visit paid twice on two separate bills"
+   ],
+   "expected": [
+    "cms-rac-0091-description"
+   ]
+  },
+  {
+   "case_id": "t-span-billing-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "span billing service dates institutional care"
+   ],
+   "expected": [
+    "oig-pcs-portfolio-2012-span-billing"
+   ]
+  },
+  {
+   "case_id": "t-hospital-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "home aide billed while patient was admitted to hospital"
+   ],
+   "expected": [
+    "oig-pcs-2016-case-hospitalized",
+    "oig-pcs-portfolio-2012-institutional-care"
+   ]
+  },
+  {
+   "case_id": "t-evv-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "electronic visit verification location of service delivery"
+   ],
+   "expected": [
+    "usc-evv-definition"
+   ]
+  },
+  {
+   "case_id": "t-evv-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "proof the caregiver was actually at the house and for how long"
+   ],
+   "expected": [
+    "usc-evv-definition"
+   ]
+  },
+  {
+   "case_id": "t-upcoding-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "upcoding higher complexity level than documented"
+   ],
+   "expected": [
+    "cms-mln-fraud-examples"
+   ]
+  },
+  {
+   "case_id": "t-overcharge-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "prices far above what other providers ask"
+   ],
+   "expected": [
+    "cms-mln-abuse-examples"
+   ]
+  },
+  {
+   "case_id": "t-relative-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "family member hired as paid caregiver colluding with the patient"
+   ],
+   "expected": [
+    "oig-pcs-portfolio-2012-relative-attendants",
+    "oig-pcs-2016-case-payment-split"
+   ]
+  },
+  {
+   "case_id": "t-cash-benefit-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "pre-set cash amount for each day"
+   ],
+   "expected": [
+    "acl-ltc-benefit-payments"
+   ]
+  },
+  {
+   "case_id": "t-unrelated-auto",
+   "split": "tuning",
+   "kind": "unrelated",
+   "queries": [
+    "vehicle collision repair estimate"
+   ]
+  },
+  {
+   "case_id": "t-unrelated-crop",
+   "split": "tuning",
+   "kind": "unrelated",
+   "queries": [
+    "crop hail damage adjuster"
+   ]
+  },
+  {
+   "case_id": "t-hours-per-day-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "services in excess of twenty four hours per day"
+   ],
+   "expected": [
+    "oig-pcs-portfolio-2012-hours-per-day"
+   ]
+  },
+  {
+   "case_id": "t-simultaneous-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "aide claimed to look after several clients at once"
+   ],
+   "expected": [
+    "oig-pcs-2016-case-simultaneous-care",
+    "oig-pcs-2016-billing-patterns"
+   ]
+  },
+  {
+   "case_id": "t-distance-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "caregiver could not have driven between homes that far apart"
+   ],
+   "expected": [
+    "oig-pcs-2016-billing-patterns"
+   ]
+  },
+  {
+   "case_id": "t-plan-of-care-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "plan of care benefit trigger assessment"
+   ],
+   "expected": [
+    "acl-ltc-benefit-triggers"
+   ]
+  },
+  {
+   "case_id": "t-mistake-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "honest billing mistake versus deliberate deception"
+   ],
+   "expected": [
+    "cms-mln-improper-payment-causes"
+   ]
+  },
+  {
+   "case_id": "t-abroad-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "visits billed while the patient was abroad on vacation"
+   ],
+   "expected": [
+    "oig-pcs-2016-case-out-of-country"
+   ]
+  },
+  {
+   "case_id": "t-claim-details-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "exact dates of service and identity of the attendants"
+   ],
+   "expected": [
+    "oig-pcs-2016-claim-details"
+   ]
+  },
+  {
+   "case_id": "t-documentation-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "paperwork has to back up what was billed"
+   ],
+   "expected": [
+    "cms-mln-documentation",
+    "oig-pcs-portfolio-2012-audit-deficiencies"
+   ]
+  },
+  {
+   "case_id": "t-settings-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "where can the daily benefit be used such as assisted living or adult day"
+   ],
+   "expected": [
+    "acl-ltc-covers-settings"
+   ]
+  },
+  {
+   "case_id": "t-inflated-hours-paraphrase",
+   "split": "tuning",
+   "kind": "paraphrase",
+   "queries": [
+    "agency padded the number of hours on its bills"
+   ],
+   "expected": [
+    "oig-pcs-portfolio-2012-inflated-hours"
+   ]
+  },
+  {
+   "case_id": "t-unrelated-life",
+   "split": "tuning",
+   "kind": "unrelated",
+   "queries": [
+    "life insurance beneficiary designation dispute"
+   ]
+  },
+  {
+   "case_id": "t-unrelated-flood",
+   "split": "tuning",
+   "kind": "unrelated",
+   "queries": [
+    "commercial property flood damage"
+   ]
+  },
+  {
+   "case_id": "h2-conflicting-services-exact",
+   "split": "held_out",
+   "kind": "exact",
+   "queries": [
+    "services that conflict with one another on the same dates"
+   ],
+   "expected": [
+    "oig-pcs-2016-billing-patterns"
+   ]
+  },
+  {
+   "case_id": "h2-respite-limit-exact",
+   "split": "held_out",
+   "kind": "exact",
+   "queries": [
+    "respite care hours approached the annual billing limit"
+   ],
+   "expected": [
+    "oig-pcs-2016-case-respite-hours"
+   ]
+  },
+  {
+   "case_id": "h2-medically-unlikely-exact",
+   "split": "held_out",
+   "kind": "exact",
+   "queries": [
+    "medically unlikely edit duplicate claim number"
+   ],
+   "expected": [
+    "cms-rac-0091-description"
+   ]
+  },
+  {
+   "case_id": "h2-qualifications-exact",
+   "split": "held_out",
+   "kind": "exact",
+   "queries": [
+    "attendants did not meet State qualification and training requirements"
+   ],
+   "expected": [
+    "oig-pcs-portfolio-2012-audit-deficiencies"
+   ]
+  },
+  {
+   "case_id": "h2-personal-care-exact",
+   "split": "held_out",
+   "kind": "exact",
+   "queries": [
+    "help with bathing dressing and eating"
+   ],
+   "expected": [
+    "acl-ltc-glossary-personal-care"
+   ]
+  },
+  {
+   "case_id": "h2-unsupervised-paraphrase",
+   "split": "held_out",
+   "kind": "paraphrase",
+   "queries": [
+    "nobody checks on the aide while they work so the client has to watch them"
+   ],
+   "expected": [
+    "oig-pcs-2016-unsupervised-care"
+   ]
+  },
+  {
+   "case_id": "h2-fixed-daily-sum-paraphrase",
+   "split": "held_out",
+   "kind": "paraphrase",
+   "queries": [
+    "policy pays a fixed sum per day even without paid services"
+   ],
+   "expected": [
+    "acl-ltc-benefit-payments"
+   ]
+  },
+  {
+   "case_id": "h2-spouse-split-paraphrase",
+   "split": "held_out",
+   "kind": "paraphrase",
+   "queries": [
+    "caregiver shared the money with the patient's spouse"
+   ],
+   "expected": [
+    "oig-pcs-2016-case-payment-split"
+   ]
+  },
+  {
+   "case_id": "h2-empty-forms-paraphrase",
+   "split": "held_out",
+   "kind": "paraphrase",
+   "queries": [
+    "beneficiary signed empty attendance forms"
+   ],
+   "expected": [
+    "oig-pcs-2016-case-out-of-country",
+    "oig-pcs-2016-case-respite-hours"
+   ]
+  },
+  {
+   "case_id": "h2-unrelated-dental",
+   "split": "held_out",
+   "kind": "unrelated",
+   "queries": [
+    "dental crown replacement benefit"
+   ],
+   "expected": []
+  },
+  {
+   "case_id": "h2-unrelated-pet",
+   "split": "held_out",
+   "kind": "unrelated",
+   "queries": [
+    "pet insurance claim for a broken leg"
+   ],
+   "expected": []
+  },
+  {
+   "case_id": "h2-unrelated-travel",
+   "split": "held_out",
+   "kind": "unrelated",
+   "queries": [
+    "travel insurance trip cancellation refund"
+   ],
+   "expected": []
+  }
+ ]
+}

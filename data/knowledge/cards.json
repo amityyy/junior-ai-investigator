@@ -1,0 +1,824 @@
+[
+  {
+    "card_id": "card-signal-duplicate-service-billed",
+    "kind": "signal",
+    "title": "Duplicate service billed",
+    "signals": [
+      "duplicate_service_billed"
+    ],
+    "topics": [
+      "duplicate_billing"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "source_backed",
+        "text": "In Medicare's definition, a duplicate payment is paid across more than one claim number for the same beneficiary, service code and service date by the same provider. The flag points to comparing those fields, not to a confirmed second payment.",
+        "passage_ids": [
+          "cms-rac-0091-description"
+        ]
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "A corrected or resubmitted claim, a void and reversal, or two distinct services on the same date can look like a duplicate until service lines and payments are compared.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Compare the service lines (beneficiary, service code, service date, provider) across every claim number involved, then the payments, to see whether the same service was paid more than once.",
+        "passage_ids": [
+          "cms-rac-0091-description"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "The prototype treats duplicate_service_billed and service_overlap_other_provider as one billing-integrity concern, so two flags are not two independent proofs.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "source_backed",
+        "text": "The CMS definition is a Medicare fee-for-service rule for professional services, applied in automated review, not a rule for long-term care insurance. CMS also notes that whether an improper payment is a mistake, abuse or fraud depends on a full analysis of the facts.",
+        "passage_ids": [
+          "cms-rac-0091-description",
+          "cms-rac-0091-review-details",
+          "cms-mln-improper-payment-causes"
+        ]
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-service-overlap-other-provider",
+    "kind": "signal",
+    "title": "Service overlap with another provider",
+    "signals": [
+      "service_overlap_other_provider"
+    ],
+    "topics": [
+      "service_overlap"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "source_backed",
+        "text": "Services that conflict in time are a questionable billing pattern in OIG's personal care investigations; in one case time sheets placed an attendant in two places at once.",
+        "passage_ids": [
+          "oig-pcs-2016-billing-patterns",
+          "oig-pcs-2016-case-simultaneous-care"
+        ]
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "Two providers can legitimately serve one member on the same day, for example an adult day program and an evening in-home aide, or a hand-off between agencies.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "prototype_assumption",
+        "text": "Overlap is more surprising in residential care, where the facility usually provides the care, than for in-home services that several agencies may share.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Compare the exact date, start and end time of each service and who provided it. Electronic visit verification records these; claims billed as a date span cannot show an overlap.",
+        "passage_ids": [
+          "oig-pcs-2016-claim-details",
+          "usc-evv-definition",
+          "oig-pcs-portfolio-2012-span-billing"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "The prototype treats duplicate_service_billed and service_overlap_other_provider as one billing-integrity concern, so two flags are not two independent proofs.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "source_backed",
+        "text": "OIG's example is one attendant claiming several Medicaid beneficiaries at once; it does not describe two providers billing for one member.",
+        "passage_ids": [
+          "oig-pcs-2016-case-simultaneous-care"
+        ]
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-shared-contact-with-provider",
+    "kind": "signal",
+    "title": "Shared contact information with provider",
+    "signals": [
+      "shared_contact_with_provider"
+    ],
+    "topics": [
+      "shared_contact"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "source_backed",
+        "text": "Shared contact details can point to a close relationship between member and provider. OIG reports that the most common personal care schemes involve conspiracies between attendants and beneficiaries, including an attendant who allegedly split payments with the patient's wife.",
+        "passage_ids": [
+          "oig-pcs-2016-case-payment-split",
+          "oig-pcs-portfolio-2012-relative-attendants"
+        ]
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "Family caregivers, live-in aides, or a facility address used as the member's address can legitimately share contact details.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "prototype_assumption",
+        "text": "In residential care the member's address may be the facility's own address.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Check whether the caregiver is a relative or associate of the member and whether the assessed needs match the care billed; OIG found members in such schemes often lacked the conditions documented on their assessments.",
+        "passage_ids": [
+          "oig-pcs-portfolio-2012-relative-attendants",
+          "acl-ltc-benefit-triggers"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "Prompts a check but does not count toward High in the rule baseline.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "prototype_assumption",
+        "text": "Shared contact information alone does not show an improper arrangement.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-recent-policy-change-flag",
+    "kind": "signal",
+    "title": "Recent policy change",
+    "signals": [
+      "recent_policy_change_flag"
+    ],
+    "topics": [
+      "policy_change"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "prototype_assumption",
+        "text": "A recent change to the policy may matter if benefits or eligibility changed shortly before the claimed care.",
+        "passage_ids": []
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "Benefit increases, address changes and riders are routine policy events.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "prototype_assumption",
+        "text": "Policy change history and the effective date of any changed benefit, once a policy source is connected.",
+        "passage_ids": []
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "Context only in the rule baseline; it does not raise priority on its own.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-prior-claims-last-12mo",
+    "kind": "signal",
+    "title": "Prior claims in the last 12 months",
+    "signals": [
+      "prior_claims_last_12mo"
+    ],
+    "topics": [
+      "prior_claims"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "prototype_assumption",
+        "text": "A count of earlier claims shows how long care has been billed; it says nothing about whether those claims were proper.",
+        "passage_ids": []
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "Ongoing long-term care naturally produces repeated claims.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "prototype_assumption",
+        "text": "Earlier claim outcomes and investigation history, once those sources are connected.",
+        "passage_ids": []
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "Context only in the rule baseline.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-weekly-visit-frequency",
+    "kind": "signal",
+    "title": "Weekly visit frequency",
+    "signals": [
+      "weekly_visit_frequency"
+    ],
+    "topics": [
+      "visit_frequency"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "source_backed",
+        "text": "OIG reports that personal care fraud often bills for impossibly or improbably large volumes of services, including claims for more than 24 hours of care in a day; in one case billed respite hours approached the annual limit.",
+        "passage_ids": [
+          "oig-pcs-2016-billing-patterns",
+          "oig-pcs-2016-case-respite-hours",
+          "oig-pcs-portfolio-2012-hours-per-day"
+        ]
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "Intensive needs, several short visits a day, or live-in and 24-hour care can produce high visit counts.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "source_backed",
+        "text": "Policies can cover care at home, in adult day service centers, and in assisted living or nursing homes, and home care spans skilled nursing, therapy and personal care, so what counts as a normal schedule varies.",
+        "passage_ids": [
+          "acl-ltc-covers-settings",
+          "acl-ltc-covers-home-services"
+        ]
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Compare billed visits with the approved plan of care and with visit records showing the date, start and end time and caregiver of each visit; OIG cases show time sheets signed blank can hide care that was never given.",
+        "passage_ids": [
+          "acl-ltc-benefit-triggers",
+          "usc-evv-definition",
+          "oig-pcs-2016-case-respite-hours"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "Elevated visits count toward High only with a billing-integrity flag and two elevated billing-pattern signals.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "prototype_assumption",
+        "text": "The Watch and elevated cutoffs, such as 10 visits a week for in-home care, are prototype assumptions, not published standards.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-member-provider-distance-miles",
+    "kind": "signal",
+    "title": "Distance between member and provider",
+    "signals": [
+      "member_provider_distance_miles"
+    ],
+    "topics": [
+      "provider_distance"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "source_backed",
+        "text": "OIG cites services that could not have been performed as claimed because of the distances between beneficiaries served by the same attendant on the same day.",
+        "passage_ids": [
+          "oig-pcs-2016-billing-patterns"
+        ]
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "The provider address may be a head office or billing address rather than where caregivers start, and members may stay with family elsewhere.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "prototype_assumption",
+        "text": "Distance is context only for residential care, where the member lives at the facility.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Visit records that capture where each service was delivered and who delivered it, and the caregiver's other activities on the same dates. Never present a calculated drive as an observed trip.",
+        "passage_ids": [
+          "usc-evv-definition",
+          "oig-pcs-portfolio-2012-conflicting-activities"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "Distance cannot replace any of the conditions for High.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "source_backed",
+        "text": "OIG's example concerns distances between beneficiaries visited by one attendant on one day, not the distance between a member and a provider's address.",
+        "passage_ids": [
+          "oig-pcs-2016-billing-patterns"
+        ]
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-weekend-billing-ratio",
+    "kind": "signal",
+    "title": "Weekend billing ratio",
+    "signals": [
+      "weekend_billing_ratio"
+    ],
+    "topics": [
+      "weekend_billing"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "prototype_assumption",
+        "text": "A high share of weekend billing may be unusual for services that normally run on weekdays.",
+        "passage_ids": []
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "Residential and live-in home care run seven days a week, and respite care may be scheduled on weekends.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "prototype_assumption",
+        "text": "Adult day centers usually operate on weekdays, while residential and live-in care bill every day, so the prototype uses different weekend cutoffs per setting.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Visit records with the date, start and end time and caregiver for each weekend visit, checked against the approved plan of care.",
+        "passage_ids": [
+          "usc-evv-definition",
+          "acl-ltc-benefit-triggers"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "One of three billing-pattern signals; High needs two of them at elevated.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-amount-vs-peer-avg-pct",
+    "kind": "signal",
+    "title": "Amount versus peer average",
+    "signals": [
+      "amount_vs_peer_avg_pct"
+    ],
+    "topics": [
+      "peer_amount"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "source_backed",
+        "text": "CMS lists charging excessively and upcoding (billing a higher level of service than was provided or documented) as abuse or fraud, so a large gap above peers is worth explaining.",
+        "passage_ids": [
+          "cms-mln-abuse-examples",
+          "cms-mln-fraud-examples"
+        ]
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "prototype_assumption",
+        "text": "A different mix of care, higher needs, a flat contracted rate or regional pricing can explain a gap. Billing below peers does not prove a claim is valid.",
+        "passage_ids": []
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Itemized units and the documentation behind each one; CMS expects documentation to support every claim submitted.",
+        "passage_ids": [
+          "cms-mln-documentation"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "A billing-pattern signal; the claim amount itself never changes risk.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "prototype_assumption",
+        "text": "We do not know which claims the original system counted as peers.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-signal-round-dollar-billing-ratio",
+    "kind": "signal",
+    "title": "Round-dollar billing ratio",
+    "signals": [
+      "round_dollar_billing_ratio"
+    ],
+    "topics": [
+      "round_dollar_billing"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "prototype_assumption",
+        "text": "A high share of round-dollar amounts can suggest estimated rather than itemized billing.",
+        "passage_ids": []
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "source_backed",
+        "text": "Many long-term care policies pay costs up to a pre-set daily limit, and cash-disability policies pay a pre-set amount for each eligible day, so round amounts can come from the policy design itself.",
+        "passage_ids": [
+          "acl-ltc-benefit-payments"
+        ]
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "prototype_assumption",
+        "text": "Itemized invoices and the rate schedule.",
+        "passage_ids": []
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "One of three billing-pattern signals.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-scheme-services-not-provided",
+    "kind": "scheme",
+    "title": "Billing for services not provided",
+    "signals": [
+      "weekly_visit_frequency",
+      "weekend_billing_ratio",
+      "member_provider_distance_miles",
+      "service_overlap_other_provider"
+    ],
+    "topics": [
+      "services_not_provided"
+    ],
+    "fields": [
+      {
+        "name": "how_it_works",
+        "label": "source_backed",
+        "text": "Payments are claimed for care that was unnecessary or never given, for example visits billed while the beneficiary was out of the country, backed by time sheets signed blank.",
+        "passage_ids": [
+          "oig-pcs-2016-common-schemes",
+          "oig-pcs-2016-case-out-of-country"
+        ]
+      },
+      {
+        "name": "signals_together",
+        "label": "source_backed",
+        "text": "Improbably large volumes of service, services that conflict in time, and services that distance makes impossible on the same day.",
+        "passage_ids": [
+          "oig-pcs-2016-billing-patterns"
+        ]
+      },
+      {
+        "name": "look_alikes",
+        "label": "prototype_assumption",
+        "text": "Intensive but genuine care, live-in arrangements, or records kept under a different caregiver than the one billed.",
+        "passage_ids": []
+      },
+      {
+        "name": "confirming_evidence",
+        "label": "source_backed",
+        "text": "Documentation alone rarely settles it. Exact dates of service and the caregiver's identity, compared with independent records such as the caregiver's other job or travel, can show whether care happened.",
+        "passage_ids": [
+          "oig-pcs-2016-documentation-limits",
+          "oig-pcs-2016-claim-details",
+          "oig-pcs-portfolio-2012-conflicting-activities"
+        ]
+      },
+      {
+        "name": "records_to_request",
+        "label": "source_backed",
+        "text": "Visit records with the type of service, date, location, start and end time and the caregiver who provided it.",
+        "passage_ids": [
+          "oig-pcs-2016-claim-details",
+          "oig-pcs-2016-recommendations",
+          "usc-evv-definition"
+        ]
+      }
+    ]
+  },
+  {
+    "card_id": "card-scheme-duplicate-billing",
+    "kind": "scheme",
+    "title": "Duplicate billing",
+    "signals": [
+      "duplicate_service_billed",
+      "service_overlap_other_provider",
+      "amount_vs_peer_avg_pct"
+    ],
+    "topics": [
+      "duplicate_billing",
+      "service_overlap"
+    ],
+    "fields": [
+      {
+        "name": "how_it_works",
+        "label": "source_backed",
+        "text": "The same service for the same beneficiary and date is paid on more than one claim.",
+        "passage_ids": [
+          "cms-rac-0091-description"
+        ]
+      },
+      {
+        "name": "signals_together",
+        "label": "prototype_assumption",
+        "text": "Duplicate and overlap flags together, sometimes with charges above peers.",
+        "passage_ids": []
+      },
+      {
+        "name": "look_alikes",
+        "label": "prototype_assumption",
+        "text": "A corrected resubmission, a void and reversal, or legitimate concurrent care by two providers. One net payment after a reversal weakens the concern.",
+        "passage_ids": []
+      },
+      {
+        "name": "confirming_evidence",
+        "label": "source_backed",
+        "text": "Payments on more than one claim number for the same beneficiary, service code, service date and provider.",
+        "passage_ids": [
+          "cms-rac-0091-description"
+        ]
+      },
+      {
+        "name": "records_to_request",
+        "label": "source_backed",
+        "text": "Service lines and payment records for every claim number involved, compared by beneficiary, service code, service date and provider.",
+        "passage_ids": [
+          "cms-rac-0091-description"
+        ]
+      }
+    ]
+  },
+  {
+    "card_id": "card-scheme-inflated-units",
+    "kind": "scheme",
+    "title": "Upcoding or inflated units",
+    "signals": [
+      "amount_vs_peer_avg_pct",
+      "round_dollar_billing_ratio",
+      "weekly_visit_frequency"
+    ],
+    "topics": [
+      "peer_amount",
+      "round_dollar_billing",
+      "visit_frequency"
+    ],
+    "fields": [
+      {
+        "name": "how_it_works",
+        "label": "source_backed",
+        "text": "More hours or a higher level of service are billed than were delivered or documented, for example an agency that inflated personal care hours, or upcoding.",
+        "passage_ids": [
+          "oig-pcs-portfolio-2012-inflated-hours",
+          "cms-mln-fraud-examples",
+          "oig-pcs-2016-case-respite-hours"
+        ]
+      },
+      {
+        "name": "signals_together",
+        "label": "prototype_assumption",
+        "text": "Charges above peers with a high round-dollar share and high visit counts.",
+        "passage_ids": []
+      },
+      {
+        "name": "look_alikes",
+        "label": "source_backed",
+        "text": "CMS classes incorrect coding that is not widespread as an error rather than abuse or fraud, and says the label depends on a full analysis of the facts.",
+        "passage_ids": [
+          "cms-mln-improper-payment-causes"
+        ]
+      },
+      {
+        "name": "confirming_evidence",
+        "label": "source_backed",
+        "text": "Billed hours or units that the documentation does not support; audits of personal care programs often found exactly that.",
+        "passage_ids": [
+          "oig-pcs-portfolio-2012-audit-deficiencies",
+          "cms-mln-documentation"
+        ]
+      },
+      {
+        "name": "records_to_request",
+        "label": "source_backed",
+        "text": "Visit records for the billed hours, the approved plan of care, and the documentation behind each billed unit.",
+        "passage_ids": [
+          "usc-evv-definition",
+          "acl-ltc-benefit-triggers",
+          "cms-mln-documentation"
+        ]
+      }
+    ]
+  },
+  {
+    "card_id": "card-scheme-caregiver-arrangement",
+    "kind": "scheme",
+    "title": "Family or associated caregiver arrangements",
+    "signals": [
+      "shared_contact_with_provider",
+      "weekly_visit_frequency"
+    ],
+    "topics": [
+      "caregiver_arrangement",
+      "shared_contact"
+    ],
+    "fields": [
+      {
+        "name": "how_it_works",
+        "label": "source_backed",
+        "text": "An attendant and the member, or the member's family, collude to bill for care that was not provided and share the payments.",
+        "passage_ids": [
+          "oig-pcs-2016-case-payment-split",
+          "oig-pcs-portfolio-2012-relative-attendants"
+        ]
+      },
+      {
+        "name": "signals_together",
+        "label": "prototype_assumption",
+        "text": "Shared contact details between member and provider, sometimes with high visit counts.",
+        "passage_ids": []
+      },
+      {
+        "name": "look_alikes",
+        "label": "source_backed",
+        "text": "Some programs allow relatives to be paid attendants, so a family relationship alone is not improper.",
+        "passage_ids": [
+          "oig-pcs-portfolio-2012-relative-attendants"
+        ]
+      },
+      {
+        "name": "confirming_evidence",
+        "label": "source_backed",
+        "text": "Home care is often unsupervised and members may not be able to monitor it, so paperwork the member signed is weak proof; look for independent evidence that care was delivered.",
+        "passage_ids": [
+          "oig-pcs-2016-unsupervised-care",
+          "oig-pcs-2016-documentation-limits"
+        ]
+      },
+      {
+        "name": "records_to_request",
+        "label": "source_backed",
+        "text": "The member's needs assessment and plan of care, the caregiver's identity and relationship to the member, and time sheets or visit records.",
+        "passage_ids": [
+          "acl-ltc-benefit-triggers",
+          "oig-pcs-portfolio-2012-relative-attendants",
+          "usc-evv-definition"
+        ]
+      }
+    ]
+  },
+  {
+    "card_id": "card-scheme-facility-stay",
+    "kind": "scheme",
+    "title": "Services billed during a facility stay",
+    "signals": [
+      "weekly_visit_frequency",
+      "service_overlap_other_provider"
+    ],
+    "topics": [
+      "facility_stay"
+    ],
+    "fields": [
+      {
+        "name": "how_it_works",
+        "label": "source_backed",
+        "text": "Home care is billed for times when the member was an inpatient or resident of a hospital, nursing home or other institution.",
+        "passage_ids": [
+          "oig-pcs-2016-case-hospitalized",
+          "oig-pcs-portfolio-2012-institutional-care"
+        ]
+      },
+      {
+        "name": "signals_together",
+        "label": "prototype_assumption",
+        "text": "Overlap with another provider, such as a facility, alongside home visits on the same dates.",
+        "passage_ids": []
+      },
+      {
+        "name": "look_alikes",
+        "label": "prototype_assumption",
+        "text": "Visits on the admission or discharge day, or a bed-hold arrangement.",
+        "passage_ids": []
+      },
+      {
+        "name": "confirming_evidence",
+        "label": "source_backed",
+        "text": "Home care service dates that fall inside admission and discharge dates. Claims billed as a date span cannot show this, so exact service dates are needed.",
+        "passage_ids": [
+          "oig-pcs-portfolio-2012-institutional-care",
+          "oig-pcs-portfolio-2012-span-billing"
+        ]
+      },
+      {
+        "name": "records_to_request",
+        "label": "source_backed",
+        "text": "Facility admission and discharge records and home care claims or visit records with exact service dates rather than a date span.",
+        "passage_ids": [
+          "oig-pcs-portfolio-2012-span-billing",
+          "usc-evv-definition"
+        ]
+      }
+    ]
+  }
+]

@@ -8,11 +8,11 @@ from investigator.referrals import ReferralField, load_referral_csv
 from investigator.rules import (
     LOW_REASON,
     BaselineReport,
+    CareSetting,
     evaluate_baseline,
     evaluate_batch,
     required_inputs,
 )
-from investigator.rules.cutoffs import CareSetting
 from tests.builders import batch_of, row
 from tests.support import EDGE_CASES_CSV
 

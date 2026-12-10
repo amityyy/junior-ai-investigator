@@ -1,6 +1,7 @@
 """Rule baseline and safety limits. Rules read only supplied referral fields, never guidance
 or model output, and state and claim amount never change risk."""
 
+from investigator.contracts.common import CareSetting
 from investigator.rules.baseline import (
     LOW_REASON,
     RuleBaseline,
@@ -15,7 +16,6 @@ from investigator.rules.cutoffs import (
     CARE_SETTINGS,
     CUTOFFS,
     SCORED_SIGNALS,
-    CareSetting,
     Cutoff,
     care_setting_for,
     cutoff_for,

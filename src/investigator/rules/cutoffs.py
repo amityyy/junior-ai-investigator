@@ -5,17 +5,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from enum import StrEnum
 from types import MappingProxyType
 
+from investigator.contracts.common import CareSetting
 from investigator.referrals.schema import ReferralField
-
-
-class CareSetting(StrEnum):
-    ADULT_DAY = "adult_day"
-    IN_HOME = "in_home"
-    RESIDENTIAL = "residential"
-
 
 CARE_SETTINGS: Mapping[str, CareSetting] = MappingProxyType(
     {
