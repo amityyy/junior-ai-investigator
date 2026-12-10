@@ -11,6 +11,8 @@ from typing import cast
 
 from investigator import __version__
 from investigator.cli import commands
+from investigator.config import Settings
+from investigator.logging_config import configure_logging
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -35,5 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    settings = Settings.from_env()
+    # Commands print their report to stdout; structured events go to stderr and the log file.
+    configure_logging(settings.log_level, settings.log_file)
     handler = cast(Handler, args.handler)
     return handler(args)

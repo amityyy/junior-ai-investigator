@@ -4,6 +4,7 @@ then fall back to the labeled rules-only template. Safety limits apply only afte
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ from investigator.assessments.build import (
     build_ai_record,
     build_fallback_record,
 )
+from investigator.assessments.events import elapsed_ms as _elapsed_ms
+from investigator.assessments.events import log_assessment, log_attempt_failed
 from investigator.assessments.evidence_pack import build_pack
 from investigator.assessments.model import AssessmentModel, FallbackReason, ModelCallError
 from investigator.assessments.playbook import PLAYBOOK_VERSION
@@ -30,6 +33,7 @@ from investigator.contracts.common import SourceAvailability, SourceKind, Source
 from investigator.contracts.knowledge import PUBLIC_GUIDANCE_SOURCE_ID
 from investigator.knowledge.bundle import CorpusFingerprint
 from investigator.knowledge.reader import KnowledgeReader
+from investigator.logging_config import log_event
 from investigator.rules.report import BaselineReport, CaseBaseline
 from investigator.sources.registry import SourceRegistry, default_source_registry
 
@@ -81,6 +85,7 @@ class Triage:
         concurrency: int = DEFAULT_CONCURRENCY,
     ) -> TriageBatch:
         cases = [report.get(case_id) for case_id in case_ids] if case_ids else list(report.cases)
+        started = time.perf_counter()
         generated_at = self._clock()
         versions = self.versions(report.batch.fingerprint)
         # Bounded parallelism keeps within provider rate limits; map preserves case order.
@@ -96,38 +101,75 @@ class Triage:
             rules_only_fallback_count=len(records) - drafts,
             model=self._model.name if drafts else None,
         )
+        log_event(
+            logger,
+            "assessment.batch_completed",
+            batch_id=info.batch_id,
+            case_count=info.case_count,
+            ai_draft_count=info.ai_draft_count,
+            rules_only_fallback_count=info.rules_only_fallback_count,
+            rules_disagreement_count=sum(not r.rule_comparison.agrees for r in records),
+            model=self._model.name,
+            concurrency=concurrency,
+            duration_ms=_elapsed_ms(started),
+        )
         return TriageBatch(info=info, records=records)
 
     def assess(
         self, case: CaseBaseline, versions: AssessmentVersions, generated_at: datetime
     ) -> AssessmentRecord:
+        started = time.perf_counter()
+        record, attempts = self._assess(case, versions, generated_at)
+        log_assessment(
+            "assessment.case_completed",
+            record,
+            attempts=attempts,
+            duration_ms=_elapsed_ms(started),
+        )
+        return record
+
+    def _assess(
+        self, case: CaseBaseline, versions: AssessmentVersions, generated_at: datetime
+    ) -> tuple[AssessmentRecord, int]:
         # Retrieval comes first so the model weighs guidance with the evidence, not after.
         guidance = retrieve_guidance(case, self._knowledge)
         sources = (*self._registry.list(), guidance_source(guidance))
         pack = build_pack(case, sources)
         request = build_request(pack, guidance)
         reason = FallbackReason.INVALID_MODEL_OUTPUT
+        attempt = 0
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            started = time.perf_counter()
             try:
                 draft = self._model.draft(request)
                 check_draft(draft, pack, guidance)
             except ModelCallError as exc:
                 reason = exc.reason
-                logger.warning("%s attempt %d: %s", case.case_id, attempt, exc.reason.value)
+                log_attempt_failed(
+                    "assessment.attempt_failed",
+                    case.case_id,
+                    attempt,
+                    exc.reason,
+                    started,
+                    retryable=exc.retryable,
+                )
                 if not exc.retryable:
                     break
                 continue
             except DraftRejectedError as exc:
                 reason = FallbackReason.INVALID_MODEL_OUTPUT
                 # Problems name fields, citation IDs and counts only, never case text.
-                logger.warning(
-                    "%s attempt %d: draft rejected: %s",
+                log_attempt_failed(
+                    "assessment.attempt_failed",
                     case.case_id,
                     attempt,
-                    "; ".join(exc.problems[:3]),
+                    reason,
+                    started,
+                    retryable=True,
+                    problems=exc.problems[:3],
                 )
                 continue
-            return build_ai_record(
+            record = build_ai_record(
                 pack,
                 guidance,
                 draft,
@@ -135,9 +177,11 @@ class Triage:
                 versions=versions,
                 generated_at=generated_at,
             )
-        return build_fallback_record(
+            return record, attempt
+        fallback = build_fallback_record(
             pack, guidance, reason, versions=versions, generated_at=generated_at
         )
+        return fallback, attempt
 
     def versions(self, referral_fingerprint: str) -> AssessmentVersions:
         return AssessmentVersions(

@@ -15,6 +15,7 @@ from investigator.conversation import (
 )
 from investigator.conversation.tools import ToolBox
 from investigator.documents import DocumentNotFoundError
+from tests.support import EventLog
 from tests.unit.assessments.fakes import FakeModel, draft_for, model_error
 from tests.unit.conversation.conftest import FakeChatModel, World, reply
 
@@ -26,13 +27,22 @@ def _ask(world: World, chat: FakeChatModel, assessment_id: str | None = None, **
     return world.service(chat).ask("C9002", request)
 
 
-def test_a_checked_reply_is_saved_with_its_question(world: World) -> None:
+def test_a_checked_reply_is_saved_with_its_question(world: World, log_events: EventLog) -> None:
     turn = _ask(world, FakeChatModel(reply(DUPLICATE)))
 
     assert (turn.question.message_id, turn.reply.message_id) == ("msg-1", "msg-2")
     assert turn.reply.citations[0].label.startswith("Duplicate")
     thread = world.service().thread("C9002", Settings().live_ai_status())
     assert [m.role for m in thread.messages] == [MessageRole.INVESTIGATOR, MessageRole.ASSISTANT]
+    logged = log_events.one("conversation.turn_completed")
+    assert (logged["case_id"], logged["assessment_id"], logged["attempts"]) == (
+        "C9002",
+        world.v1,
+        1,
+    )
+    assert logged["citation_kinds"] == ["E"]
+    # The investigator's question and the AI's answer stay in the thread, not the logs.
+    assert "Why High?" not in json.dumps(log_events.events())
 
 
 @pytest.mark.parametrize(
@@ -44,7 +54,9 @@ def test_a_checked_reply_is_saved_with_its_question(world: World) -> None:
         reply(DUPLICATE).model_copy(update={"message": "This provider committed fraud."}),
     ],
 )
-def test_a_rejected_reply_is_retried_then_nothing_is_saved(world: World, bad: object) -> None:
+def test_a_rejected_reply_is_retried_then_nothing_is_saved(
+    world: World, bad: object, log_events: EventLog
+) -> None:
     chat = FakeChatModel(bad)
 
     with pytest.raises(ConversationFailedError):
@@ -52,6 +64,10 @@ def test_a_rejected_reply_is_retried_then_nothing_is_saved(world: World, bad: ob
 
     assert len(chat.inputs) == 2
     assert world.service().thread("C9002", Settings().live_ai_status()).messages == []
+    assert len(log_events.events("conversation.attempt_failed")) == 2
+    failed = log_events.one("conversation.turn_failed")
+    assert (failed["reason"], failed["attempts"]) == ("invalid_model_output", 2)
+    assert "committed fraud" not in json.dumps(log_events.events())
 
 
 def test_ids_from_another_case_are_not_found(world: World) -> None:
@@ -98,7 +114,9 @@ def test_tools_read_pages_and_report_unconnected_sources(world: World) -> None:
     }
 
 
-def test_reassess_adds_a_version_and_the_old_one_stays_askable(world: World) -> None:
+def test_reassess_adds_a_version_and_the_old_one_stays_askable(
+    world: World, log_events: EventLog
+) -> None:
     document_id = world.upload_invoice()
     page_id = f"D:C9002:{document_id}:p1"
     draft = draft_for("C9002")
@@ -117,6 +135,14 @@ def test_reassess_adds_a_version_and_the_old_one_stays_askable(world: World) -> 
     with pytest.raises(StaleAssessmentError) as stale:
         service.reassess("C9002", world.v1)
     assert stale.value.current_assessment_id == result.current.ref.assessment_id
+    reassessed = log_events.one("assessment.reassessed")
+    assert (reassessed["previous_assessment_id"], reassessed["version"]) == (world.v1, 2)
+    assert reassessed["document_pages"] == 1
+    stale_events = log_events.events("assessment.reassess_stale")
+    assert [e["expected_assessment_id"] for e in stale_events] == ["not-the-current-id", world.v1]
+    # Asking about v1 after v2 exists is logged as a question about an older version.
+    asked = log_events.one("conversation.turn_completed")
+    assert (asked["assessment_id"], asked["is_current_version"]) == (world.v1, False)
 
 
 def test_a_failed_reassessment_keeps_the_current_version(world: World) -> None:

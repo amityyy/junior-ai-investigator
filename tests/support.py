@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +24,7 @@ from investigator.contracts.assessments import AssessmentKind, make_assessment_i
 from investigator.contracts.cases import CaseDetail, QueueResponse
 from investigator.contracts.common import SourceStatus
 from investigator.contracts.runtime import AssessmentBatchRead, LiveAIStatus
+from investigator.logging_config import is_event_name
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
@@ -55,6 +57,40 @@ def live_tests_enabled(environ: Mapping[str, str] | None = None) -> bool:
 def load_example(name: str) -> dict[str, Any]:
     data: dict[str, Any] = json.loads((EXAMPLES_DIR / name).read_text(encoding="utf-8"))
     return data
+
+
+class EventLog(logging.Handler):
+    """Collects structured events from the ``investigator`` logger for assertions."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if isinstance(getattr(record, "event", None), str):
+            self.records.append(record)
+
+    def events(self, name: str | None = None) -> list[dict[str, Any]]:
+        return [
+            {"event": r.event, "level": r.levelname, **r.event_fields}  # type: ignore[attr-defined]
+            for r in self.records
+            if name is None or r.event == name  # type: ignore[attr-defined]
+        ]
+
+    def one(self, name: str) -> dict[str, Any]:
+        matches = self.events(name)
+        assert len(matches) == 1, f"expected one {name} event, got {len(matches)}"
+        return matches[0]
+
+    def problems(self) -> list[str]:
+        """Badly named events and dropped fields, which mean a call site needs fixing."""
+        found = []
+        for event in self.events():
+            if not is_event_name(event["event"]):
+                found.append(f"bad event name {event['event']!r}")
+            if "dropped_fields" in event:
+                found.append(f"{event['event']} dropped {event['dropped_fields']}")
+        return found
 
 
 class FixtureAssessmentReader:

@@ -3,6 +3,7 @@ Safety limits are enforced here at save time, so no screen can skip them."""
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -27,11 +28,14 @@ from investigator.contracts.review import (
     RecordsRequestSave,
     ReviewBlockReason,
 )
+from investigator.logging_config import log_event
 from investigator.review.records_request import build_records_request
 from investigator.review.repository import SqliteReviewRepository
 from investigator.rules.safety import check_closure
 
 LOCAL_REVIEWER = "Local investigator"
+
+logger = logging.getLogger("investigator.review")
 
 CaseLoader = Callable[[str], CaseDetail]
 """Loads the case as the assessment batch has it. Raises if the case or batch is missing."""
@@ -104,7 +108,7 @@ class ReviewService:
         self, case_id: str, finding_id: str, request: FindingDecisionRequest
     ) -> FindingDecision:
         case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id)
+        _check_current(case, request.expected_assessment_id, "decide_finding")
         record = self._load_assessment(case_id, request.expected_assessment_id)
         finding = next((item for item in record.findings if item.finding_id == finding_id), None)
         if finding is None:
@@ -123,6 +127,16 @@ class ReviewService:
         )
         with self._repository.write() as writer:
             writer.add_finding_decision(decision)
+        log_event(
+            logger,
+            "review.finding_decided",
+            case_id=case_id,
+            finding_id=finding_id,
+            verdict=decision.verdict,
+            with_reason=decision.reason is not None,
+            assessment_id=decision.assessment_id,
+            assessment_kind=record.summary.ref.kind,
+        )
         return decision
 
     def add_note(self, case_id: str, note: NoteCreate) -> CaseNote:
@@ -130,23 +144,34 @@ class ReviewService:
         # No stale check: a note is the investigator's report, so it only records which
         # assessment was current when it was written.
         with self._repository.write() as writer:
-            return writer.add_note(
+            saved = writer.add_note(
                 case_id=case_id,
                 text=note.text,
                 assessment_id=case.current_assessment.ref.assessment_id,
                 author=self._reviewer,
                 created_at=self._clock(),
             )
+        # The note's words stay in SQLite; the log records only that one was written.
+        log_event(
+            logger,
+            "review.note_added",
+            case_id=case_id,
+            note_id=saved.note_id,
+            assessment_id=saved.assessment_id,
+        )
+        return saved
 
     def decide(self, case_id: str, request: DispositionRequest) -> DispositionRecord:
         case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id)
+        _check_current(case, request.expected_assessment_id, "decide")
         # The UI disables a blocked closure too, but this check is the one that counts:
         # a direct API call must not be able to close a case with a safety hold.
         if request.status is ReviewStatus.NO_FURTHER_SIU_WORK:
             closure = check_closure(case.holds)
             if not closure.allowed:
-                raise ReviewBlockedError(
+                raise _blocked(
+                    case_id,
+                    "decide",
                     ReviewBlockReason.CLOSURE_BLOCKED,
                     "No further SIU work is blocked: " + " ".join(closure.reasons),
                     closure.blocking_holds,
@@ -157,12 +182,14 @@ class ReviewService:
             if request.source is DispositionSource.QUICK_REVIEW and not _quick_review_eligible(
                 case, writer.lane_override(case_id)
             ):
-                raise ReviewBlockedError(
+                raise _blocked(
+                    case_id,
+                    "decide",
                     ReviewBlockReason.NOT_QUICK_REVIEW_ELIGIBLE,
                     f"Case {case_id} is not in Quick review; decide it on the case page.",
                     tuple(case.holds),
                 )
-            return writer.add_disposition(
+            record = writer.add_disposition(
                 case_id=case_id,
                 status=request.status,
                 reason=request.reason,
@@ -171,13 +198,31 @@ class ReviewService:
                 decided_by=self._reviewer,
                 decided_at=self._clock(),
             )
+        # Pairs the human decision with what the AI said, to measure agreement later.
+        log_event(
+            logger,
+            "review.disposition_saved",
+            case_id=case_id,
+            disposition_id=record.disposition_id,
+            status=record.status,
+            source=record.source,
+            second_look=record.second_look,
+            assessment_id=record.assessment.assessment_id,
+            assessment_kind=record.assessment.kind,
+            ai_risk_level=record.assessment.risk_level,
+            ai_triage_call=record.assessment.triage_call,
+            lane=case.lane,
+        )
+        return record
 
     def move_to_verify_next(self, case_id: str, request: LaneOverrideRequest) -> LaneOverride:
         case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id)
+        _check_current(case, request.expected_assessment_id, "move_to_verify_next")
         with self._repository.write() as writer:
             if not _quick_review_eligible(case, writer.lane_override(case_id)):
-                raise ReviewBlockedError(
+                raise _blocked(
+                    case_id,
+                    "move_to_verify_next",
                     ReviewBlockReason.NOT_QUICK_REVIEW_ELIGIBLE,
                     f"Case {case_id} is not in Quick review, so it is already reviewed in full.",
                 )
@@ -191,7 +236,16 @@ class ReviewService:
                 decided_at=self._clock(),
             )
             writer.add_lane_override(override)
-            return override
+        log_event(
+            logger,
+            "review.lane_overridden",
+            case_id=case_id,
+            from_lane=override.from_lane,
+            to_lane=override.to_lane,
+            assessment_id=override.assessment_id,
+            ai_triage_call=case.current_assessment.triage_call,
+        )
+        return override
 
     def records_request(self, case_id: str) -> RecordsRequestDraft:
         case = self._load_case(case_id)
@@ -229,7 +283,7 @@ class ReviewService:
         self, case_id: str, request: RecordsRequestSave
     ) -> RecordsRequestDraft:
         case = self._load_case(case_id)
-        _check_current(case, request.expected_assessment_id)
+        _check_current(case, request.expected_assessment_id, "save_records_request")
         with self._repository.write() as writer:
             saved = writer.add_records_request(
                 case_id=case_id,
@@ -238,6 +292,13 @@ class ReviewService:
                 saved_by=self._reviewer,
                 saved_at=self._clock(),
             )
+        log_event(
+            logger,
+            "review.records_request_saved",
+            case_id=case_id,
+            version=saved.version,
+            assessment_id=saved.assessment_id,
+        )
         return RecordsRequestDraft(
             case_id=case_id,
             origin=RecordsRequestOrigin.EDITED,
@@ -259,11 +320,40 @@ def _quick_review_eligible(case: CaseDetail, override: LaneOverride | None) -> b
     return case.lane is Lane.QUICK_REVIEW and not case.holds and override is None
 
 
-def _check_current(case: CaseDetail, expected: str) -> None:
+def _check_current(case: CaseDetail, expected: str, action: str) -> None:
     # Runs before any write is opened, so a stale request leaves the saved review untouched.
     current = case.current_assessment.ref.assessment_id
     if expected != current:
+        log_event(
+            logger,
+            "review.stale_write_rejected",
+            level=logging.WARNING,
+            case_id=case.case_id,
+            action=action,
+            expected_assessment_id=expected,
+            current_assessment_id=current,
+        )
         raise StaleAssessmentError(expected=expected, current=current)
+
+
+def _blocked(
+    case_id: str,
+    action: str,
+    reason: ReviewBlockReason,
+    message: str,
+    holds: tuple[CaseHold, ...] = (),
+) -> ReviewBlockedError:
+    """Log a write a safety limit refused, then return the error for the caller to raise."""
+    log_event(
+        logger,
+        "review.write_blocked",
+        level=logging.WARNING,
+        case_id=case_id,
+        action=action,
+        reason=reason,
+        holds=[hold.code for hold in holds],
+    )
+    return ReviewBlockedError(reason, message, holds)
 
 
 def _snapshot(case: CaseDetail) -> AssessmentSnapshot:

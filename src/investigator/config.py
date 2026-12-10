@@ -28,6 +28,7 @@ class Settings:
     frontend_dist: Path = DEFAULT_FRONTEND_DIST
     openai_model: str | None = None
     log_level: str = "INFO"
+    log_file: Path | None = None
     _openai_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
@@ -40,6 +41,7 @@ class Settings:
             ),
             openai_model=_clean(env.get("OPENAI_MODEL")),
             log_level=(_clean(env.get("INVESTIGATOR_LOG_LEVEL")) or "INFO").upper(),
+            log_file=_path(env.get("INVESTIGATOR_LOG_FILE")),
             _openai_api_key=_clean(env.get("OPENAI_API_KEY")),
         )
 
@@ -62,6 +64,11 @@ class Settings:
 def env_value(name: str, environ: Mapping[str, str] | None = None) -> str | None:
     """Read one variable, treating unset, empty and whitespace-only values as unset."""
     return _clean((os.environ if environ is None else environ).get(name))
+
+
+def _path(value: str | None) -> Path | None:
+    cleaned = _clean(value)
+    return Path(cleaned) if cleaned else None
 
 
 def _clean(value: str | None) -> str | None:
