@@ -1,0 +1,440 @@
+[
+  {
+    "passage_id": "cms-rac-0091-description",
+    "source_id": "cms_rac_0091_duplicate_claims",
+    "locator": "Description",
+    "heading": "Duplicate payments",
+    "text": "Duplicate payments are any payments paid across more than one claim number for the same Beneficiary, CPT/HCPCS code, and service date by the same provider, in excess of a code’s Medically Unlikely Edit (MUE).",
+    "topics": [
+      "duplicate_billing"
+    ],
+    "care_settings": [],
+    "content_sha256": "348bc0c32db9fc73955e49a7b4b63834ecccd48e7ee5ce6baeae7dcc0514670e"
+  },
+  {
+    "passage_id": "cms-rac-0091-review-details",
+    "source_id": "cms_rac_0091_duplicate_claims",
+    "locator": "Issue details and Applicable Policy References",
+    "heading": "How duplicate claims are reviewed",
+    "text": "Review Type: Automated. Provider Type: Professional Services. Affected Code(s): All CPT, HCPCS codes. Applicable policy references include the Medicare Program Integrity Manual, Chapter 3 - Verifying Potential Errors and Taking Corrective Actions, and 42 CFR §405.980 - Reopening of Initial Determinations, Redeterminations, Reconsiderations, Decisions, and Reviews.",
+    "topics": [
+      "duplicate_billing",
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "b52995dd387e97035d6c0f0f9eadc2b87a12119862c52e5e8bc7e4d058833752"
+  },
+  {
+    "passage_id": "oig-pcs-2016-common-schemes",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 3, PCS Fraud Schemes",
+    "heading": "PCS fraud schemes",
+    "text": "Cases investigated by OIG show that PCS fraud takes many forms. Common schemes involve payments for PCS that were unnecessary or not provided. Some PCS investigations have uncovered schemes organized by caregiving agencies that involve numerous attendants and beneficiaries, while other investigations have targeted individual attendants and the beneficiaries that these attendants claim to serve.",
+    "topics": [
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "3dc99559d0ef17b33ea6437051e3198c9c7b73d55d56511f111bf1c06b0470fa"
+  },
+  {
+    "passage_id": "oig-pcs-2016-documentation-limits",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 3, PCS Fraud Schemes",
+    "heading": "Documentation alone rarely shows fraud",
+    "text": "PCS fraud is often difficult to detect by reviewing documentation alone. Often fraud involves showing that PCS attendants and providers submitted false documentation of activities.",
+    "topics": [
+      "general_investigation",
+      "services_not_provided"
+    ],
+    "care_settings": [],
+    "content_sha256": "bcafddc16f007212065fa1674d0cdcc14ec6176429f679d7a989d38c436dd81e"
+  },
+  {
+    "passage_id": "oig-pcs-2016-billing-patterns",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "pp. 3-4, PCS Fraud Schemes",
+    "heading": "Questionable billing patterns",
+    "text": "If the availability and quality of PCS data were improved, States, CMS, and OIG could analyze the data to identify and follow up on aberrancies and questionable billing patterns. For example, PCS attendants and agencies that commit fraud often bill for impossibly or improbably large volumes of services; for services that conflict with one another (e.g., an attendant purports to provide many hours of services to multiple beneficiaries on the same dates); or for services that could not have been performed as claimed because of geographical distances between beneficiaries purportedly served by the same attendant on the same day.",
+    "topics": [
+      "visit_frequency",
+      "service_overlap",
+      "provider_distance",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "51cdb65279425fcd8e4e996d885e662eb1cc2009240f63d594c74c09f3aa744a"
+  },
+  {
+    "passage_id": "oig-pcs-2016-claim-details",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 4, PCS Fraud Schemes",
+    "heading": "Dates of service and attendant identity",
+    "text": "Many States do not enroll, register, or identify attendants on claims submitted for payment. If claims contained more specific details, including the exact dates of service and the identity of the attendants, such irregular billings could be more easily and systematically discovered through claims analysis by State program integrity units.",
+    "topics": [
+      "general_investigation",
+      "services_not_provided"
+    ],
+    "care_settings": [],
+    "content_sha256": "bc31629ec1075fdcdfd9cb042891178720766d18a24d663949a3b6729dc1050a"
+  },
+  {
+    "passage_id": "oig-pcs-2016-case-out-of-country",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 4, case example (Washington)",
+    "heading": "Visits billed while the beneficiary was away",
+    "text": "An investigation in Washington revealed that two PCS attendants billed a State waiver program for visits that were not made for the same beneficiary. The caregivers persuaded the beneficiary to sign blank time sheets and submitted claims for periods when the beneficiary was out of the country.",
+    "topics": [
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "0773b11daa0961f7cab05d2ca4ca79c59fa5259abf8b38dfa1dea83353caf7e0"
+  },
+  {
+    "passage_id": "oig-pcs-2016-case-simultaneous-care",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 4, case example (Missouri)",
+    "heading": "Care claimed for several beneficiaries at once",
+    "text": "A PCS attendant in Missouri submitted claims for providing care to four beneficiaries simultaneously while working a full-time job. The attendant was paid for services that were not rendered. Her time sheets for more than 130 days in 2013 indicated that she was in two places at the same time.",
+    "topics": [
+      "service_overlap",
+      "visit_frequency",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "39dcebf806cb027ffee82b959f0a22d4f4efaa60adc0194924cda7516d1f9712"
+  },
+  {
+    "passage_id": "oig-pcs-2016-case-respite-hours",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 5, case example (Virginia)",
+    "heading": "Hours billed near the annual limit",
+    "text": "A PCS attendant in Virginia billed Medicaid for care not provided, including 20 hours of respite care per week over a 2-month period. The respite care was for time supposedly spent accompanying the beneficiary to doctors' appointments. The number of hours billed by the attendant approached the annual billing limit for respite care. The attendant never accompanied the beneficiary to a doctor's appointment. The PCS attendant was able to claim these hours by having the beneficiary sign blank time sheets.",
+    "topics": [
+      "visit_frequency",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "dc379ad2aa58a336f10f260e29078690ad594c3c41f8843665e640489441cecb"
+  },
+  {
+    "passage_id": "oig-pcs-2016-unsupervised-care",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 5, PCS Attendants and Patient Harm",
+    "heading": "Care delivered without supervision",
+    "text": "Most attendants deliver care on a daily basis without supervision from other providers, which causes beneficiaries to be primarily responsible for monitoring the delivery of care. In some instances, Medicaid beneficiaries receiving PCS may have physical or cognitive impairments such that it may be difficult for them to closely supervise or monitor their attendants.",
+    "topics": [
+      "general_investigation",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "71c422055e6c13d3b752018a4334d554c39f62fdcba6aceed5fda760863dcf8a"
+  },
+  {
+    "passage_id": "oig-pcs-2016-case-hospitalized",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 6, case example (Illinois)",
+    "heading": "Visits billed during a hospital stay",
+    "text": "In Illinois, a concerned neighbor who had been unable to reach a beneficiary for days found the beneficiary in an incoherent state. The investigation revealed that the PCS attendant had not seen the beneficiary, her mother, for a week before the incident. The attendant had also submitted claims to the Illinois Home Services Program for unallowable payments for visits that were not made and for times when the beneficiary was hospitalized.",
+    "topics": [
+      "facility_stay",
+      "caregiver_arrangement",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "0f0a1da329d74926b3c3a8df60809c8ef065f21575678cc359f8ed5709c56e1c"
+  },
+  {
+    "passage_id": "oig-pcs-2016-case-payment-split",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 6, case example (Vermont)",
+    "heading": "Payments split with a family member",
+    "text": "A PCS attendant in Vermont submitted claims for 456 hours of services that were not provided as part of the Choices for Care Medicaid program. The attendant allegedly had an arrangement with the patient's wife to evenly split the payments for services.",
+    "topics": [
+      "caregiver_arrangement",
+      "shared_contact",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "b8852b05f4bd75bc139d741c6062baef55f8125bb61b1e82aa4189b97d979991"
+  },
+  {
+    "passage_id": "oig-pcs-2016-recommendations",
+    "source_id": "hhs_oig_pcs_advisory_2016",
+    "locator": "p. 7, recommendations",
+    "heading": "Recommended controls",
+    "text": "OIG continues to recommend that CMS prevent fraud and patient harm and neglect in Medicaid PCS by implementing the following key unimplemented recommendations: establish minimum Federal qualifications and screening standards for PCS workers, including background checks; require States to enroll or register all PCS attendants and assign them unique numbers; require that PCS claims identify the dates of service and the PCS attendant who provided the service; and consider whether additional controls are needed to ensure that PCS are allowed under program rules and are provided.",
+    "topics": [
+      "general_investigation",
+      "services_not_provided"
+    ],
+    "care_settings": [],
+    "content_sha256": "7cf3b92ebcfcfa24c8fd52e3bcae58db2d28458f606a884500856bc63c7c33a8"
+  },
+  {
+    "passage_id": "acl-ltc-covers-settings",
+    "source_id": "acl_ltc_insurance_coverage",
+    "locator": "What Long-term Care Insurance Covers, opening list",
+    "heading": "Care settings a policy may cover",
+    "text": "Most policies sold today are comprehensive. They typically allow you to use your daily benefit in a variety of settings, including: your home; adult day service centers; hospice care; respite care; assisted living facilities (also called residential care facilities or alternate care facilities); Alzheimer's special care facilities; nursing homes.",
+    "topics": [
+      "care_settings"
+    ],
+    "care_settings": [],
+    "content_sha256": "21cf156dbfe09dc1611d9519cac7a382e70ad76383e7c6e3084ee84c47edc005"
+  },
+  {
+    "passage_id": "acl-ltc-covers-home-services",
+    "source_id": "acl_ltc_insurance_coverage",
+    "locator": "What Long-term Care Insurance Covers, home setting",
+    "heading": "Services covered in the home",
+    "text": "In the home setting, comprehensive polices generally cover these services: skilled nursing care; occupational, speech, physical, and rehabilitation therapy; help with personal care, such as bathing and dressing. Many policies also cover some homemaker services, such as meal preparation or housekeeping as long as it is in conjunction with the personal care services you receive.",
+    "topics": [
+      "care_settings"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "1eb636362ac28aa6b7b5008244ffdc3bb1c16173127f42a40610dd9464927e43"
+  },
+  {
+    "passage_id": "acl-ltc-glossary-respite-care",
+    "source_id": "acl_ltc_insurance_coverage",
+    "locator": "Glossary: respite care",
+    "heading": "Respite care",
+    "text": "Respite care: Temporary care which is intended to provide time off for those who care for someone on a regular basis. Respite care is typically 14 to 21 days of care per year and can be provided in a nursing home, adult day service center, or at home by a private party.",
+    "topics": [
+      "care_settings"
+    ],
+    "care_settings": [],
+    "content_sha256": "a6eb9ad03e07782f093d394e4ef056359daf8374366b8e9fee80669aa46b1641"
+  },
+  {
+    "passage_id": "acl-ltc-glossary-personal-care",
+    "source_id": "acl_ltc_insurance_coverage",
+    "locator": "Glossary: personal care",
+    "heading": "Personal care",
+    "text": "Personal care (also called custodial care): Non-skilled service or care, such as help with bathing, dressing, eating, getting in and out of bed or chair, moving around, and using the bathroom.",
+    "topics": [
+      "care_settings"
+    ],
+    "care_settings": [],
+    "content_sha256": "c44506dbc0b9651b441af74b1d562b0fe9dea28d6e3f0d40e663ab79572662f3"
+  },
+  {
+    "passage_id": "oig-pcs-portfolio-2012-audit-deficiencies",
+    "source_id": "hhs_oig_pcs_portfolio_2012",
+    "locator": "pp. 2-3, audits of State PCS programs",
+    "heading": "Deficiencies found by audits",
+    "text": "The seven audits that found overpayments noted several types of deficiencies: hours claimed in the billings were not supported by documentation; PCS services failed to meet State assessment and/or prior authorization requirements; PCS services did not meet State supervision requirements; PCS attendants did not meet State qualification and/or training requirements; claims included periods during which beneficiaries received institutional care covered under Medicare or Medicaid.",
+    "topics": [
+      "general_investigation",
+      "services_not_provided",
+      "facility_stay"
+    ],
+    "care_settings": [],
+    "content_sha256": "896b7b07106c3a5779d97134b01352612f000cf86217c5da78beaadedeca0abc"
+  },
+  {
+    "passage_id": "oig-pcs-portfolio-2012-institutional-care",
+    "source_id": "hhs_oig_pcs_portfolio_2012",
+    "locator": "pp. 3-4, Inadequate Controls To Prevent PCS Payments During Institutional Care",
+    "heading": "Payments during institutional care",
+    "text": "PCS are generally not eligible for Federal financial participation when provided to a beneficiary receiving services as an inpatient or a resident at a hospital, nursing home, or other institution. However, OIG work has documented many instances when PCS providers received payment during periods when the beneficiary purportedly received institutional care service. An audit examining paid PCS claims over a 30-month period in Nebraska identified 464 instances in which PCS providers billed and were improperly paid for PCS during the beneficiaries’ inpatient hospital stays.",
+    "topics": [
+      "facility_stay",
+      "service_overlap"
+    ],
+    "care_settings": [
+      "in_home",
+      "residential"
+    ],
+    "content_sha256": "3994d36ccec05face995822218cd84b8ac74d9c57efb0f446620fc8e9a2c3195"
+  },
+  {
+    "passage_id": "oig-pcs-portfolio-2012-span-billing",
+    "source_id": "hhs_oig_pcs_portfolio_2012",
+    "locator": "p. 4, Dates of Services Not Identified on Claims",
+    "heading": "Span billing hides service dates",
+    "text": "In general, span billing allows providers to submit one claim requesting payment for multiple instances of PCS provided over a range of dates (week or month), without specifying dates when the services were actually provided. The inability to identify service dates on claims presents a significant oversight challenge because the State cannot determine whether, for example, PCS overlap with dates when the beneficiaries received institutional care services.",
+    "topics": [
+      "facility_stay",
+      "service_overlap",
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "d49e118a54b1245407d8bd68778294f68b77ab7e1c82b342b9a22e71a664bddc"
+  },
+  {
+    "passage_id": "oig-pcs-portfolio-2012-hours-per-day",
+    "source_id": "hhs_oig_pcs_portfolio_2012",
+    "locator": "p. 4, Dates of Services Not Identified on Claims",
+    "heading": "More than 24 hours in a day",
+    "text": "This review examined PCS claims in 5 States and identified 871 paid claims in 4 States that were for services provided in excess of 24 hours per day to a single beneficiary. It also identified over 2,000 other paid claims that totaled or nearly totaled 24 hours per day, a volume of services that could raise program integrity concerns.",
+    "topics": [
+      "visit_frequency",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "ee454f8bdfb84965f8c7e133a7f5873a289ace46a920322810920ed356e727d8"
+  },
+  {
+    "passage_id": "oig-pcs-portfolio-2012-conflicting-activities",
+    "source_id": "hhs_oig_pcs_portfolio_2012",
+    "locator": "p. 5, Dates of Services Not Identified on Claims",
+    "heading": "Comparing service dates with conflicting activities",
+    "text": "In some PCS fraud cases, investigators rely on evidence that compares the dates of services listed on Medicaid claims to dates when the PCS attendants were engaged in conflicting activities (e.g., other job, travel). When specific dates of service are not included on claims, fraud investigations could be significantly hindered.",
+    "topics": [
+      "general_investigation",
+      "services_not_provided",
+      "provider_distance"
+    ],
+    "care_settings": [],
+    "content_sha256": "9edbb7da46df70f9ffc4871e26f0d101ee3d8769ee4342df5f5c90b57ee4f4bb"
+  },
+  {
+    "passage_id": "oig-pcs-portfolio-2012-relative-attendants",
+    "source_id": "hhs_oig_pcs_portfolio_2012",
+    "locator": "p. 5, PCS Fraud Is a Growing Concern",
+    "heading": "Schemes involving attendants and beneficiaries",
+    "text": "Cases investigated by OIG’s Office of Investigations (OI) and discussions with multiple MFCUs indicate that the most common fraud schemes involve conspiracies between PCS attendants and beneficiaries. In a growing number of instances, the beneficiaries are being charged as co-conspirators because they accepted cash or other benefits in exchange for participating in the fraud. These cases appear to be especially prevalent in States using CMS-approved home and community-based service waivers that allow relatives of beneficiaries to be their PCS attendants. In many of these cases, investigation reveals that the beneficiaries do not appear to have the medical conditions or physical limitations documented on their assessments and therefore are not eligible for PCS.",
+    "topics": [
+      "caregiver_arrangement",
+      "shared_contact",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "3523dd24f3d5cb8daaf58ea611cbf20617e02d31dcad96a1c0a1f285e89bd098"
+  },
+  {
+    "passage_id": "oig-pcs-portfolio-2012-inflated-hours",
+    "source_id": "hhs_oig_pcs_portfolio_2012",
+    "locator": "p. 5, fraud example",
+    "heading": "Inflated hours billed by an agency",
+    "text": "Between May 2007 and March 2008, [the agency owner] submitted claims that inflated the number of PCS hours provided to Medicaid beneficiaries. [The owner] also submitted false claims for services that were not rendered, were provided by an unqualified individual, and were not medically necessary.",
+    "topics": [
+      "visit_frequency",
+      "services_not_provided"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "58ffdfaf8ab60417d7012e9d912743fa2321dba8ddbfbe1363672a7af57638b4"
+  },
+  {
+    "passage_id": "cms-mln-fraud-examples",
+    "source_id": "cms_mln_fraud_abuse",
+    "locator": "p. 5, What’s Medicare Fraud?",
+    "heading": "Medicare fraud examples",
+    "text": "Medicare fraud examples include: knowingly billing for services at a higher complexity level than the services provided or documented in medical records (upcoding); knowingly billing for services or supplies not provided, including falsifying records to show items were delivered; knowingly ordering items or services the patient doesn’t need; billing Medicare for appointments patients don’t keep; paying for federal health care program patient referrals.",
+    "topics": [
+      "services_not_provided",
+      "peer_amount",
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "8ebe5cf40e12c941dd8294e62d2cdc13c0a7031ddcc683e82daef2a940dd6f99"
+  },
+  {
+    "passage_id": "cms-mln-abuse-examples",
+    "source_id": "cms_mln_fraud_abuse",
+    "locator": "p. 6, What’s Medicare Abuse?",
+    "heading": "Medicare abuse examples",
+    "text": "Abuse describes practices that may directly or indirectly result in unnecessary Medicare Program costs. Abuse includes any practice that doesn’t provide patients with medically necessary services or meet professionally recognized care standards. The difference between fraud and abuse depends on specific facts, circumstances, intent, and knowledge. Medicare abuse examples include: billing for unnecessary medical services; charging excessively for services or supplies; misusing codes on a claim, like upcoding.",
+    "topics": [
+      "peer_amount",
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "cf78650a9046c29bf08f8f355bbd96be8353937b0b953e4209965a8ec730f37b"
+  },
+  {
+    "passage_id": "cms-mln-improper-payment-causes",
+    "source_id": "cms_mln_fraud_abuse",
+    "locator": "p. 6, Causes of Improper Payments",
+    "heading": "Mistakes, waste, abuse and fraud",
+    "text": "Causes of improper payments: mistakes result in errors (incorrect coding that isn’t widespread; contracts with physicians aren’t signed or aren’t accurate); inefficiencies result in waste (ordering excessive diagnostic tests); bending the rules results in abuse (improper billing practices, like upcoding); intentional deceptions result in fraud (billing for services or supplies that weren’t provided). The causes of improper payments in this figure are examples for educational purposes, and the precise characterization of any improper payment depends on a full analysis of specific facts and circumstances.",
+    "topics": [
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "4b5234e1c672ee03a33fb32c7cbdab47e814cc1a71b3ad612421dcf9de2a404c"
+  },
+  {
+    "passage_id": "cms-mln-documentation",
+    "source_id": "cms_mln_fraud_abuse",
+    "locator": "p. 15, Physician Documentation",
+    "heading": "Documentation must support the claim",
+    "text": "Physicians must maintain accurate and complete medical records and documentation of the services they provide. Make sure their documentation supports the claims they submit for payment. We may review patients’ medical records. Good documentation helps address any challenges to the integrity of the claims.",
+    "topics": [
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "ea00a39f520dc98117eac2f6ff3a3ea99c8cba33ddd336e4658e81ccf11ffd35"
+  },
+  {
+    "passage_id": "usc-evv-definition",
+    "source_id": "usc_42_1396b_evv",
+    "locator": "42 U.S.C. 1396b(l)(5)(A)",
+    "heading": "What an electronic visit verification system records",
+    "text": "The term “electronic visit verification system” means, with respect to personal care services or home health care services, a system under which visits conducted as part of such services are electronically verified with respect to— (i) the type of service performed; (ii) the individual receiving the service; (iii) the date of the service; (iv) the location of service delivery; (v) the individual providing the service; and (vi) the time the service begins and ends.",
+    "topics": [
+      "general_investigation",
+      "visit_frequency",
+      "provider_distance",
+      "weekend_billing",
+      "service_overlap"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "53592368d10c8a764b6a490c2d1c92741f0cc2ddad7c1624eadbc39d9e9bbe1b"
+  },
+  {
+    "passage_id": "acl-ltc-benefit-triggers",
+    "source_id": "acl_ltc_receiving_benefits",
+    "locator": "Receiving Long-term Care Insurance Benefits, benefit triggers",
+    "heading": "Benefit triggers and the plan of care",
+    "text": "Benefit triggers are the criteria that an insurance company will use to determine if you are eligible for benefits. Most companies use a specific assessment form that will be filled out by a nurse/social worker team. Most policies pay benefits when you need help with two or more of six ADLs or when you have a cognitive impairment. Once you have been assessed, your care manager from the insurance company will approve a Plan of Care that outlines the benefits for which you are eligible.",
+    "topics": [
+      "care_settings",
+      "general_investigation",
+      "visit_frequency"
+    ],
+    "care_settings": [],
+    "content_sha256": "e9b3c205c0873507879f08219a4b47f636012f7a462c4b704cce83156d22f3d5"
+  },
+  {
+    "passage_id": "acl-ltc-benefit-payments",
+    "source_id": "acl_ltc_receiving_benefits",
+    "locator": "Receiving Long-term Care Insurance Benefits, once benefits begin",
+    "heading": "How benefits are paid",
+    "text": "Once your benefits begin: most policies pay your costs up to a pre-set daily limit until the lifetime maximum is reached. Other policies pay a pre-set cash amount for each day that you meet the benefit trigger, whether you receive paid long-term care services on those days or not. These \"cash disability\" policies offer more flexibility but are potentially more expensive.",
+    "topics": [
+      "round_dollar_billing",
+      "peer_amount",
+      "care_settings"
+    ],
+    "care_settings": [],
+    "content_sha256": "7b11309766e611e698f52ec08089da88ac378c99bba52937f5a589eab4e67524"
+  }
+]

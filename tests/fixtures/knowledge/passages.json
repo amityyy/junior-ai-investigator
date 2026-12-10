@@ -1,0 +1,81 @@
+[
+  {
+    "passage_id": "fx-duplicate-payment",
+    "source_id": "fixture_public_source",
+    "locator": "Fixture section",
+    "heading": "Checking payments",
+    "text": "Compare service lines and payment records to find a duplicate payment for the same service date.",
+    "topics": [
+      "duplicate_billing"
+    ],
+    "care_settings": [],
+    "content_sha256": "769e8c4045f66e1210fdadc85ccdb3a383c8959db246b41b63ae9c48dc2d0a49"
+  },
+  {
+    "passage_id": "fx-corrected-claim",
+    "source_id": "fixture_public_source",
+    "locator": "Fixture section",
+    "heading": null,
+    "text": "A corrected claim can void and reverse an earlier submission before it is resubmitted.",
+    "topics": [
+      "duplicate_billing"
+    ],
+    "care_settings": [],
+    "content_sha256": "9ae8cf920a46e552ddadd3cd1a0f6109cb2207ad692265165a1ca9a056ea9d63"
+  },
+  {
+    "passage_id": "fx-visit-volume",
+    "source_id": "fixture_public_source",
+    "locator": "Fixture section",
+    "heading": null,
+    "text": "Agencies sometimes bill improbably large volumes of hours for one attendant.",
+    "topics": [
+      "visit_frequency"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "0b8412f3640fe9f9e405324430a0b01a47c7a60aabba67480ebf71caad120c49"
+  },
+  {
+    "passage_id": "fx-travel-distance",
+    "source_id": "fixture_public_source",
+    "locator": "Fixture section",
+    "heading": null,
+    "text": "Long travel distance between homes served on one day can make claimed care impossible.",
+    "topics": [
+      "provider_distance"
+    ],
+    "care_settings": [
+      "in_home"
+    ],
+    "content_sha256": "af019f03af12d9c839cddcbb5f0f2b786f52771cbf477764b453614780f46e5b"
+  },
+  {
+    "passage_id": "fx-residential-settings",
+    "source_id": "fixture_public_source",
+    "locator": "Fixture section",
+    "heading": null,
+    "text": "Assisted living residents receive care where they live, seven days a week.",
+    "topics": [
+      "care_settings",
+      "weekend_billing"
+    ],
+    "care_settings": [
+      "residential"
+    ],
+    "content_sha256": "894b7541e4b9971d227edc0a69e66e1c58b0b4ca61e23aec9fb690ef06a784fb"
+  },
+  {
+    "passage_id": "fx-general-records",
+    "source_id": "fixture_public_source",
+    "locator": "Fixture section",
+    "heading": null,
+    "text": "Investigators confirm the dates of service and the identity of each caregiver.",
+    "topics": [
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "a4775c345ea31f33642da58b629489720c62fccb5e735d933a52dfd57879bf07"
+  }
+]

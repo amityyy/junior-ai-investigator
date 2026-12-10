@@ -50,6 +50,14 @@ class SourceKind(StrEnum):
     PUBLIC_GUIDANCE = "public_guidance"
 
 
+class CareSetting(StrEnum):
+    """Care-setting groups from the screening table, shared by the rules and public guidance."""
+
+    ADULT_DAY = "adult_day"
+    IN_HOME = "in_home"
+    RESIDENTIAL = "residential"
+
+
 class KnownReasonCode(StrEnum):
     """Reason codes used by more than one feature. Features may add their own codes."""
 

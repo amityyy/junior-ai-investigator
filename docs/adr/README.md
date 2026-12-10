@@ -11,5 +11,6 @@ Each record captures one significant decision: the context, what we chose, and w
 | [0005](0005-toolchain-pins-and-portable-lockfiles.md) | Toolchain pins and lockfiles without registry URLs | Accepted |
 | [0006](0006-provenance-errors-and-logging.md) | Explicit provenance, one error envelope and privacy-safe logs | Accepted |
 | [0007](0007-local-document-store-and-pymupdf.md) | Uploads in a local document store, case-scoped IDs, PyMuPDF text extraction | Accepted |
+| [0008](0008-knowledge-bundle-and-visible-degradation.md) | Fingerprinted public-guidance bundle, OR-ed keyword terms and visible keyword-only fallback | Accepted |
 
 Start a new record from the [template](template.md). Use the next number and a short, lowercase file name.

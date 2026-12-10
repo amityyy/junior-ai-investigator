@@ -1,0 +1,78 @@
+{
+  "bundle_version": "2026.12.0",
+  "description": "Approved public guidance for Junior AI Investigator: U.S. federal sources (CMS, HHS OIG, ACL and the U.S. Code). Guidance explains how to interpret and verify a signal; it never proves a fact about a case.",
+  "sources": [
+    {
+      "source_id": "acl_ltc_insurance_coverage",
+      "publisher": "U.S. Administration for Community Living (ACL), LongTermCare.gov",
+      "title": "What Long-term Care Insurance Covers",
+      "url": "https://acl.gov/ltc/costs-and-who-pays/what-is-long-term-care-insurance/what-long-term-care-insurance-covers",
+      "scope": "Consumer guide to the care settings and services long-term care insurance commonly covers. Not policy terms, not insurer procedure, and not a basis for screening cutoffs.",
+      "retrieved_on": "2026-12-09",
+      "content_sha256": "97eaf48cc9ae5a8b361600bdb7a013d00a281e205bb7c7e5af326e90cdf8e587"
+    },
+    {
+      "source_id": "acl_ltc_receiving_benefits",
+      "publisher": "U.S. Administration for Community Living (ACL), LongTermCare.gov",
+      "title": "Receiving Long-term Care Insurance Benefits",
+      "url": "https://acl.gov/ltc/costs-and-who-pays/what-is-long-term-care-insurance/receiving-long-term-care-insurance-benefits",
+      "scope": "Consumer guide to how long-term care insurance benefits are triggered and paid. Not policy terms; the insurer's own policy controls.",
+      "retrieved_on": "2026-12-09",
+      "content_sha256": "248a430c35d427bacde240e431faa736d8794ad88adbe467d7d03fcabbcf7691"
+    },
+    {
+      "source_id": "cms_mln_fraud_abuse",
+      "publisher": "U.S. Centers for Medicare & Medicaid Services (CMS), Medicare Learning Network",
+      "title": "Medicare Fraud & Abuse: Prevent, Detect, Report (MLN4649244, April 2026)",
+      "url": "https://www.cms.gov/outreach-and-education/medicare-learning-network-mln/mlnproducts/downloads/fraud-abuse-mln4649244.pdf",
+      "scope": "Medicare provider education. Defines fraud, abuse and the causes of improper payments; whether a payment is a mistake, abuse or fraud depends on the facts. Not a rule for long-term care insurance.",
+      "retrieved_on": "2026-12-09",
+      "content_sha256": "b8a0fa76ca75b43558ee8cf0a34b2d17c01d348b685f9af73523be483b26a748"
+    },
+    {
+      "source_id": "cms_rac_0091_duplicate_claims",
+      "publisher": "U.S. Centers for Medicare & Medicaid Services (CMS)",
+      "title": "Recovery Audit Program approved topic 0091 - Duplicate Claims - Professional Services",
+      "url": "https://www.cms.gov/research-statistics-data-and-systems/monitoring-programs/medicare-ffs-compliance-programs/recovery-audit-program/approved-rac-topics-items/0091-exact-duplicate-claims",
+      "scope": "Medicare fee-for-service professional services reviewed by Recovery Audit Contractors. Explains how a duplicate payment is defined and checked; not a rule for commercial long-term care insurance.",
+      "retrieved_on": "2026-12-09",
+      "content_sha256": "d6690e96c3d71bd75c9c738d63d9083ba6bee7887726d5674e3d5262ba60367a"
+    },
+    {
+      "source_id": "hhs_oig_pcs_advisory_2016",
+      "publisher": "U.S. Department of Health and Human Services, Office of Inspector General (HHS OIG)",
+      "title": "Investigative Advisory on Medicaid Fraud and Patient Harm Involving Personal Care Services (OIG-OR-2017-01)",
+      "url": "https://oig.hhs.gov/documents/additional-reports/1313/OIG-OR-2017-01-Complete%20Report.pdf",
+      "scope": "Medicaid personal care services delivered at home, from federal investigations in 2012-2016. Shows how investigators verify service dates and who provided care; proves nothing about a specific claim or a private LTC policy.",
+      "retrieved_on": "2026-12-09",
+      "content_sha256": "f566fa6544e408ead9517551a7891fee2b7102238270b47fe07b1351ebc25726"
+    },
+    {
+      "source_id": "hhs_oig_pcs_portfolio_2012",
+      "publisher": "U.S. Department of Health and Human Services, Office of Inspector General (HHS OIG)",
+      "title": "Personal Care Services: Trends, Vulnerabilities, and Recommendations for Improvement (OIG-12-12-01)",
+      "url": "https://oig.hhs.gov/documents/additional-reports/1317/OIG-12-12-01-Complete%20Report.pdf",
+      "scope": "Medicaid personal care services; synthesizes OIG audits, evaluations and investigations through 2012. Shows where billing controls fail and how investigators check dates and attendants; proves nothing about a specific claim or a private LTC policy.",
+      "retrieved_on": "2026-12-09",
+      "content_sha256": "33a78a126401911990c807b1e0c39adc05e8f14b7de352932cfe664ea7fa13c9"
+    },
+    {
+      "source_id": "usc_42_1396b_evv",
+      "publisher": "U.S. Government Publishing Office (govinfo), United States Code",
+      "title": "42 U.S.C. 1396b(l): Electronic visit verification system for personal care and home health care services (2023 edition)",
+      "url": "https://www.govinfo.gov/content/pkg/USCODE-2023-title42/html/USCODE-2023-title42-chap7-subchapXIX-sec1396b.htm",
+      "scope": "Federal Medicaid statute requiring states to verify in-home personal care and home health visits electronically. Lists what a visit record captures; does not bind private LTC insurers.",
+      "retrieved_on": "2026-12-09",
+      "content_sha256": "25c46cef7484b4dcaebf25a62cc2635d6d4a1b973cc9d9f2098b1de413bad6a2"
+    }
+  ],
+  "retrieval": {
+    "min_keyword_rank": 2.0,
+    "min_cosine_similarity": 0.475,
+    "calibrated": true
+  },
+  "embedding": {
+    "model": "text-embedding-3-small",
+    "dimensions": 1536
+  }
+}

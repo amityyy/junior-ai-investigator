@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from investigator.contracts.assessments import RiskLevel
+from investigator.contracts.common import CareSetting
 from investigator.referrals.evidence import describe_value
 from investigator.referrals.models import Referral
 from investigator.referrals.schema import FIELD_SPECS, ReferralField
@@ -15,7 +16,6 @@ from investigator.rules.cutoffs import (
     BILLING_PATTERN_SIGNALS,
     SCORED_SIGNALS,
     SHARED_CONTACT_FLAG,
-    CareSetting,
     Cutoff,
     care_setting_for,
     cutoff_for,
