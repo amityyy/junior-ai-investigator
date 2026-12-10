@@ -2,6 +2,7 @@
 reassessment that adds a new assessment version. Neither writes a review decision."""
 
 from investigator.conversation.model import ChatModel, OpenAIChatModel
+from investigator.conversation.review_context import review_context_from
 from investigator.conversation.service import (
     ConversationFailedError,
     ConversationService,
@@ -21,4 +22,5 @@ __all__ = [
     "OpenAIChatModel",
     "StaleAssessmentError",
     "ToolBox",
+    "review_context_from",
 ]

@@ -7,7 +7,7 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from investigator.assessments.build import DRAFT_SCHEMA_VERSION, build_ai_record
+from investigator.assessments.build import DRAFT_SCHEMA_VERSION, build_ai_record, shown_value
 from investigator.assessments.evidence_pack import build_pack
 from investigator.assessments.model import AssessmentModel, FallbackReason, ModelCallError
 from investigator.assessments.playbook import PLAYBOOK_VERSION
@@ -36,6 +36,7 @@ from investigator.contracts.documents import DocumentPage
 from investigator.contracts.runtime import LiveAIStatus
 from investigator.conversation.model import ChatModel
 from investigator.conversation.prompt import CHAT_INSTRUCTIONS, chat_input
+from investigator.conversation.review_context import review_brief
 from investigator.conversation.store import ChatStore
 from investigator.conversation.tools import ReviewContext, ToolBox, no_review_context
 from investigator.conversation.validation import ReplyRejectedError, check_reply
@@ -179,7 +180,9 @@ class ConversationService:
             f"\nPrevious version v{current.summary.ref.version}: risk "
             f"{current.summary.risk_level.value}; takeaway: {current.summary.takeaway}\n"
         )
-        request = build_request(pack, guidance, extra_instructions=REASSESS_NOTE + previous)
+        # The investigator's verdicts and notes inform the new version without becoming evidence.
+        brief = review_brief(self._review_context(case_id))
+        request = build_request(pack, guidance, extra_instructions=REASSESS_NOTE + previous + brief)
         reason = FallbackReason.INVALID_MODEL_OUTPUT
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
@@ -327,14 +330,18 @@ def _citation(citation_id: str, record: AssessmentRecord, tools: ToolBox) -> Cit
     if parsed.kind is CitationKind.PUBLIC_GUIDANCE:
         passages = {p.citation_id: p for p in record.guidance.passages} | tools.passages
         passage = passages.get(citation_id)
-        label = f"{passage.source.publisher}: {passage.locator}" if passage else citation_id
+        label = (
+            f"{passage.source.publisher}: {passage.heading or passage.locator}"
+            if passage
+            else citation_id
+        )
     elif parsed.kind is CitationKind.DOCUMENT:
         pages = {p.citation.citation_id: p for p in record.document_pages} | tools.pages
         page = pages.get(citation_id)
         label = f"{page.citation.label} (investigator-supplied)" if page else citation_id
     else:
         item = next((e for e in record.evidence if e.citation.citation_id == citation_id), None)
-        label = f"{item.label}: {item.value}" if item else citation_id
+        label = f"{item.label}: {shown_value(item.value)}" if item else citation_id
     return CitationRef(
         citation_id=citation_id, kind=parsed.kind, label=label[:200], case_id=parsed.case_id
     )

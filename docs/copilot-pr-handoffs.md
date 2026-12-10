@@ -270,5 +270,16 @@ steps you could not run.
   - The invoice page was cited in an `updated_view`.
   - Reassessment saved v2, moving the case from moderate to low.
   - A later question still explained v1, and a stale reassessment returned 409.
-- **Waiting on PR #6:** mounting the panel and the review-context tool.
-- **Phase B:** the remaining release checks.
+- **Phase B done after PR #6 merged:**
+  - The panel is mounted through `conversationSlot`, with document attachment; a reassessment reloads the case.
+  - `get_review_context` reads PR #6's saved verdicts, notes and decision, attributed to the investigator. Reassessment weighs them without changing review status.
+  - The CSV, replay and SYNTHETIC demo PDFs (`data/demo/`) are committed, because the assignment states the data is synthetic.
+  - The 3-slide write-up is in `docs/writeup/`.
+- **Browser walkthrough of C1050 with live AI:**
+  1. Question: payments are disclosed as not connected.
+  2. Invoice attached: the reply is an `updated_view` with a page citation.
+  3. The citation opens in the panel.
+  4. Reassessment: risk moderate -> low, with a thread marker.
+  5. Finding accepted and case decided as awaiting evidence.
+  6. Page refreshed: the thread persists, and the follow-up explains v1 vs v2 and the investigator's decision.
+- **Not run:** the three-run golden consistency check. The committed report lists one full-batch run and one comparison run.

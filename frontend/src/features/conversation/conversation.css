@@ -85,3 +85,20 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.chat-attach {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.chat-attached {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9em;
+}
+
+.chat-attached button {
+  padding: 0 0.4rem;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 
 import type { ApiClient } from '../../api/client'
 import { ApiRequestError } from '../../api/errors'
@@ -20,6 +20,11 @@ const REPLY_KIND: Record<NonNullable<ChatMessage['reply_kind']>, string> = {
   clarify: 'Needs clarification',
   not_available: 'Not available',
   updated_view: 'Updated view',
+}
+
+interface Attached {
+  documentId: string
+  title: string
 }
 
 type Load =
@@ -104,7 +109,9 @@ function Message({
       {unavailable.length > 0 && (
         <p className="chat-meta">
           Checked but not available:{' '}
-          {unavailable.map((s) => `${s.display_name} (${s.reason_code ?? s.status})`).join(', ')}
+          {unavailable
+            .map((s) => `${s.display_name} (${(s.reason_code ?? s.status).replaceAll('_', ' ')})`)
+            .join(', ')}
         </p>
       )}
     </li>
@@ -125,6 +132,9 @@ export function ConversationPanel({
   const [pending, setPending] = useState<'ask' | 'reassess' | null>(null)
   const [error, setError] = useState<ApiRequestError | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [attached, setAttached] = useState<Attached[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [uploadNote, setUploadNote] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -179,14 +189,45 @@ export function ConversationPanel({
       const turn = await client.sendChat(caseId, {
         message: text,
         assessmentId,
+        documentIds: attached.map((doc) => doc.documentId),
       })
       append([turn.question, turn.reply])
       setQuestion('')
+      setAttached([])
+      setUploadNote(null)
     } catch (failure) {
       // The question stays in the box, so retrying is one click.
       setError(asApiError(failure))
     } finally {
       setPending(null)
+    }
+  }
+
+  async function attach(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setUploading(true)
+    setError(null)
+    try {
+      const result = await client.uploadDocument(caseId, { file, fileName: file.name })
+      const { document } = result
+      setAttached((docs) =>
+        docs.some((d) => d.documentId === document.document_id)
+          ? docs
+          : [...docs, { documentId: document.document_id, title: document.title }],
+      )
+      // Uploads are evidence the investigator supplied; warnings stay visible before asking.
+      const warnings = document.warnings.map((w) => w.message)
+      setUploadNote(
+        [result.duplicate ? 'Already on this case; attached the saved copy.' : null, ...warnings]
+          .filter(Boolean)
+          .join(' ') || null,
+      )
+    } catch (failure) {
+      setError(asApiError(failure))
+    } finally {
+      setUploading(false)
     }
   }
 
@@ -245,6 +286,36 @@ export function ConversationPanel({
           disabled={!live || pending !== null}
           onChange={(event) => setQuestion(event.target.value)}
         />
+        <div className="chat-attach">
+          <label htmlFor="chat-document">Attach a document (PDF, image or text)</label>
+          <input
+            id="chat-document"
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.txt"
+            disabled={uploading || pending !== null}
+            onChange={attach}
+          />
+          {uploading && <span role="status">Uploading…</span>}
+          {attached.length > 0 && (
+            <ul className="chat-attached" aria-label="Attached documents">
+              {attached.map((doc) => (
+                <li key={doc.documentId}>
+                  {doc.title} ({doc.documentId}){' '}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${doc.title}`}
+                    onClick={() =>
+                      setAttached((docs) => docs.filter((d) => d.documentId !== doc.documentId))
+                    }
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {uploadNote && <p className="chat-meta">{uploadNote}</p>}
+        </div>
         <div className="chat-actions">
           <button type="submit" disabled={!live || pending !== null || !question.trim()}>
             {pending === 'ask' ? 'Asking…' : 'Ask'}

@@ -27,6 +27,8 @@ export interface ConversationSlotProps {
   /** The assessment on screen; questions about it must explain this version. */
   assessmentId: string
   onOpenCitation: (citationId: string) => void
+  /** Reloads the case, for example after a reassessment saves a newer version. */
+  onAssessmentChanged: () => void
 }
 
 /** Where PR #7 mounts the Ask this case panel, without rewriting the case shell. */
@@ -314,6 +316,7 @@ function CaseBody({
             caseId: detail.case_id,
             assessmentId,
             onOpenCitation: setCitation,
+            onAssessmentChanged: reloadCase,
           })
         ) : (
           <section className="panel muted" aria-label="Ask this case">

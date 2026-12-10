@@ -2,15 +2,19 @@
 
 A local prototype that prepares flagged long-term care referrals for an insurance fraud investigator. The AI drafts an assessment for each case. The investigator reviews the evidence, challenges the AI and decides what happens next. See the [design plan](docs/design-plan.md) and the [PR roadmap and Copilot handoffs](docs/copilot-pr-handoffs.md).
 
-> **Status: PR #5 AI assessments and PR #6 investigator workspace.** The React frontend and FastAPI backend run together, share a versioned API contract and report runtime status. The backend validates the referral file and computes the rule baseline and safety holds. It retrieves public guidance from PostgreSQL, asks the model for a structured assessment of each case, checks every draft in code, and saves the batch. It then serves the real queue, case, assessment and citation endpoints. Investigators can upload documents and open each page by its `D` citation.
+> **Status: all seven roadmap PRs are in.** The prototype does the following:
+> - Loads the 50 supplied referrals and validates every cell.
+> - Shows a saved, code-checked AI assessment for each case (`gpt-5.4-mini-2026-03-17`, 50 AI drafts, 0 fallbacks; [evaluation](data/evaluation/report.md)).
+> - Opens with a morning briefing and a queue split into lanes. Each case page shows its evidence, citations and the rule-baseline cross-check.
+> - Lets the investigator accept or reject findings, add notes and decide the case. With a key, they can also ask the case questions, attach documents and reassess.
 >
-> A replay of 50 validated AI drafts (`gpt-5.4-mini-2026-03-17`, 0 fallbacks) has been generated and is [evaluated here](data/evaluation/report.md). Like the supplied CSV, it stays out of Git until the repository owner confirms the interview data may be published, because each draft keeps the case's supplied values. The investigator workspace (morning briefing, queue, case page, Quick review and human review) runs on that batch. Case chat arrives in PR #7.
+> The supplied CSV is synthetic (the assignment says so), so it and the replay are committed: the app runs fully without a key. The [write-up](docs/writeup/junior-ai-investigator.pptx) covers the product, architecture, trade-offs and human-in-the-loop design.
 
 ## Prerequisites
 
 - Python 3.11 or newer (tested with 3.12)
 - Node.js 22.12+, 24 or 26 (tested with 26.13) and npm
-- No API key or Docker is needed. PostgreSQL with pgvector is needed only for the [public knowledge base](#public-knowledge-base); the app starts without it.
+- No API key or Docker is needed to browse and review. Case chat and reassessment need an OpenAI key. PostgreSQL with pgvector (for example in Docker) is needed only for live public-guidance search; see the [public knowledge base](#public-knowledge-base).
 
 ## Run it
 
@@ -21,10 +25,26 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 npm --prefix .\frontend ci
 npm --prefix .\frontend run build
+.\.venv\Scripts\python.exe -m investigator load-replay
 .\.venv\Scripts\python.exe -m uvicorn investigator.api:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Open <http://127.0.0.1:8000>. FastAPI serves both the built React app and `/api`, so a reviewer starts one process. The page should show **Connected**, **No assessments loaded** and **Live AI off**. Interactive API docs are at <http://127.0.0.1:8000/api/docs>.
+Open <http://127.0.0.1:8000>. FastAPI serves both the built React app and `/api`, so a reviewer starts one process. `load-replay` loads the 50 saved AI assessments; the page then shows the morning briefing and queue with **Live AI off**. Interactive API docs are at <http://127.0.0.1:8000/api/docs>.
+
+**To turn on case chat and reassessment**, set a key and model in the same shell before starting uvicorn:
+
+```powershell
+$env:OPENAI_API_KEY = "<your key>"
+$env:OPENAI_MODEL = "gpt-5.4-mini-2026-03-17"
+```
+
+**Optional: public-guidance search.** For chat and reassessment to search public guidance, also start pgvector and load the bundle (see [Public knowledge base](#public-knowledge-base)), then set `DATABASE_URL`. Without it, replies say guidance is not connected.
+
+**Suggested walkthrough (C1050):**
+1. Open C1050 from the queue and ask "Why this risk, and were payments checked?".
+2. Attach `data/demo/C1050-corrected-invoice.pdf` (SYNTHETIC) and ask whether it changes the duplicate-billing concern.
+3. Open the cited invoice page, then choose **Reassess with current evidence**.
+4. Review the new version and record a decision.
 
 Use `requirements.txt` instead of `requirements-dev.txt` to run the app without the test and lint tools. On macOS or Linux, use `python3 -m venv .venv` and `.venv/bin/python`.
 
@@ -40,7 +60,7 @@ Open <http://127.0.0.1:5173>. Vite reloads the UI on save and forwards `/api` to
 
 ### Check the referral file and rule baseline
 
-The supplied 50-case file is not in Git. Copy it to `data/sample_cases.csv`, or set `INVESTIGATOR_REFERRALS_CSV`, then run:
+The supplied 50-case file is `data/sample_cases.csv` (set `INVESTIGATOR_REFERRALS_CSV` to use another), then run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m investigator baseline
@@ -140,7 +160,7 @@ For each case, `assess` works in this order:
 .\.venv\Scripts\python.exe -m investigator load-replay
 ```
 
-Loading checks that the replay has one draft per case, was made from the current referral file, prompt, draft schema, playbook and knowledge corpus, and that every citation resolves. Otherwise it refuses and says how to regenerate. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data. **Status:** the replay contains every supplied field value, so `data/assessments/replay.json` is ignored by Git like the CSV. Commit both once the owner confirms the interview data may be published; until then, place a copy at that path or run `assess`.
+Loading checks that the replay has one draft per case, was made from the current referral file, prompt, draft schema, playbook and knowledge corpus, and that every citation resolves. Otherwise it refuses and says how to regenerate. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data. The replay is committed at `data/assessments/replay.json`; the assignment states the CSV is synthetic, so both are published.
 
 **Grade against the golden cases.** [`data/evaluation/golden_cases.json`](data/evaluation/golden_cases.json) writes down the expected *ranges* for the design plan's worked cases (C1001, C1015, C1022, C1024, C1031, C1037, C1042, C1050):
 
@@ -167,7 +187,7 @@ Both need `OPENAI_API_KEY` and `OPENAI_MODEL`. Set `DATABASE_URL` to a loaded kn
 - **Failures:** a reply that cites another case, cites something it did not read, or states a prohibited conclusion is rejected. The API then returns a retryable error and saves nothing.
 - **Reassessment:** it reads the case's uploaded pages as investigator-supplied evidence and saves version n+1, adding a `v1 -> v2` marker to the thread. It returns `409 stale_assessment` if the screen is out of date. Earlier versions and review status never change.
 
-**Demo documents** for the walkthrough are SYNTHETIC PDFs built from the referral file's claim numbers. They are written to `.local/demo/` and not committed:
+**Demo documents** for the walkthrough are SYNTHETIC PDFs built from the referral file's claim numbers, committed in `data/demo/`. To regenerate them:
 
 ```powershell
 .\.venv\Scripts\python.exe -m investigator demo-documents
@@ -185,7 +205,7 @@ Set these in the backend's shell. Never put secrets in the frontend or in Git. K
 | `INVESTIGATOR_DOCUMENTS_DIR` | `.local/documents` | Where uploaded originals are stored. Must not be inside the built UI folder. |
 | `INVESTIGATOR_FRONTEND_DIST` | `frontend/dist` | Built UI served by FastAPI. Skipped if there is no build. |
 | `INVESTIGATOR_LOG_LEVEL` | `INFO` | Log level for the JSON application logs. |
-| `INVESTIGATOR_REFERRALS_CSV` | `data/sample_cases.csv` | Referral file read by the `baseline`, `assess` and `load-replay` commands and by the case routes. Not committed. |
+| `INVESTIGATOR_REFERRALS_CSV` | `data/sample_cases.csv` | Referral file read by the `baseline`, `assess` and `load-replay` commands and by the case routes. |
 | `INVESTIGATOR_SQLITE_PATH` | `.local/investigator.sqlite3` | Local investigation state. Created on startup. |
 | `OPENAI_API_KEY` | unset | Enables live AI together with `OPENAI_MODEL`, embeds knowledge search queries, and lets `embed-knowledge` build bundle embeddings. Never returned by the API or logged. |
 | `OPENAI_MODEL` | unset | Model for `assess`, `evaluate-assessments --compare-guidance`, case chat and reassessment. |
@@ -209,4 +229,5 @@ Backend tests use temporary databases and never call a model; tests that need Po
 | [Architecture](docs/architecture.md) | System context, layers and dependency rules, repository map, data stores, contract flow and extension points |
 | [Decision records](docs/adr/README.md) | Why the stack, storage split, contract-first API and toolchain pins were chosen |
 | [Contributing](CONTRIBUTING.md) | Branch workflow, Definition of Done, required checks and coding conventions |
+| [Write-up (3 slides)](docs/writeup/junior-ai-investigator.pptx) | The product, architecture, trade-offs and how the investigator stays in control |
 | [PR handoffs](docs/copilot-pr-handoffs.md) | The seven roadmap PRs (PR #7 combines conversation and the reviewer release), their dependencies and copy-ready agent prompts |

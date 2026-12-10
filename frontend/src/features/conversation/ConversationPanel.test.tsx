@@ -89,7 +89,7 @@ describe('ConversationPanel', () => {
     )
 
     expect(onOpenCitation).toHaveBeenCalledWith('E:C9002:duplicate_service_billed')
-    expect(screen.getByText(/Payments \(not_connected\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Payments \(not connected\)/)).toBeInTheDocument()
   })
 
   it('keeps the question after a failed reply so it can be retried', async () => {
@@ -117,7 +117,33 @@ describe('ConversationPanel', () => {
     expect(sendChat).toHaveBeenLastCalledWith('C9002', {
       message: 'Why High?',
       assessmentId: V1,
+      documentIds: [],
     })
+  })
+
+  it('sends an uploaded document with the next question', async () => {
+    const uploadDocument = vi.fn().mockResolvedValue({
+      duplicate: false,
+      document: { document_id: 'doc-1', title: 'Corrected invoice', warnings: [] },
+    })
+    const sendChat = vi.fn().mockResolvedValue({ question, reply: answer })
+    renderPanel({ getChat: vi.fn().mockResolvedValue(thread([])), uploadDocument, sendChat })
+
+    const file = new File(['%PDF'], 'invoice.pdf', { type: 'application/pdf' })
+    fireEvent.change(await screen.findByLabelText(/Attach a document/), {
+      target: { files: [file] },
+    })
+    expect(await screen.findByText('Corrected invoice (doc-1)')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Does it help?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+
+    expect(await screen.findByText('The duplicate flag drove the call.')).toBeInTheDocument()
+    expect(sendChat).toHaveBeenCalledWith('C9002', {
+      message: 'Does it help?',
+      assessmentId: V1,
+      documentIds: ['doc-1'],
+    })
+    expect(screen.queryByText('Corrected invoice (doc-1)')).not.toBeInTheDocument()
   })
 
   it('stays readable but disabled when live AI is off', async () => {

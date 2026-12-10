@@ -314,7 +314,7 @@ class _Refs:
             label = f"{page.citation.label} (investigator-supplied)"
         else:
             item = self._pack.evidence_item(citation_id)
-            label = f"{item.label}: {_shown(item.value)}" if item else citation_id
+            label = f"{item.label}: {shown_value(item.value)}" if item else citation_id
         return CitationRef(
             citation_id=citation_id,
             kind=parsed.kind,
@@ -323,7 +323,7 @@ class _Refs:
         )
 
 
-def _shown(value: object) -> str:
+def shown_value(value: object) -> str:
     if value is None:
         return "missing"
     if isinstance(value, bool):

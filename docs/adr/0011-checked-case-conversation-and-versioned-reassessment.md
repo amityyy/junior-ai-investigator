@@ -38,7 +38,7 @@ Options considered:
   - It reuses PR #5's `retrieve_guidance`, `build_pack`, `check_draft` and `build_ai_record`. The case's uploaded pages are added as `D` evidence, labeled investigator-supplied.
   - The result is saved as version n+1 in the same batch, and a `v1 -> v2` marker is added to the thread. Earlier versions and review status are never changed; a failure keeps the current version.
 - **Batch prompts stay byte-identical.** Reassessment adds its note through `extra_instructions` and records `prompt_version` as `<batch>+reassess`. Documents enter the model input only when present, so the replay stays valid and a reassessment is never mistaken for a replayable batch draft.
-- **Demo documents are generated, not committed.** `demo-documents` writes SYNTHETIC PDFs for C1050 (a corrected invoice) and C1037 (an attendance log) into `.local/demo/`. They reuse claim numbers from the supplied file.
+- **Demo documents are generated and labeled.** `demo-documents` writes SYNTHETIC PDFs for C1050 (a corrected invoice) and C1037 (an attendance log) into `data/demo/`, reusing claim numbers from the supplied file.
 
 ## Consequences
 

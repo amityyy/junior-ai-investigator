@@ -1,4 +1,5 @@
 import { createApiClient, type ApiClient } from './api/client'
+import { ConversationPanel } from './features/conversation/ConversationPanel'
 import { RuntimeStatus } from './features/runtime/RuntimeStatus'
 import { WorkspaceApp } from './features/workspace/WorkspaceApp'
 
@@ -14,7 +15,10 @@ export default function App({ client = defaultClient }: { client?: ApiClient }) 
       </header>
       <main>
         <RuntimeStatus client={client} />
-        <WorkspaceApp client={client} />
+        <WorkspaceApp
+          client={client}
+          conversationSlot={(props) => <ConversationPanel client={client} {...props} />}
+        />
       </main>
     </div>
   )

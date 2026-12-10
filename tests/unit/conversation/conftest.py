@@ -14,7 +14,7 @@ from investigator.assessments.store import AssessmentStore
 from investigator.contracts.assessment_detail import AssessmentDraft
 from investigator.contracts.conversation import ReplyDraft, ReplyKind
 from investigator.conversation import ChatStore, ConversationService
-from investigator.conversation.tools import ToolBox
+from investigator.conversation.tools import ReviewContext, ToolBox, no_review_context
 from investigator.documents import (
     DocumentService,
     LocalDocumentStore,
@@ -74,7 +74,10 @@ class World:
     v1: str
 
     def service(
-        self, chat: FakeChatModel | None = None, assessor: FakeModel | None = None
+        self,
+        chat: FakeChatModel | None = None,
+        assessor: FakeModel | None = None,
+        review_context: ReviewContext = no_review_context,
     ) -> ConversationService:
         return ConversationService(
             chats=ChatStore(self.db),
@@ -85,6 +88,7 @@ class World:
             corpus=None,
             chat_model=chat,
             assessment_model=assessor,
+            review_context=review_context,
             clock=lambda: GENERATED_AT,
         )
 

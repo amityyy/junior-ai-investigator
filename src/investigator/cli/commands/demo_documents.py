@@ -1,5 +1,5 @@
 """``demo-documents``: write two SYNTHETIC PDFs for the reassessment walkthrough. They reuse claim
-numbers from the referral file, so they are written to .local/ and never committed."""
+numbers from the referral file; the committed copies in data/demo/ were made this way."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import pymupdf
 from investigator.cli.commands._assessment_setup import read_referrals
 from investigator.referrals import Referral, ReferralNotFoundError, ReferralSettings
 
-DEFAULT_OUTPUT = Path(".local") / "demo"
+DEFAULT_OUTPUT = Path("data") / "demo"
 _BANNER = "SYNTHETIC DEMO DOCUMENT - written by `investigator demo-documents`, not supplied data."
 
 

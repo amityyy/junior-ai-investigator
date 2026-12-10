@@ -19,7 +19,12 @@ from investigator.assessments.reader import AssessmentReader
 from investigator.assessments.snapshot import SnapshotAssessmentReader
 from investigator.assessments.store import AssessmentStore
 from investigator.config import Settings
-from investigator.conversation import ChatStore, ConversationService, OpenAIChatModel
+from investigator.conversation import (
+    ChatStore,
+    ConversationService,
+    OpenAIChatModel,
+    review_context_from,
+)
 from investigator.documents import (
     DocumentService,
     DocumentSettings,
@@ -45,7 +50,10 @@ def _operation_id(route: APIRoute) -> str:
 
 
 def _conversation_service(
-    settings: Settings, referrals: ReferralReader, documents: DocumentService
+    settings: Settings,
+    referrals: ReferralReader,
+    documents: DocumentService,
+    review: ReviewService,
 ) -> ConversationService:
     """Live models only when configured; the thread stays readable without them."""
     api_key, model = settings.openai_api_key(), settings.openai_model
@@ -64,6 +72,7 @@ def _conversation_service(
         corpus=knowledge.corpus,
         chat_model=chat_model,
         assessment_model=assessment_model,
+        review_context=review_context_from(review.review),
     )
 
 
@@ -116,9 +125,6 @@ def create_app(
     batch_reader = assessment_reader or SnapshotAssessmentReader(
         AssessmentStore(settings.sqlite_path), referral_reader, documents=document_service
     )
-    app.state.conversation_service = conversation_service or _conversation_service(
-        settings, referral_reader, document_service
-    )
     review_repository = SqliteReviewRepository(settings.sqlite_path)
     # Queue and case reads show the investigator's saved status; review checks the raw batch.
     app.state.assessment_reader = ReviewStatusOverlay(batch_reader, review_repository)
@@ -130,6 +136,10 @@ def create_app(
             ).assessment
         ),
         review_repository,
+    )
+    # Chat reads the saved review (read-only) and reassessment weighs it; neither writes it.
+    app.state.conversation_service = conversation_service or _conversation_service(
+        settings, referral_reader, document_service, app.state.review_service
     )
 
     install_error_handlers(app)

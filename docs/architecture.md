@@ -63,7 +63,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `data/knowledge/` | Versioned public-guidance bundle: 7 federal sources, 31 passages, 10 signal and 5 scheme cards. `text-embedding-3-small` embeddings and keyword and cosine cutoffs calibrated on the tuning queries; `evaluation/` holds 36 tuning and held-out queries and the latest report | PR #3 | Implemented |
 | `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation, page extraction and case-scoped reads | PR #4 | Implemented |
 | `data/evaluation/golden_cases.json` | Expected ranges for the design plan's worked cases, graded by `evaluate-assessments`; `report.md` holds the latest results | PR #5 | Implemented |
-| `data/assessments/replay.json` | The replay of 50 validated AI drafts, loaded by `load-replay` | PR #5 | Generated; ignored by Git like the supplied CSV until the owner approves publishing |
+| `data/assessments/replay.json` | The replay of 50 validated AI drafts, loaded by `load-replay` | PR #5 | Committed (the assignment's data is synthetic) |
 | `src/investigator/review/` | Finding verdicts, notes, case decisions, Quick review lane moves and the records-request template in append-only SQLite records; stale-write and safety-limit checks at save time; the status overlay on queue and case reads ([ADR 0010](adr/0010-human-review-records-and-save-time-safety.md)) | PR #6 | Implemented |
 | `src/investigator/conversation/` | Case thread store, read-only tools, the bounded OpenAI tool loop, reply checks and versioned reassessment ([ADR 0011](adr/0011-checked-case-conversation-and-versioned-reassessment.md)) | PR #7 | Implemented |
 | `frontend/src/api/` | Typed `ApiClient` (runtime, queue, case, document, assessment, citation, chat and reassessment calls) and the generated `schema.gen.ts` (not committed) | PR #1, #4, #5, #7 | Implemented |
@@ -74,7 +74,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `tests/builders.py` | Builders for synthetic referral rows, CSV bytes, PDFs and images | PR #2, PR #4 | Implemented |
 | `docs/` | Design plan, PR handoffs, this guide and decision records | Everyone | Implemented |
 
-`data/sample_cases.csv`, the supplied 50-case file, stays out of Git until the repository owner confirms it may be published. Point `INVESTIGATOR_REFERRALS_CSV` at a local copy.
+`data/sample_cases.csv`, the supplied 50-case file, is committed: the assignment states it is synthetic. `data/demo/` holds the SYNTHETIC walkthrough PDFs from `demo-documents`.
 
 ## Referral intake and the rule baseline
 
