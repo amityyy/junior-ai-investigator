@@ -39,6 +39,7 @@ from investigator.contracts.citations import (
     team_conclusion_citation,
 )
 from investigator.contracts.common import (
+    CareSetting,
     CaseId,
     ContractModel,
     KnownReasonCode,
@@ -66,6 +67,24 @@ from investigator.contracts.documents import (
     PageTextStatus,
 )
 from investigator.contracts.errors import ErrorBody, ErrorCode, ErrorEnvelope, FieldIssue
+from investigator.contracts.knowledge import (
+    PUBLIC_GUIDANCE_SOURCE_ID,
+    CardField,
+    CardFieldLabel,
+    CardKind,
+    KnowledgeCard,
+    KnowledgeCardsRead,
+    KnowledgePassage,
+    KnowledgePassageHit,
+    KnowledgePassageRead,
+    KnowledgeReasonCode,
+    KnowledgeSearchRead,
+    KnowledgeSearchRequest,
+    KnowledgeSearchResult,
+    KnowledgeSource,
+    KnowledgeTopic,
+    RetrievalMode,
+)
 from investigator.contracts.runtime import (
     AssessmentBatchRead,
     HealthResponse,
@@ -74,6 +93,7 @@ from investigator.contracts.runtime import (
 )
 
 __all__ = [
+    "PUBLIC_GUIDANCE_SOURCE_ID",
     "AssessmentBatchInfo",
     "AssessmentBatchRead",
     "AssessmentId",
@@ -81,6 +101,10 @@ __all__ = [
     "AssessmentRef",
     "AssessmentSummary",
     "BatchProvenance",
+    "CardField",
+    "CardFieldLabel",
+    "CardKind",
+    "CareSetting",
     "CaseDetail",
     "CaseDocument",
     "CaseDocumentDetail",
@@ -111,6 +135,17 @@ __all__ = [
     "HealthResponse",
     "HoldCode",
     "InvalidCitationIdError",
+    "KnowledgeCard",
+    "KnowledgeCardsRead",
+    "KnowledgePassage",
+    "KnowledgePassageHit",
+    "KnowledgePassageRead",
+    "KnowledgeReasonCode",
+    "KnowledgeSearchRead",
+    "KnowledgeSearchRequest",
+    "KnowledgeSearchResult",
+    "KnowledgeSource",
+    "KnowledgeTopic",
     "KnownReasonCode",
     "Lane",
     "LaneCount",
@@ -121,6 +156,7 @@ __all__ = [
     "QueueResponse",
     "ReadResult",
     "ReasonCode",
+    "RetrievalMode",
     "ReviewStatus",
     "RiskLevel",
     "RuntimeInfo",

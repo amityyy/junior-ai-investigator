@@ -48,7 +48,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 |---|---|---|---|
 | `contracts/openapi.json` | API contract generated from the backend; the frontend generates its types from it | PR #1 | Implemented |
 | `contracts/examples/` | Example responses validated by backend and frontend tests; `.fixture` files are test data | PR #1 | Implemented |
-| `src/investigator/contracts/` | Pydantic API shapes: IDs, citations, source status, assessments, queue, case, runtime, errors | PR #1; each PR adds a module | Implemented |
+| `src/investigator/contracts/` | Pydantic API shapes: IDs, citations, source status, assessments, queue, case, runtime, errors, public knowledge | PR #1; each PR adds a module | Implemented |
 | `src/investigator/config.py` | App-wide settings and the `env_value` helper for feature settings | PR #1 | Implemented |
 | `src/investigator/api/` | App factory, error envelope, request IDs, dependencies, static UI serving | PR #1 | Implemented |
 | `src/investigator/api/routes/` | One module per feature with `router = APIRouter()`; mounted under `/api` automatically | PR #1; each PR adds a module | Implemented |
@@ -59,8 +59,8 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
 | `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Implemented |
 | `src/investigator/sources/` | The source registry: which sources exist and whether each is connected | PR #2 | Implemented |
-| `src/investigator/knowledge/` | `KnowledgeReader`, PostgreSQL schema, bundle loader and hybrid search | PR #3 | Planned |
-| `data/knowledge/` | Versioned public-guidance bundle: sources, passages, cards and embeddings | PR #3 | Planned |
+| `src/investigator/knowledge/` | `KnowledgeReader`, PostgreSQL DDL (`schema.sql`), bundle loader and fingerprint, hybrid search with rank fusion, query embedder protocol and OpenAI adapter, retrieval evaluation and calibration ([ADR 0008](adr/0008-knowledge-bundle-and-visible-degradation.md)) | PR #3 | Implemented |
+| `data/knowledge/` | Versioned public-guidance bundle: 7 federal sources, 31 passages, 10 signal and 5 scheme cards. `text-embedding-3-small` embeddings and keyword and cosine cutoffs calibrated on the tuning queries; `evaluation/` holds 36 tuning and held-out queries and the latest report | PR #3 | Implemented |
 | `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation, page extraction and case-scoped reads | PR #4 | Implemented |
 | `src/investigator/review/` | Finding decisions, notes, dispositions and stale-write checks | PR #6 | Planned |
 | `src/investigator/conversation/` | Case conversation, read-only tools, citation checks and reassessment | PR #7 | Planned |
@@ -68,7 +68,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `frontend/src/test/` | Shared test helpers: contract examples and `stubApiClient` | PR #1, PR #4 | Implemented |
 | `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` implemented |
 | `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client; `tests/unit/<feature>/` mirrors a feature package | Each PR | Implemented |
-| `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case | Each PR | Implemented |
+| `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case; `knowledge/` holds a synthetic bundle with deterministic vectors | Each PR | Implemented |
 | `tests/builders.py` | Builders for synthetic referral rows, CSV bytes, PDFs and images | PR #2, PR #4 | Implemented |
 | `docs/` | Design plan, PR handoffs, this guide and decision records | Everyone | Implemented |
 

@@ -1,0 +1,107 @@
+[
+  {
+    "card_id": "card-signal-fx-duplicate",
+    "kind": "signal",
+    "title": "Fixture duplicate signal",
+    "signals": [
+      "duplicate_service_billed"
+    ],
+    "topics": [
+      "duplicate_billing"
+    ],
+    "fields": [
+      {
+        "name": "indicates",
+        "label": "source_backed",
+        "text": "Fixture: compare payments.",
+        "passage_ids": [
+          "fx-duplicate-payment"
+        ]
+      },
+      {
+        "name": "legitimate_explanations",
+        "label": "source_backed",
+        "text": "Fixture: a corrected claim.",
+        "passage_ids": [
+          "fx-corrected-claim"
+        ]
+      },
+      {
+        "name": "care_setting_differences",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      },
+      {
+        "name": "verifying_records",
+        "label": "source_backed",
+        "text": "Fixture: service lines and payments.",
+        "passage_ids": [
+          "fx-duplicate-payment"
+        ]
+      },
+      {
+        "name": "combinations",
+        "label": "prototype_assumption",
+        "text": "Fixture assumption.",
+        "passage_ids": []
+      },
+      {
+        "name": "limits",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      }
+    ]
+  },
+  {
+    "card_id": "card-scheme-fx-not-provided",
+    "kind": "scheme",
+    "title": "Fixture services not provided",
+    "signals": [
+      "weekly_visit_frequency",
+      "member_provider_distance_miles"
+    ],
+    "topics": [
+      "services_not_provided"
+    ],
+    "fields": [
+      {
+        "name": "how_it_works",
+        "label": "source_backed",
+        "text": "Fixture: volumes of hours.",
+        "passage_ids": [
+          "fx-visit-volume"
+        ]
+      },
+      {
+        "name": "signals_together",
+        "label": "source_backed",
+        "text": "Fixture: travel distance.",
+        "passage_ids": [
+          "fx-travel-distance"
+        ]
+      },
+      {
+        "name": "look_alikes",
+        "label": "prototype_assumption",
+        "text": "Fixture assumption.",
+        "passage_ids": []
+      },
+      {
+        "name": "confirming_evidence",
+        "label": "source_backed",
+        "text": "Fixture: dates of service.",
+        "passage_ids": [
+          "fx-general-records"
+        ]
+      },
+      {
+        "name": "records_to_request",
+        "label": "gap",
+        "text": "No public guidance found.",
+        "passage_ids": []
+      }
+    ]
+  }
+]

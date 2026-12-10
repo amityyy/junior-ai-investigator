@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.165,<0.166",
+    "openai>=3.62,<4",
+    "pgvector>=0.5.1,<0.6",
+    "psycopg[binary]>=3.3,<3.4",
     "pydantic>=2.14,<3",
     "pymupdf>=2.2,<2.3",
     "python-multipart>=0.0.34,<0.1",
@@ -28,6 +31,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
+"investigator.knowledge" = ["*.sql"]
 "investigator.storage.migrations" = ["*.sql", "README.md"]
 
 [tool.pytest.ini_options]

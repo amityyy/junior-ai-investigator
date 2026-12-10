@@ -1,0 +1,24 @@
+{
+  "bundle_version": "fixture-1",
+  "description": "SYNTHETIC TEST FIXTURE. Invented passages and deterministic concept vectors for tests; not real guidance and not model output.",
+  "sources": [
+    {
+      "source_id": "fixture_public_source",
+      "publisher": "Synthetic fixture publisher (not real guidance)",
+      "title": "Synthetic retrieval fixture",
+      "url": "https://example.org/fixture-guidance",
+      "scope": "Synthetic test fixture only. Not guidance for any program or case.",
+      "retrieved_on": "2026-12-01",
+      "content_sha256": "51fc5162cab718de70faae2c2db17644e3bbd4350b98d8fd811b472964ae78a2"
+    }
+  ],
+  "retrieval": {
+    "min_keyword_rank": 0.0,
+    "min_cosine_similarity": 0.5,
+    "calibrated": false
+  },
+  "embedding": {
+    "model": "fixture-concept-embedder",
+    "dimensions": 8
+  }
+}
