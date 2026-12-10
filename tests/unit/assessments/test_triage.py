@@ -7,6 +7,7 @@ from investigator.contracts.assessment_detail import DraftSignalWeighting, Signa
 from investigator.contracts.assessments import AssessmentKind, RiskLevel, TriageCall
 from investigator.contracts.cases import HoldCode, Lane
 from investigator.rules import BaselineReport
+from tests.support import EventLog
 from tests.unit.assessments.conftest import make_triage
 from tests.unit.assessments.fakes import PASSAGE, FakeKnowledge, FakeModel, draft_for, model_error
 
@@ -37,7 +38,9 @@ def test_retrieves_guidance_first_and_keeps_it_separate_from_case_evidence(
     )
 
 
-def test_a_valid_draft_is_saved_with_app_attached_labels_and_lane(report: BaselineReport) -> None:
+def test_a_valid_draft_is_saved_with_app_attached_labels_and_lane(
+    report: BaselineReport, log_events: EventLog
+) -> None:
     batch = make_triage(FakeModel(draft_for("C9002")), FakeKnowledge()).run(
         report, case_ids=["C9002"]
     )
@@ -52,6 +55,19 @@ def test_a_valid_draft_is_saved_with_app_attached_labels_and_lane(report: Baseli
     assert record.findings[0].label is SourceLabel.FROM_THE_DATA
     assert (batch.info.ai_draft_count, batch.info.rules_only_fallback_count) == (1, 0)
     assert batch.info.model == "fake-model-for-tests"
+    logged = log_events.one("assessment.case_completed")
+    assert logged["assessment_id"] == record.summary.ref.assessment_id
+    assert (logged["kind"], logged["risk_level"], logged["rule_baseline_risk"]) == (
+        "ai_draft",
+        "high",
+        "high",
+    )
+    assert (logged["agrees_with_rules"], logged["attempts"], logged["guidance_passages"]) == (
+        True,
+        1,
+        1,
+    )
+    assert log_events.one("assessment.batch_completed")["ai_draft_count"] == 1
 
 
 def test_ai_low_against_rules_high_adds_a_disagreement_hold(report: BaselineReport) -> None:
@@ -95,7 +111,7 @@ def test_an_invalid_draft_is_retried_once(report: BaselineReport) -> None:
 
 
 def test_falls_back_to_the_labeled_rules_template_and_counts_it_separately(
-    report: BaselineReport,
+    report: BaselineReport, log_events: EventLog
 ) -> None:
     timeout = ModelCallError(FallbackReason.MODEL_TIMEOUT, retryable=True)
     model = FakeModel(INVALID, INVALID, timeout, timeout)
@@ -112,6 +128,22 @@ def test_falls_back_to_the_labeled_rules_template_and_counts_it_separately(
     assert (batch.info.ai_draft_count, batch.info.rules_only_fallback_count) == (0, 2)
     assert batch.info.model is None
     assert len(model.requests) == 4
+    failures = log_events.events("assessment.attempt_failed")
+    assert [(f["case_id"], f["attempt"], f["reason"]) for f in failures] == [
+        ("C9002", 1, "invalid_model_output"),
+        ("C9002", 2, "invalid_model_output"),
+        ("C9003", 1, "model_timeout"),
+        ("C9003", 2, "model_timeout"),
+    ]
+    # Validation problems name the check that failed, not the model's words.
+    assert "Fraud occurred" not in json.dumps(failures)
+    assert failures[0]["problems"]
+    completed = log_events.events("assessment.case_completed")
+    assert [(c["kind"], c["fallback_reason"], c["attempts"]) for c in completed] == [
+        ("rules_only_fallback", "invalid_model_output", 2),
+        ("rules_only_fallback", "model_timeout", 2),
+    ]
+    assert log_events.one("assessment.batch_completed")["rules_only_fallback_count"] == 2
 
 
 def test_a_non_retryable_error_falls_back_after_one_call(report: BaselineReport) -> None:

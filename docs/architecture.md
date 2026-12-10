@@ -55,7 +55,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/cli/commands/` | One module per command with `register(subparsers)`; discovered automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
 | `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0501` assessments, `0601` human review, `0602` finding verdicts, `0701` case conversation) |
-| `src/investigator/assessments/` | Evidence pack, guidance retrieval, prompt, model adapter, draft checks, rules-only fallback, batch triage, SQLite snapshots, replay, golden grading and the snapshot reader the API serves ([ADR 0009](adr/0009-checked-assessment-batch-and-replay.md)) | PR #1, PR #5 | Implemented |
+| `src/investigator/assessments/` | Evidence pack, guidance retrieval, prompt, model adapter, draft checks, rules-only fallback, batch triage, run events (`events.py`), SQLite snapshots, replay, golden grading and the snapshot reader the API serves ([ADR 0009](adr/0009-checked-assessment-batch-and-replay.md)) | PR #1, PR #5 | Implemented |
 | `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
 | `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Implemented |
 | `src/investigator/sources/` | The source registry: which sources exist and whether each is connected | PR #2 | Implemented |
@@ -171,6 +171,15 @@ POST /api/cases/{case}/reassessments {expected_assessment_id}
 4. Error handlers turn every failure into one `ErrorEnvelope` with a stable code, message, request ID and `retryable` flag. Validation errors name the field without echoing the value.
 5. One JSON access-log line records the request ID, method, path, status and duration. Logs never contain keys, chat text, notes or file contents.
 
+## Event log
+
+Services record what the AI decided and what the investigator did as structured events, written with `log_event(logger, "area.what_happened", **fields)` from `investigator.logging_config`. The README lists the events.
+
+- **Same line format as the access log:** events carry the request ID, so one browser action can be followed from the access line to the review or chat event it caused.
+- **Field names are checked:** fields named like free text, secrets or files (`text`, `note`, `message`, `key`, `file_name` and similar) and non-scalar values are dropped and listed in `dropped_fields`, unless the name ends in `_id`, `_ids` or `_count`. Logging never raises, so it cannot fail a request.
+- **Tested at every call site:** an autouse fixture in `tests/conftest.py` captures events in every test and fails a test whose events have a malformed name or dropped fields. Tests assert on events through the `log_events` fixture.
+- **Where it goes:** stderr, plus a JSON-lines file when `INVESTIGATOR_LOG_FILE` is set.
+
 ## Contract flow
 
 ```text
@@ -195,5 +204,6 @@ Add a file instead of editing a shared registry:
 | An API shape | `src/investigator/contracts/<feature>.py`, exported from `contracts/__init__.py` |
 | A UI feature | `frontend/src/features/<feature>/` |
 | A test resource | Use the `postgres_url`, `supplied_referrals_csv` or `live_model` fixture with its marker |
+| A logged event | Call `log_event` in the service with IDs, labels and counts; assert it with the `log_events` fixture and add it to the README event table |
 | A collaborator routes need | A keyword argument on `create_app` with a production default, stored on `app.state` and exposed in `api/dependencies.py`. Reuse `referral_reader` and `document_store` rather than adding parallel ones. |
 | An `ApiClient` method | Add it to `frontend/src/api/client.ts` and to `stubApiClient` in `frontend/src/test/apiClient.ts`, so existing tests keep compiling |
