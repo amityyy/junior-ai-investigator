@@ -41,6 +41,10 @@ class CasePack:
     def case_id(self) -> str:
         return self.case.case_id
 
+    @property
+    def peer_amount_delta(self) -> float | None:
+        return self.case.referral.number(ReferralField.AMOUNT_VS_PEER_AVG_PCT)
+
     def evidence_item(self, citation_id: str) -> EvidenceItem | None:
         return self._by_id.get(citation_id)
 
@@ -131,7 +135,17 @@ class CasePack:
                 for matched in self.checks
             ],
         }
-        # Only reassessments add documents, so batch prompts stay byte-identical.
+        if (delta := self.peer_amount_delta) is not None:
+            direction = "above" if delta > 0 else "below"
+            content["peer_amount_comparison"] = {
+                "id": self.case.referral.citation_id(ReferralField.AMOUNT_VS_PEER_AVG_PCT),
+                "meaning": (
+                    f"{_normal(Decimal(str(delta))):f}% {direction} the peer average"
+                    if delta
+                    else "Equal to the peer average"
+                ),
+            }
+        # Only eligible pages with text enter a reassessment's evidence.
         if self.documents:
             content["uploaded_documents"] = [
                 {

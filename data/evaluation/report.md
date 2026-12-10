@@ -4,6 +4,8 @@ Model `gpt-5.4-mini-2026-03-17`, prompt `2026-12-09.3`, knowledge bundle `2026.1
 
 These are **code checks against the golden cases' expected ranges**, not a measure of fraud accuracy. Reasoning quality still needs a person to read the drafts (design plan section 5).
 
+**Replay correction:** an offline review corrected the peer-average explanations in C1005, C1006, C1007, C1023, C1024 and C1042. The CSV field is a signed percent difference, not a percent of the average. The original 50 drafts' classifications and lanes were retained; the revised replay passes the current draft checks on all 50 cases and the golden checks on all 8. No model was rerun. The run statistics and guidance comparison below describe the original model runs.
+
 ## Full batch (the replay)
 
 - **Drafts:** 50 of 50 cases produced a validated AI draft. There were 0 rules-only fallbacks and 0 rejected first attempts.

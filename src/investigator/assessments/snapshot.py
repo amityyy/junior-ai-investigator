@@ -3,6 +3,8 @@ browsing never calls the model; a batch that no longer matches the referral file
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from investigator.assessments.reader import (
     AssessmentNotFoundError,
     AssessmentsNotReadyError,
@@ -32,6 +34,7 @@ from investigator.contracts.citations import (
     parse_citation_id,
 )
 from investigator.contracts.common import KnownReasonCode, SourceAvailability, SourceStatus
+from investigator.contracts.knowledge import KnowledgePassage
 from investigator.contracts.runtime import AssessmentBatchRead, LiveAIStatus
 from investigator.documents.service import (
     CaseDocumentReader,
@@ -69,11 +72,13 @@ class SnapshotAssessmentReader:
         *,
         documents: CaseDocumentReader | None = None,
         registry: SourceRegistry | None = None,
+        chat_passage: Callable[[str, str], KnowledgePassage | None] | None = None,
     ) -> None:
         self._store = store
         self._referrals = referrals
         self._documents = documents
         self._registry = registry or default_source_registry()
+        self._chat_passage = chat_passage
 
     def batch_status(self) -> AssessmentBatchRead:
         stored = self._store.current_batch()
@@ -170,12 +175,11 @@ class SnapshotAssessmentReader:
             for record in self._store.case_records(stored.info.batch_id, case_id):
                 for passage in record.guidance.passages:
                     if passage.citation_id == citation_id:
-                        citation = CitationRef(
-                            citation_id=citation_id,
-                            kind=CitationKind.PUBLIC_GUIDANCE,
-                            label=f"{passage.source.publisher}: {passage.locator}"[:200],
-                        )
-                        return CitationResolution(citation=citation, passage=passage)
+                        return _guidance_citation(passage)
+            if self._chat_passage is not None:
+                chat_passage = self._chat_passage(case_id, citation_id)
+                if chat_passage is not None:
+                    return _guidance_citation(chat_passage)
         raise CitationNotFoundError(citation_id)
 
     def _current(self) -> tuple[StoredBatch, ReferralBatch]:
@@ -247,3 +251,12 @@ def _unavailable(reason: str) -> AssessmentBatchRead:
     return AssessmentBatchRead(
         status=SourceStatus.UNAVAILABLE, source_id=SOURCE_ID, reason_code=reason
     )
+
+
+def _guidance_citation(passage: KnowledgePassage) -> CitationResolution:
+    citation = CitationRef(
+        citation_id=passage.citation_id,
+        kind=CitationKind.PUBLIC_GUIDANCE,
+        label=f"{passage.source.publisher}: {passage.locator}"[:200],
+    )
+    return CitationResolution(citation=citation, passage=passage)

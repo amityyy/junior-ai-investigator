@@ -22,11 +22,13 @@ function QuickReviewCase({
   item,
   onHandled,
   onSkip,
+  onRefreshQueue,
 }: {
   client: ApiClient
   item: QueueItem
   onHandled: (message: string) => void
   onSkip: () => void
+  onRefreshQueue: () => void
 }) {
   const { resource, reload } = useResource(
     (signal) =>
@@ -146,7 +148,7 @@ function QuickReviewCase({
           </button>
         </div>
       )}
-      {error && <WriteError error={error} onRefresh={reload} />}
+      {error && <WriteError error={error} onRefresh={onRefreshQueue} />}
     </article>
   )
 }
@@ -206,7 +208,15 @@ function WhyNotHere({ queue }: { queue: QueueResponse }) {
 }
 
 /** One Quick review case at a time. Closing is never done in bulk. */
-export function QuickReview({ client, queue }: { client: ApiClient; queue: QueueResponse }) {
+export function QuickReview({
+  client,
+  queue,
+  onRefreshQueue,
+}: {
+  client: ApiClient
+  queue: QueueResponse
+  onRefreshQueue: () => void
+}) {
   const [handled, setHandled] = useState<Record<string, string>>({})
   const [skipped, setSkipped] = useState<string[]>([])
   const [lastMessage, setLastMessage] = useState<string | null>(null)
@@ -242,6 +252,7 @@ export function QuickReview({ client, queue }: { client: ApiClient; queue: Queue
             setLastMessage(message)
           }}
           onSkip={() => setSkipped((value) => [...value, current.case_id])}
+          onRefreshQueue={onRefreshQueue}
         />
       ) : (
         <p>

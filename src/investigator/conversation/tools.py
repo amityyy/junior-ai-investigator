@@ -161,6 +161,7 @@ class ToolBox:
             "evidence": items,
             "signal_markers": content["signal_markers"],
             "data_checks": content["data_checks"],
+            "peer_amount_comparison": content.get("peer_amount_comparison"),
         }
 
     def _source(self, kind: str, document_id: str | None, page: int | None) -> dict[str, Any]:
@@ -180,9 +181,14 @@ class ToolBox:
         if self.documents is None:
             return {"status": "unavailable", "reason": KnownReasonCode.NOT_CONNECTED.value}
         case_id = self.pack.case_id
-        if document_id is None:
-            listing = self.documents.list_documents(case_id)
+        listing = self.documents.list_documents(case_id)
+        if document_id is None or listing.status is SourceStatus.ERROR:
             return listing.model_dump(mode="json")
+        document = next((d for d in listing.data or [] if d.document_id == document_id), None)
+        if document is None:
+            return {"status": "empty", "reason": "no such document on this case"}
+        if document.mentions_only_other_claim_numbers:
+            return {"status": "unavailable", "reason": "claim_number_mismatch"}
         try:
             excerpt = self.documents.read_excerpt(case_id, document_id, f"p{page or 1}")
         except (DocumentNotFoundError, PageNotFoundError):

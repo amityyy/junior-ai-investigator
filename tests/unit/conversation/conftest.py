@@ -21,6 +21,7 @@ from investigator.documents import (
     SqliteDocumentRepository,
     UploadedFile,
 )
+from investigator.knowledge.reader import KnowledgeReader
 from investigator.referrals import CsvReferralReader, load_referral_csv
 from investigator.rules import evaluate_batch
 from investigator.storage.sqlite import migrate
@@ -78,13 +79,15 @@ class World:
         chat: FakeChatModel | None = None,
         assessor: FakeModel | None = None,
         review_context: ReviewContext = no_review_context,
+        *,
+        knowledge: KnowledgeReader | None = None,
     ) -> ConversationService:
         return ConversationService(
             chats=ChatStore(self.db),
             assessments=self.assessments,
             referrals=CsvReferralReader(EDGE_CASES_CSV),
             documents=self.documents,
-            knowledge=FakeKnowledge(),
+            knowledge=knowledge if knowledge is not None else FakeKnowledge(),
             corpus=None,
             chat_model=chat,
             assessment_model=assessor,

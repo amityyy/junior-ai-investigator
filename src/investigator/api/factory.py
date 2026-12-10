@@ -54,6 +54,7 @@ def _conversation_service(
     referrals: ReferralReader,
     documents: DocumentService,
     review: ReviewService,
+    chats: ChatStore,
 ) -> ConversationService:
     """Live models only when configured; the thread stays readable without them."""
     api_key, model = settings.openai_api_key(), settings.openai_model
@@ -64,7 +65,7 @@ def _conversation_service(
         assessment_model = OpenAIAssessmentModel(api_key=api_key, model=model)
     knowledge = connect_knowledge(api_key)
     return ConversationService(
-        chats=ChatStore(settings.sqlite_path),
+        chats=chats,
         assessments=AssessmentStore(settings.sqlite_path),
         referrals=referrals,
         documents=documents,
@@ -121,9 +122,13 @@ def create_app(
         repository=SqliteDocumentRepository(settings.sqlite_path),
     )
     app.state.document_service = document_service
+    chats = ChatStore(settings.sqlite_path)
     # The saved batch in SQLite; with none loaded, routes report assessments_not_ready.
     batch_reader = assessment_reader or SnapshotAssessmentReader(
-        AssessmentStore(settings.sqlite_path), referral_reader, documents=document_service
+        AssessmentStore(settings.sqlite_path),
+        referral_reader,
+        documents=document_service,
+        chat_passage=chats.cited_passage,
     )
     review_repository = SqliteReviewRepository(settings.sqlite_path)
     # Queue and case reads show the investigator's saved status; review checks the raw batch.
@@ -139,7 +144,7 @@ def create_app(
     )
     # Chat reads the saved review (read-only) and reassessment weighs it; neither writes it.
     app.state.conversation_service = conversation_service or _conversation_service(
-        settings, referral_reader, document_service, app.state.review_service
+        settings, referral_reader, document_service, app.state.review_service, chats
     )
 
     install_error_handlers(app)

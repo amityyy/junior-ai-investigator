@@ -1,20 +1,23 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 
 import pytest
 
 from investigator.assessments.reader import AssessmentNotFoundError
 from investigator.config import Settings
 from investigator.contracts.citations import CitationKind
-from investigator.contracts.conversation import ChatRequest, MessageRole, ReplyKind
+from investigator.contracts.conversation import ChatRequest, MessageRole, ReplyDraft, ReplyKind
 from investigator.conversation import (
+    ChatStore,
     ConversationFailedError,
     LiveAIUnavailableError,
     StaleAssessmentError,
 )
 from investigator.conversation.tools import ToolBox
-from investigator.documents import DocumentNotFoundError
+from investigator.documents import DocumentNotFoundError, UploadedFile
+from tests.builders import pdf_bytes
 from tests.support import EventLog
 from tests.unit.assessments.fakes import FakeModel, draft_for, model_error
 from tests.unit.conversation.conftest import FakeChatModel, World, reply
@@ -145,6 +148,45 @@ def test_reassess_adds_a_version_and_the_old_one_stays_askable(
     assert (asked["assessment_id"], asked["is_current_version"]) == (world.v1, False)
 
 
+@pytest.mark.parametrize(
+    ("text", "excluded"),
+    [
+        ("Invoice for claim CLM-9019.", True),
+        ("Invoice for CLM-9002 with a correction referencing CLM-9019.", False),
+    ],
+)
+def test_only_wrong_claim_uploads_are_excluded_from_ai_evidence(
+    world: World, text: str, excluded: bool
+) -> None:
+    upload = world.documents.upload("C9002", UploadedFile(pdf_bytes([text]), "invoice.pdf", None))
+    document_id = upload.document.document_id
+    page = world.documents.read_page("C9002", document_id, 1)
+    assert page.text is not None
+    assert text in page.text
+
+    def turn(tools: ToolBox) -> ReplyDraft:
+        page_data = json.loads(
+            tools.run(
+                "get_case_source",
+                json.dumps({"kind": "documents", "document_id": document_id, "page": 1}),
+            )
+        )
+        if excluded:
+            assert page_data == {"status": "unavailable", "reason": "claim_number_mismatch"}
+            return reply(kind=ReplyKind.NOT_AVAILABLE)
+        assert page_data["id"] == page.citation.citation_id
+        return reply(page.citation.citation_id, kind=ReplyKind.UPDATED_VIEW)
+
+    _ask(world, FakeChatModel(turn))
+    assessor = FakeModel(draft_for("C9002"))
+    world.service(assessor=assessor).reassess("C9002", world.v1)
+    case_evidence = json.loads(assessor.requests[0].case_evidence)
+    uploaded_ids = {page["id"] for page in case_evidence.get("uploaded_documents", [])}
+
+    assert (page.citation.citation_id in uploaded_ids) is not excluded
+    assert (page.citation.citation_id in assessor.requests[0].evidence_ids) is not excluded
+
+
 def test_a_failed_reassessment_keeps_the_current_version(world: World) -> None:
     service = world.service(assessor=FakeModel(model_error()))
 
@@ -154,3 +196,19 @@ def test_a_failed_reassessment_keeps_the_current_version(world: World) -> None:
     batch_id = world.assessments.current_batch().info.batch_id
     assert len(world.assessments.case_records(batch_id, "C9002")) == 1
     assert world.service().thread("C9002", Settings().live_ai_status()).messages == []
+
+
+def test_version_and_marker_roll_back_together(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_marker(*args: object, **kwargs: object) -> None:
+        raise sqlite3.OperationalError("could not save marker")
+
+    monkeypatch.setattr(ChatStore, "append_in_transaction", fail_marker)
+    service = world.service(assessor=FakeModel(draft_for("C9002")))
+
+    with pytest.raises(sqlite3.OperationalError, match="could not save marker"):
+        service.reassess("C9002", world.v1)
+
+    assert [v.ref.assessment_id for v in service.history("C9002").versions] == [world.v1]
+    assert service.thread("C9002", Settings().live_ai_status()).messages == []
