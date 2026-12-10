@@ -39,26 +39,10 @@ work and report what blocks integration. Preserve unrelated edits, use approved
 synthetic/public inputs only, and do not publish secrets, original interview
 materials, raw external records or session history.
 
-Before editing, also read README.md, CONTRIBUTING.md, docs/architecture.md and
-docs/adr/. Follow them: layering rules (contracts import only stdlib and
-Pydantic; services never import FastAPI), extension points (add a route module,
-CLI command module, migration in your PR's version range, feature settings.py
-using env_value, or frontend feature folder instead of editing a shared
-registry), contract-first API changes (regenerate contracts/openapi.json and
-update contracts/examples), dependency pinning, comments (explain why where it is
-not obvious; at most two lines per comment block or docstring), and the
-Definition of Done.
-Use the registered test fixtures and markers (postgres_url, supplied_referrals_csv,
-live_model) for anything outside the repository, so plain pytest stays green on
-a fresh clone. Synthetic fixtures use case IDs C9000-C9999.
-
 Implement only the numbered PR below. Reuse existing contracts and modules,
-add focused tests, run every check in CONTRIBUTING.md, and report the diff,
-actual test results (including skipped suites and why), and any remaining
-blockers. Update docs/architecture.md (repository map status), README
-(setup and the sorted configuration table) and add an ADR for any significant
-new decision. Test fixtures are not real AI output. Do not push, open a PR, or
-merge unless explicitly asked.
+add focused tests, run the relevant checks, and report the diff, actual test
+results, and any remaining blockers. Test fixtures are not real AI output.
+Do not push, open a PR, or merge unless explicitly asked.
 ```
 
 ## PR #1 — Foundation
@@ -85,111 +69,41 @@ Do not implement CSV loading, RAG, real case screens or chat in this PR.
 
 ```text
 Branch: feat/case-evidence
-Expected on origin/main: PR #1 foundation: contracts, route/CLI discovery,
-env_value, SQLite migrations, test fixtures and markers, architecture docs.
+Expected on origin/main: PR #1's app skeleton and shared API conventions.
 Depends on: PR #1. Can run independently of PR #3.
 
-Reuse the PR #1 contracts instead of redefining them: case_evidence_citation,
-EvidenceItem/EvidenceValueStatus, RiskLevel, Lane, CaseHold/HoldCode,
-SourceAvailability, ReadResult and KnownReasonCode. Add a contracts module only
-for genuinely new shapes.
+Implement the CSV adapter, typed case/evidence records with deterministic
+case-bound citation IDs, and the source availability shape. Read and validate
+all 50 supplied synthetic referrals. Implement the independent rule baseline,
+claim-number holds, handling for missing/invalid values, and rules that gate
+review priority. Keep the service usable from both the API and CLI.
 
-Build three service packages (no FastAPI imports):
-- investigator/referrals/: ReferralReader protocol and CsvReferralReader. Read
-  with utf-8-sig (the file has a BOM). Validate as in design-plan section 3,
-  "How the app prepares each draft", step 1: required headers, unique case IDs,
-  binary flags, ratios in [0, 1], non-negative counts and distance, finite peer
-  percentage above -100, positive amount, ISO dates. Batch-level problems stop
-  with a clear message; a bad field becomes missing or invalid, never 0.
-  Convert claim_amount_usd to integer cents. Give every field a deterministic
-  E citation and keep row/column provenance.
-- investigator/rules/: one labeled cutoff table from design-plan section 2,
-  Watch/elevated markers per care setting (residential distance is context
-  only), the independent baseline in order Uncertain, High, Moderate, Low,
-  the baseline lane with the shared-claim-number limit, the safety holds
-  shared_claim_number and missing_required_input, and a closure-eligibility
-  function later PRs call. ai_rules_disagreement belongs to PR #5. Rules never
-  read guidance or model output; state and claim amount never change risk.
-- investigator/sources/: the source registry. Referrals available; investigator
-  uploads unavailable/not_supplied; payments, policy and investigation history
-  unavailable/not_connected. Do not add public guidance; PR #5 registers it.
-
-Add investigator/referrals/settings.py reading INVESTIGATOR_REFERRALS_CSV
-(default data/sample_cases.csv) with env_value, and a CLI command
-`python -m investigator baseline [--input PATH]` that prints validation issues,
-risk-band and lane counts, and holds. Do not wire readers into create_app or add
-HTTP endpoints; PR #5 serves the queue. No new runtime dependencies.
-
-Data: data/sample_cases.csv is gitignored. Do not commit the supplied CSV unless
-the repository owner confirms it may be published. Put synthetic edge cases in
-tests/fixtures/referrals/ (BOM, missing and invalid values, values exactly at
-cutoffs, a repeated claim number, residential distance). Tests that need the
-real file use the supplied_referrals_csv fixture and @pytest.mark.supplied_data.
-
-Done when: always-run tests cover validation, cutoff boundaries, missing is not
-zero, holds and closure blocking, and that state or amount never change risk.
-With the supplied CSV present, tests confirm 50 distinct cases, 49 claim
-numbers, 8 High / 12 Moderate / 30 Low / 0 Uncertain, lanes 8 / 13 / 29, and
-C1001 and C1031 kept distinct and both blocked from closure. Report that run
-explicitly, because it skips on a clean clone. contracts/openapi.json stays
-unchanged unless a contract truly changed. Update the architecture map for
-referrals, rules and sources, and the README configuration table.
+Done when: a test verifies 50 distinct cases, the 8/13/29 baseline lane counts,
+C1001 and C1031 remain distinct and cannot be closed while held, and a missing
+required field is not silently turned into zero. If the supplied CSV cannot be
+distributed, read it through a configured local path and use approved test
+fixtures; don't commit the original interview package. No model calls, RAG
+implementation or React work here.
 ```
 
 ## PR #3 — Public knowledge and hybrid retrieval
 
 ```text
 Branch: feat/knowledge-retrieval
-Expected on origin/main: PR #1 foundation. PR #2 may still be in flight; do not
-depend on it.
+Expected on origin/main: PR #1's app skeleton and shared source shapes. PR #2
+may still be in flight.
 Depends on: PR #1. Can run independently of PR #2.
 
-Build investigator/knowledge/ (no FastAPI imports):
-- A KnowledgeReader protocol and a PostgreSQL implementation. Keep the
-  PostgreSQL DDL in this package, not in SQLite migrations. init applies it
-  idempotently and records the schema version and corpus fingerprint (bundle
-  version, embedding model and dimensions); search refuses a mismatched corpus.
-- A versioned bundle in data/knowledge/: a manifest of sources (publisher, URL,
-  scope, retrieval date, content hash), passages with stable IDs used in
-  K citations via public_guidance_citation, signal and scheme cards, and
-  precomputed embeddings with their model name and dimensions. Validate it with
-  Pydantic. Add the CLI command
-  `python -m investigator init-knowledge --bundle data/knowledge`, which loads
-  it with no model call.
-- Hybrid search: websearch_to_tsquery with ts_rank_cd over a GIN tsvector index,
-  and exact pgvector cosine distance. Filter by topic and care setting, apply
-  calibrated thresholds, merge the top 10 of each list with reciprocal rank
-  fusion (k = 60), and return at most five passages with passage ID, publisher,
-  locator and scope.
-- Add contracts/knowledge.py with a search result that carries the passages
-  and the retrieval mode (hybrid or keyword_only), wrapped in ReadResult:
-  available, empty (nothing qualified), or error (storage failed). If the query
-  embedding is unavailable, return keyword_only results instead of failing.
-  Put query embeddings behind a protocol; send only generic search terms;
-  without OPENAI_API_KEY use keyword_only.
-- Add investigator/knowledge/settings.py reading DATABASE_URL with env_value.
-  Pin new dependencies (psycopg, pgvector, and the openai SDK if you implement
-  query embedding) in pyproject.toml and requirements.txt.
+Implement KnowledgeReader over PostgreSQL full-text search and pgvector. Seed
+the public, approved corpus from versioned passages, cards and precomputed
+embeddings without a model call. Combine keyword and semantic rankings; return
+passage IDs, publisher, locator and scope. Keep results bounded and treat no
+match, missing embeddings and storage failures differently. Use only generic
+search terms for embedding calls; don't put any case attachments into this index.
 
-Corpus: start with the three verified public seeds in the design plan (CMS, HHS
-OIG and ACL) and record each one's scope. Never index case data or uploads.
-Building real embeddings needs an API key. Without one, ship the tooling plus a
-small synthetic bundle in tests/fixtures/knowledge/ with deterministic vectors,
-and report the real bundle as blocked. Never commit fake vectors as the real
-corpus.
-
-Tests: unit tests without PostgreSQL for rank fusion, thresholds, bundle
-validation and status mapping. Integration tests use the postgres_url fixture
-and @pytest.mark.postgres, each in its own schema that it drops afterwards:
-clean init without a key, an exact match, a paraphrased match, no match (empty),
-an embedding failure (keyword_only) and a storage failure (error).
-
-Do not touch the source registry, create_app or HTTP endpoints, and do not
-implement assessment or chat logic. Done when the checks pass, the postgres
-suite passes against a real PostgreSQL with pgvector (or is reported as not run
-with the reason), and the README documents the PostgreSQL prerequisite,
-DATABASE_URL and init-knowledge. Update the architecture map. Add an ADR only
-if you depart from the plan, for example by using an approximate vector index.
+Done when: a clean PostgreSQL setup can load the bundle without an OpenAI key,
+and focused tests cover a known exact and paraphrased match, no match and
+explicit degraded/error status. Do not implement assessment or chat logic.
 ```
 
 ## PR #4 — Document upload and page references
@@ -198,9 +112,6 @@ if you depart from the plan, for example by using an approximate vector index.
 Branch: feat/document-uploads
 Expected on origin/main: PR #1's API foundation and PR #2's stable case lookup.
 Depends on: PR #2. Can run independently of PR #3 and PR #5.
-
-From PR #2, look up cases with ReferralReader.read_batch().get(case_id), which
-raises ReferralNotFoundError, and compare uploads with referral.claim_number.
 
 Implement DocumentStore and a local adapter, plus the case-scoped multipart
 upload endpoint. Validate the upload, retain file hash and case ownership,
@@ -222,16 +133,6 @@ Branch: feat/ai-assessments
 Expected on origin/main: PR #2's case evidence and rules plus PR #3's knowledge
 reader. PR #4 may still be in flight.
 Depends on: PR #2 and PR #3. Does not depend on PR #4.
-
-Reuse PR #2 instead of re-deriving it: investigator.referrals.evidence_items for
-E-cited case evidence, investigator.rules.evaluate_batch/evaluate_case for the
-baseline and its holds, lane_for(ai_risk, holds) for the final lane after you add
-ai_rules_disagreement holds, check_closure for "No further SIU work", and
-default_source_registry().with_source(...) to register public guidance.
-create_app already takes referral_reader (default: CsvReferralReader on
-INVESTIGATOR_REFERRALS_CSV); reuse it for queue and case routes rather than
-adding a second reader. If PR #4 has merged, resolve D citations with
-DocumentService.read_excerpt(case_id, document_id, "p2").
 
 Implement batch triage: retrieve public guidance before model assessment, keep
 it separate from case evidence, and don't show the rule baseline to the model.
@@ -258,11 +159,6 @@ merged evidence/knowledge prerequisites. Start React work after PR #1 using
 test-only responses; wire the real API before requesting final review.
 Depends on: PR #5 for merge. Can share development time with PR #7.
 
-PR #4 added ApiClient document calls (listDocuments, uploadDocument,
-getDocument, getDocumentPage, documentFileUrl) for the Supporting Documents
-panel. Mock the client in tests with stubApiClient from src/test/apiClient.ts
-and add any new ApiClient method there too.
-
 Own the React queue and case shell, morning briefing, Quick review eligibility,
 evidence/citation panel and review forms. Save accept/reject, notes and a
 human-owned disposition against the intended assessment. Use the backend safety
@@ -284,13 +180,6 @@ Expected before backend integration: PR #4's document service and PR #5's
 versioned assessment reads. PR #6's case shell and human review must be on
 origin/main before final browser integration and merge.
 Depends on: PR #4 + PR #5 to build against real services, and PR #6 to merge.
-
-From PR #4: chat tools read documents through CaseDocumentReader
-(DocumentService.list_documents and read_excerpt), and the composer uploads with
-ApiClient.uploadDocument before sending the question with the returned ID. The
-SYNTHETIC C1050 corrected invoice and C1037 attendance log (design section 4)
-do not exist yet; generate them with a script using PyMuPDF (see
-tests/builders.py pdf_bytes) and keep them clearly labeled SYNTHETIC.
 
 Implement the case-scoped chat endpoints, read-only OpenAI tool calls,
 citation checks, and a React Ask this case panel. Why this risk? must explain

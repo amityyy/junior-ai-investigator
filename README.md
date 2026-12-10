@@ -2,7 +2,7 @@
 
 A local prototype that prepares flagged long-term care referrals for an insurance fraud investigator. The AI drafts an assessment for each case. The investigator reviews the evidence, challenges the AI and decides what happens next. See the [design plan](docs/design-plan.md) and the [PR roadmap and Copilot handoffs](docs/copilot-pr-handoffs.md).
 
-> **Status: PR #2 case evidence, PR #3 public knowledge and PR #4 document uploads.** The React frontend and FastAPI backend run together, share a versioned API contract and report runtime status. The backend validates the referral file, cites every supplied field and computes the rule baseline, safety holds and baseline lanes. The public-guidance knowledge base can be loaded into PostgreSQL and searched from the command line; it is not yet wired into assessments or the UI. Investigators can upload documents to a case through the API and open each page by its `D` citation. Assessments, the case workspace UI and chat arrive in PRs #5 to #7; until PR #5 serves the queue, `/api/queue` and `/api/cases/{id}` return a documented `assessments_not_ready` error rather than placeholder data.
+> **Status: PR #2 case evidence, PR #3 public knowledge, PR #4 document uploads and the first part of PR #6 human review.** The React frontend and FastAPI backend run together, share a versioned API contract and report runtime status. The backend validates the referral file, cites every supplied field and computes the rule baseline, safety holds and baseline lanes. The public-guidance knowledge base can be loaded into PostgreSQL and searched from the command line; it is not yet wired into assessments or the UI. Investigators can upload documents to a case and open each page by its `D` citation. The investigator workspace (morning briefing, queue, case page, Quick review and review forms) and the human review API are in place; they fill in once an assessment batch is loaded. Assessments and chat arrive in PRs #5 and #7; until PR #5 serves the queue, `/api/queue` and `/api/cases/{id}` return a documented `assessments_not_ready` error rather than placeholder data.
 
 ## Prerequisites
 
@@ -61,6 +61,23 @@ curl.exe http://127.0.0.1:8000/api/cases/C1050/documents/doc-1/pages/1
 - **Effect on the case:** uploading never changes an assessment, review status or safety hold.
 - **Storage:** originals are stored under `INVESTIGATOR_DOCUMENTS_DIR`, and a document is readable only through the case it was uploaded to.
 - **Other endpoints:** `GET /api/cases/{id}/documents` lists the uploads (or `unavailable/not_supplied` when there are none). `.../documents/{doc}` lists the pages with their `D` citations, and `.../documents/{doc}/file` downloads the original.
+
+### Review cases in the workspace
+
+Open <http://127.0.0.1:8000>. Until an assessment batch is loaded (roadmap PR #5), the workspace says **No assessments loaded yet** instead of showing placeholder cases.
+
+- **Morning briefing:** computed from the prepared queue with no model call. It shows the AI's calls, lane counts, AI-vs-rules disagreements, data to check (such as a repeated claim number), queue patterns and review progress. Every count links to the filtered queue.
+- **Queue:** every lane, including Quick review, plus an **AI vs. rules** filter. Each row shows the call, risk and confidence, the summary and first step, holds and review status.
+- **Case page:** the call with the assessment ID on screen, safety holds, case evidence and source availability. Citations open beside the case: `E` the supplied value, `D` an uploaded page (labeled as investigator-supplied), `N` a note. The **Ask this case** slot is ready for case conversation (PR #7).
+- **Review:**
+  - Notes are saved with a timestamp and never change the status.
+  - A decision is **Awaiting evidence**, **Escalated for review** or **No further SIU work**, always with a reason, and closing needs confirmation.
+  - Every decision names the assessment on screen. If that assessment is no longer current, the save returns `409 stale_assessment` and nothing changes.
+  - Closing a case with a shared claim number or an input to check returns `409 review_blocked`, on screen and on the server.
+- **Quick review:** one eligible case at a time. Confirm the closure, move the case to Verify next with a reason, or skip it. Every 10th Quick review closure is marked **Second look**.
+- **Records request:** a template filled from the case. Edit it, save versions, download it as Markdown. Nothing is sent from the app.
+
+Decisions, notes and drafts are stored in `INVESTIGATOR_SQLITE_PATH` and survive a restart. The endpoints are `GET /api/cases/{id}/review`, `POST .../notes`, `.../disposition`, `.../lane-override`, and `GET`/`POST .../records-request`. See [ADR 0009](docs/adr/0009-human-review-records-and-save-time-safety.md).
 
 ### Public knowledge base
 

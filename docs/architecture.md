@@ -54,7 +54,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/api/routes/` | One module per feature with `router = APIRouter()`; mounted under `/api` automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/cli/commands/` | One module per command with `register(subparsers)`; discovered automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
-| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents) |
+| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0601` human review) |
 | `src/investigator/assessments/` | The reader the queue and case routes use; later, batch triage and replay | PR #1, PR #5 | Reader implemented; triage planned |
 | `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
 | `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Implemented |
@@ -62,11 +62,11 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/knowledge/` | `KnowledgeReader`, PostgreSQL DDL (`schema.sql`), bundle loader and fingerprint, hybrid search with rank fusion, query embedder protocol and OpenAI adapter, retrieval evaluation and calibration ([ADR 0008](adr/0008-knowledge-bundle-and-visible-degradation.md)) | PR #3 | Implemented |
 | `data/knowledge/` | Versioned public-guidance bundle: 7 federal sources, 31 passages, 10 signal and 5 scheme cards. `text-embedding-3-small` embeddings and keyword and cosine cutoffs calibrated on the tuning queries; `evaluation/` holds 36 tuning and held-out queries and the latest report | PR #3 | Implemented |
 | `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation, page extraction and case-scoped reads | PR #4 | Implemented |
-| `src/investigator/review/` | Finding decisions, notes, dispositions and stale-write checks | PR #6 | Planned |
+| `src/investigator/review/` | Notes, case decisions, Quick review lane moves and the records-request draft in append-only SQLite records; stale-write and safety-limit checks at save time; the status overlay on queue and case reads ([ADR 0009](adr/0009-human-review-records-and-save-time-safety.md)) | PR #6 | Implemented; finding decisions wait for PR #5's finding IDs |
 | `src/investigator/conversation/` | Case conversation, read-only tools, citation checks and reassessment | PR #7 | Planned |
 | `frontend/src/api/` | Typed `ApiClient` (runtime, queue, case and document calls) and the generated `schema.gen.ts` (not committed) | PR #1, PR #4 | Implemented |
 | `frontend/src/test/` | Shared test helpers: contract examples and `stubApiClient` | PR #1, PR #4 | Implemented |
-| `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` implemented |
+| `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` and `workspace/` (briefing, queue, case shell with a conversation slot, citation panel, review forms, Quick review, records request) implemented |
 | `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client; `tests/unit/<feature>/` mirrors a feature package | Each PR | Implemented |
 | `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case; `knowledge/` holds a synthetic bundle with deterministic vectors | Each PR | Implemented |
 | `tests/builders.py` | Builders for synthetic referral rows, CSV bytes, PDFs and images | PR #2, PR #4 | Implemented |

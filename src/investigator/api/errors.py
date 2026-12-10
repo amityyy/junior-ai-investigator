@@ -23,6 +23,7 @@ _DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.PAYLOAD_TOO_LARGE: "The request is larger than this endpoint accepts.",
     ErrorCode.UPLOAD_REJECTED: "The file was not accepted. Check its type, size and contents.",
     ErrorCode.STALE_ASSESSMENT: "The case changed since you opened it. Refresh and try again.",
+    ErrorCode.REVIEW_BLOCKED: "A safety limit blocks this decision. Nothing was saved.",
     ErrorCode.ASSESSMENTS_NOT_READY: (
         "No assessment batch is loaded. Prepare or load the assessments, then reload."
     ),
@@ -45,6 +46,7 @@ _STATUS_BY_CODE: dict[ErrorCode, int] = {
     ErrorCode.PAYLOAD_TOO_LARGE: 413,
     ErrorCode.UPLOAD_REJECTED: 422,
     ErrorCode.STALE_ASSESSMENT: 409,
+    ErrorCode.REVIEW_BLOCKED: 409,
     ErrorCode.ASSESSMENTS_NOT_READY: 503,
     ErrorCode.REFERRALS_UNAVAILABLE: 503,
     ErrorCode.LIVE_AI_UNAVAILABLE: 503,

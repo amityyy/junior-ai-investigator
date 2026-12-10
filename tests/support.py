@@ -10,6 +10,7 @@ from typing import Any
 
 from investigator.assessments.reader import CaseNotFoundError
 from investigator.config import env_value
+from investigator.contracts.assessments import make_assessment_id
 from investigator.contracts.cases import CaseDetail, QueueResponse
 from investigator.contracts.common import SourceStatus
 from investigator.contracts.runtime import AssessmentBatchRead, LiveAIStatus
@@ -66,3 +67,60 @@ class FixtureAssessmentReader:
         if case_id != self._case.case_id:
             raise CaseNotFoundError(case_id)
         return self._case.model_copy(update={"live_ai": live_ai})
+
+
+class WorkspaceFixtureReader:
+    """Serves every case in the queue fixture, built from the contract examples. ``reassess``
+    stands in for a newer assessment version so stale writes can be tested."""
+
+    def __init__(self) -> None:
+        self._queue = QueueResponse.model_validate(load_example("queue.fixture.json"))
+        detail = CaseDetail.model_validate(load_example("case-detail.fixture.json"))
+        self._cases: dict[str, CaseDetail] = {}
+        for item in self._queue.items:
+            if item.case_id == detail.case_id:
+                self._cases[item.case_id] = detail
+                continue
+            # Other queue rows reuse the one detail fixture, with their own queue values.
+            self._cases[item.case_id] = detail.model_copy(
+                update={
+                    "case_id": item.case_id,
+                    "claim_number": f"LTC-{item.case_id[1:]}000",
+                    "care_type": item.care_type,
+                    "lane": item.lane,
+                    "review_status": item.review_status,
+                    "rule_baseline_risk": item.rule_baseline_risk,
+                    "current_assessment": item.assessment,
+                    "holds": item.holds,
+                    "evidence": [],
+                }
+            )
+
+    def batch_status(self) -> AssessmentBatchRead:
+        return AssessmentBatchRead(
+            status=SourceStatus.AVAILABLE, source_id="assessment_batch", data=self._queue.batch
+        )
+
+    def get_queue(self, live_ai: LiveAIStatus) -> QueueResponse:
+        return self._queue.model_copy(update={"live_ai": live_ai})
+
+    def get_case(self, case_id: str, live_ai: LiveAIStatus) -> CaseDetail:
+        if case_id not in self._cases:
+            raise CaseNotFoundError(case_id)
+        return self._cases[case_id].model_copy(update={"live_ai": live_ai})
+
+    def reassess(self, case_id: str) -> str:
+        """Replace the case's assessment with the next version and return its ID."""
+        case = self._cases[case_id]
+        ref = case.current_assessment.ref
+        digest = "f" * 64
+        new_ref = ref.model_copy(
+            update={
+                "version": ref.version + 1,
+                "digest": digest,
+                "assessment_id": make_assessment_id(case_id, ref.version + 1, digest),
+            }
+        )
+        summary = case.current_assessment.model_copy(update={"ref": new_ref})
+        self._cases[case_id] = case.model_copy(update={"current_assessment": summary})
+        return new_ref.assessment_id

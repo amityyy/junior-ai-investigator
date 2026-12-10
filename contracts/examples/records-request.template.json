@@ -1,0 +1,9 @@
+{
+  "assessment_id": "asm_C9002_v1_b2b2b2b2b2b2",
+  "body_markdown": "# Records request: C9002 (draft)\n\n- Claim number: LTC-9000001\n- Care type: Home Health Aide\n- Prepared from assessment `asm_C9002_v1_b2b2b2b2b2b2` (AI draft)\n- Nothing is sent from this app. Edit, save, then send through your usual channel.\n\n## Why we are asking\n\nFIXTURE: Verify why claim number LTC-9000001 appears on two referrals.\n\n## Records requested\n\n- [ ] Why claim number LTC-9000001 appears twice: Claim number LTC-9000001 also appears on C9003.\n- [ ] The missing or invalid input: Billing compared with peers is missing; check it before closing.\n- [ ] Itemized invoices and dated service or attendance logs (Investigator uploads: not supplied yet)\n- [ ] Payment and reversal history for the referred claim (Payment records: not connected to this app)\n\n## What each result would mean\n\nFor each record, note which explanation it would support or rule out, and what result would make the concern stronger or weaker.\n\n## Evidence referenced\n\n- Duplicate service billed: yes (`E:C9002:duplicate_service_billed`)\n",
+  "case_id": "C9002",
+  "origin": "template",
+  "saved_at": null,
+  "saved_by": null,
+  "version": 0
+}

@@ -25,6 +25,26 @@ describe('createApiClient', () => {
     expect(fetch).toHaveBeenCalledWith('/api/cases/C%209002%2Fx', expect.anything())
   })
 
+  it('posts review decisions as JSON naming the assessment on screen', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse(examples.quickClose, { status: 201 }))
+    const request = {
+      expected_assessment_id: 'asm_C9004_v2_d4d4d4d4d4d4',
+      status: 'no_further_siu_work' as const,
+      reason: 'FIXTURE: No strong pattern in the supplied signals.',
+      source: 'quick_review' as const,
+      confirmed: true,
+    }
+
+    const record = await createApiClient({ fetch }).decideCase('C9004', request)
+
+    expect(record).toEqual(examples.quickClose)
+    expect(fetch).toHaveBeenCalledWith('/api/cases/C9004/disposition', {
+      method: 'POST',
+      body: JSON.stringify(request),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    })
+  })
+
   it('turns an error envelope into a typed error with its request ID', async () => {
     const fetch = vi
       .fn()

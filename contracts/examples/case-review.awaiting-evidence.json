@@ -1,0 +1,55 @@
+{
+  "case_id": "C9002",
+  "closure": {
+    "allowed": false,
+    "blocking_holds": [
+      {
+        "code": "shared_claim_number",
+        "message": "Claim number LTC-9000001 also appears on C9003.",
+        "related_case_ids": [
+          "C9003"
+        ]
+      },
+      {
+        "code": "missing_required_input",
+        "message": "Billing compared with peers is missing; check it before closing.",
+        "related_case_ids": []
+      }
+    ]
+  },
+  "current_assessment_id": "asm_C9002_v1_b2b2b2b2b2b2",
+  "dispositions": [
+    {
+      "assessment": {
+        "assessment_id": "asm_C9002_v1_b2b2b2b2b2b2",
+        "digest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "first_step": "FIXTURE: Verify why claim number LTC-9000001 appears on two referrals.",
+        "kind": "ai_draft",
+        "risk_level": "moderate",
+        "triage_call": "needs_verification"
+      },
+      "case_id": "C9002",
+      "decided_at": "2026-01-16T09:00:00Z",
+      "decided_by": "Local investigator",
+      "disposition_id": "disp-1",
+      "reason": "FIXTURE: Asked why the claim number appears on two referrals.",
+      "second_look": false,
+      "source": "case_detail",
+      "status": "awaiting_evidence"
+    }
+  ],
+  "lane_override": null,
+  "notes": [
+    {
+      "assessment_id": "asm_C9002_v1_b2b2b2b2b2b2",
+      "author": "Local investigator",
+      "case_id": "C9002",
+      "citation_id": "N:C9002:note-1",
+      "created_at": "2026-01-16T09:00:00Z",
+      "note_id": "note-1",
+      "text": "FIXTURE: Called the provider office; awaiting the corrected invoice."
+    }
+  ],
+  "quick_review_eligible": false,
+  "review_status": "awaiting_evidence"
+}

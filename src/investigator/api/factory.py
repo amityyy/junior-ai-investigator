@@ -26,6 +26,7 @@ from investigator.documents import (
 )
 from investigator.logging_config import configure_logging
 from investigator.referrals import CsvReferralReader, ReferralReader, ReferralSettings
+from investigator.review import ReviewService, ReviewStatusOverlay, SqliteReviewRepository
 from investigator.storage.sqlite import migrate
 
 API_PREFIX = "/api"
@@ -75,7 +76,14 @@ def create_app(
     )
     app.state.settings = settings
     # Tests and PR #5 inject a real reader; the default reports that no batch is loaded.
-    app.state.assessment_reader = assessment_reader or UnavailableAssessmentReader()
+    batch_reader = assessment_reader or UnavailableAssessmentReader()
+    review_repository = SqliteReviewRepository(settings.sqlite_path)
+    # Queue and case reads show the investigator's saved status; review checks the raw batch.
+    app.state.assessment_reader = ReviewStatusOverlay(batch_reader, review_repository)
+    app.state.review_service = ReviewService(
+        lambda case_id: batch_reader.get_case(case_id, settings.live_ai_status()),
+        review_repository,
+    )
     app.state.referral_reader = referral_reader
     # Documents share the referral reader, so uploads check the same case list the queue uses.
     app.state.document_service = DocumentService(

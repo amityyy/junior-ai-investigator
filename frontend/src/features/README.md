@@ -5,7 +5,7 @@ Each feature owns one folder, so parallel PRs add folders instead of editing the
 | Folder | Owner | Contents |
 |---|---|---|
 | `runtime/` | PR #1 | API reachability, assessment provenance and live AI status |
-| `workspace/` | PR #6 | Morning briefing, queue, case shell, evidence and citation panel, review forms. The case shell exposes a slot for the conversation panel. |
+| `workspace/` | PR #6 | Morning briefing, queue, case shell, evidence and citation panel, review forms, Quick review and the records-request editor. `CaseView` takes a `conversation` render prop (`ConversationSlot`) for the conversation panel. |
 | `conversation/` | PR #7 | The **Ask this case** panel, mounted in the PR #6 case shell |
 
 Shared code lives outside this folder: `src/api/` holds the typed client and the types generated from `contracts/openapi.json`. Do not edit `schema.gen.ts`; run `npm run generate:api` after the backend contract changes.
