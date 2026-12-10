@@ -1,5 +1,5 @@
 import type { ApiClient } from '../../api/client'
-import type { CaseDetail, CaseNote, EvidenceItem } from '../../api/types'
+import type { CaseNote, CitationResolution, EvidenceItem } from '../../api/types'
 import { parseCitation } from './citations'
 import { ErrorNotice } from './ErrorNotice'
 import { useResource } from './useResource'
@@ -11,52 +11,87 @@ function EvidenceValue({ item }: { item: EvidenceItem }) {
   return <strong>{String(item.value)}</strong>
 }
 
-function DocumentPageView({
+function Resolved({ resolution }: { resolution: CitationResolution }) {
+  const { evidence, document_page: page, passage } = resolution
+  if (evidence) {
+    return (
+      <>
+        <p className="weight weight-evidence">Case evidence, as supplied by the referral file.</p>
+        <h4>{evidence.label}</h4>
+        <p>
+          <EvidenceValue item={evidence} />
+        </p>
+      </>
+    )
+  }
+  if (page) {
+    return (
+      <>
+        <p className="weight weight-document">
+          Uploaded by the investigator; not verified with the source system.
+        </p>
+        <h4>{page.citation.label}</h4>
+        {page.text_status === 'extracted' && page.text ? (
+          <pre className="page-text">{page.text}</pre>
+        ) : (
+          <p>Text not extracted from this page. Open the original file to read it.</p>
+        )}
+        {page.truncated && <p className="muted">The page text was shortened for display.</p>}
+      </>
+    )
+  }
+  if (passage) {
+    return (
+      <>
+        <p className="weight weight-guidance">
+          Public guidance. It explains how to check a signal and never proves a fact about this
+          case.
+        </p>
+        <h4>{passage.heading ?? passage.locator}</h4>
+        <blockquote className="page-text">{passage.text}</blockquote>
+        <p className="muted">
+          {passage.source.publisher},{' '}
+          <a href={passage.source.url} target="_blank" rel="noreferrer">
+            {passage.source.title}
+          </a>
+          , {passage.locator}. Retrieved {passage.source.retrieved_on}.
+        </p>
+      </>
+    )
+  }
+  return <p>This reference has nothing to show.</p>
+}
+
+function ServerCitation({
   client,
   caseId,
-  documentId,
-  page,
+  citationId,
 }: {
   client: ApiClient
   caseId: string
-  documentId: string
-  page: number
+  citationId: string
 }) {
-  const { resource } = useResource(
-    (signal) => client.getDocumentPage(caseId, documentId, page, signal),
-    `${caseId}/${documentId}/${page}`,
+  const { resource, reload } = useResource(
+    (signal) => client.resolveCitation(caseId, citationId, signal),
+    `${caseId}/${citationId}`,
   )
-  if (resource.status === 'loading') return <p role="status">Opening the page…</p>
+  if (resource.status === 'loading') return <p role="status">Opening the source…</p>
   if (resource.status === 'error') {
-    return <ErrorNotice error={resource.error} title="Cannot open this page" />
+    return <ErrorNotice error={resource.error} title="Cannot open this source" onRetry={reload} />
   }
-  const data = resource.data
-  return (
-    <>
-      <p className="weight weight-document">
-        Uploaded by the investigator; not verified with the source system.
-      </p>
-      <h4>{data.citation.label}</h4>
-      {data.text_status === 'extracted' && data.text ? (
-        <pre className="page-text">{data.text}</pre>
-      ) : (
-        <p>Text not extracted from this page. Open the original file to read it.</p>
-      )}
-      {data.truncated && <p className="muted">The page text was shortened for display.</p>}
-    </>
-  )
+  return <Resolved resolution={resource.data} />
 }
 
 /** Opens a citation next to the case without leaving it, and says how much weight it carries. */
 export function CitationPanel({
   client,
-  caseDetail,
+  caseId,
   notes,
   citationId,
   onClose,
 }: {
   client: ApiClient
-  caseDetail: CaseDetail
+  caseId: string
   notes: CaseNote[]
   citationId: string
   onClose: () => void
@@ -65,32 +100,6 @@ export function CitationPanel({
   let body
   if (!parsed) {
     body = <p>This reference is not in a format the workspace can open.</p>
-  } else if (parsed.kind === 'E') {
-    const item = caseDetail.evidence.find((entry) => entry.citation.citation_id === citationId)
-    body = item ? (
-      <>
-        <p className="weight weight-evidence">Case evidence, as supplied by the referral file.</p>
-        <h4>{item.label}</h4>
-        <p>
-          <EvidenceValue item={item} />
-        </p>
-      </>
-    ) : (
-      <p>This field is not in the evidence shown for {caseDetail.case_id}.</p>
-    )
-  } else if (parsed.kind === 'D') {
-    // A page from another case is never shown here, even if its ID is cited.
-    body =
-      parsed.caseId === caseDetail.case_id ? (
-        <DocumentPageView
-          client={client}
-          caseId={parsed.caseId}
-          documentId={parsed.documentId}
-          page={parsed.page}
-        />
-      ) : (
-        <p>This document belongs to another case and cannot be opened here.</p>
-      )
   } else if (parsed.kind === 'N') {
     const note = notes.find((entry) => entry.citation_id === citationId)
     body = (
@@ -99,20 +108,7 @@ export function CitationPanel({
         <p>{note ? note.text : 'This note is not on this case.'}</p>
       </>
     )
-  } else if (parsed.kind === 'K') {
-    body = (
-      <>
-        <p className="weight weight-guidance">
-          Public guidance. It explains how to check a signal and never proves a fact about this
-          case.
-        </p>
-        <p>
-          Passage <code>{parsed.passageId}</code>. Opening the passage text needs the citation
-          service, which arrives with the AI assessments.
-        </p>
-      </>
-    )
-  } else {
+  } else if (parsed.kind === 'P') {
     // P: a conclusion from another case, shown only as a hint of what to check.
     body = (
       <p className="weight weight-guidance">
@@ -120,6 +116,9 @@ export function CitationPanel({
         evidence about this case.
       </p>
     )
+  } else {
+    // E, D and K resolve on the server, which refuses another case's sources.
+    body = <ServerCitation key={citationId} client={client} caseId={caseId} citationId={citationId} />
   }
 
   return (

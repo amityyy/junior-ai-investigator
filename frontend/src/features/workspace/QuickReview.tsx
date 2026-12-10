@@ -2,9 +2,9 @@ import { useState } from 'react'
 
 import type { ApiClient } from '../../api/client'
 import type { ApiRequestError } from '../../api/errors'
-import type { QueueItem, QueueResponse } from '../../api/types'
+import type { AssessmentRecord, QueueItem, QueueResponse } from '../../api/types'
 import { ErrorNotice } from './ErrorNotice'
-import { aiDisagreesWithRules, callLabel } from './labels'
+import { aiDisagreesWithRules, callLabel, HOLD_LABELS, LANE_LABELS, STATUS_LABELS } from './labels'
 import { caseHref } from './routing'
 import { toApiRequestError, useResource } from './useResource'
 import { WriteError } from './WriteError'
@@ -29,7 +29,11 @@ function QuickReviewCase({
   onSkip: () => void
 }) {
   const { resource, reload } = useResource(
-    (signal) => client.getReview(item.case_id, signal),
+    (signal) =>
+      Promise.all([
+        client.getReview(item.case_id, signal),
+        client.getAssessment(item.case_id, item.assessment.ref.assessment_id, signal),
+      ]).then(([review, detail]) => ({ review, record: detail.assessment })),
     item.case_id,
   )
   const [reason, setReason] = useState(
@@ -81,7 +85,7 @@ function QuickReviewCase({
   if (resource.status === 'error') {
     return <ErrorNotice error={resource.error} title="Cannot load the case" onRetry={reload} />
   }
-  const review = resource.data
+  const { review, record } = resource.data
 
   return (
     <article className="panel quick-case" aria-labelledby="quick-case-title">
@@ -94,6 +98,7 @@ function QuickReviewCase({
         {item.assessment.confidence && ` · ${item.assessment.confidence} confidence`}
       </p>
       <p>{item.assessment.takeaway}</p>
+      {record.draft && <p className="muted">{record.draft.confidence_reason}</p>}
 
       <h4>What was checked</h4>
       <ul className="checklist">
@@ -103,7 +108,8 @@ function QuickReviewCase({
       </ul>
 
       <h4>The case against closing</h4>
-      {/* PR #5 adds the AI's case for and against; this limit holds for every supplied case. */}
+      <CaseAgainstClosing record={record} />
+      {/* The supplied file never says why a case was referred, so this is always true. */}
       <p>We do not know why the original system flagged this case.</p>
 
       <label className="field">
@@ -145,6 +151,60 @@ function QuickReviewCase({
   )
 }
 
+/** The strongest concerning explanation the AI considered, and why it ranked it lower. */
+function CaseAgainstClosing({ record }: { record: AssessmentRecord }) {
+  const concern = record.draft?.hypotheses.find((hypothesis) => hypothesis.kind === 'concerning')
+  if (!record.draft || !concern) {
+    return <p>The AI did not name a concerning explanation for this case.</p>
+  }
+  return (
+    <>
+      <p>
+        <strong>Strongest concern considered:</strong> {concern.explanation}
+      </p>
+      <p>
+        <strong>Why it ranked lower:</strong> {record.draft.case_against.text}
+      </p>
+      <p className="muted">The record that would settle it: {concern.deciding_record}</p>
+    </>
+  )
+}
+
+/** Says why a case the investigator looks for is not in Quick review. */
+function WhyNotHere({ queue }: { queue: QueueResponse }) {
+  const [query, setQuery] = useState('')
+  const caseId = query.trim().toUpperCase()
+  const item = queue.items.find((entry) => entry.case_id === caseId)
+  let answer: string | null = null
+  if (caseId && !item) answer = `${caseId} is not in this batch.`
+  else if (item && item.lane !== 'quick_review') {
+    const holds = item.holds.map((hold) => `${HOLD_LABELS[hold.code]}: ${hold.message}`)
+    answer = `${item.case_id} is in ${LANE_LABELS[item.lane]}, not Quick review.${
+      holds.length ? ` Safety holds: ${holds.join(' ')}` : ''
+    }`
+  } else if (item && item.review_status !== 'not_started') {
+    answer = `${item.case_id} is already reviewed: ${STATUS_LABELS[item.review_status]}.`
+  } else if (item) answer = `${item.case_id} is waiting in Quick review.`
+  return (
+    <div className="lookup">
+      <label className="field">
+        Why isn't a case here?
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Case ID, e.g. C1001"
+        />
+      </label>
+      {answer && (
+        <p role="status">
+          {answer}{' '}
+          {item && <a href={caseHref(item.case_id)}>Open {item.case_id}</a>}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** One Quick review case at a time. Closing is never done in bulk. */
 export function QuickReview({ client, queue }: { client: ApiClient; queue: QueueResponse }) {
   const [handled, setHandled] = useState<Record<string, string>>({})
@@ -166,6 +226,7 @@ export function QuickReview({ client, queue }: { client: ApiClient; queue: Queue
         Likely false positives that pass every safety limit. Cases with a safety hold never appear
         here. {waiting.length} waiting.
       </p>
+      <WhyNotHere queue={queue} />
       {lastMessage && (
         <p className="notice tone-positive" role="status">
           {lastMessage}

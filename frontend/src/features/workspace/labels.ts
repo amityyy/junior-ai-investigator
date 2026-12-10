@@ -1,12 +1,18 @@
 import type {
+  AssessmentRecord,
   AssessmentSummary,
   CaseHold,
   Lane,
+  LabeledStep,
   QueueItem,
   ReviewStatus,
   RiskLevel,
   TriageCall,
 } from '../../api/types'
+
+type Draft = NonNullable<AssessmentRecord['draft']>
+type ActionType = Draft['recommended_action']['action_type']
+type SignalWeight = Draft['signal_weighting'][number]['weight']
 
 export const LANE_ORDER: readonly Lane[] = ['priority_review', 'verify_next', 'quick_review']
 
@@ -28,6 +34,34 @@ export const CALL_LABELS: Record<TriageCall, string> = {
   needs_verification: 'Needs verification',
   likely_genuine_concern: 'Likely genuine concern',
 }
+
+export const WEIGHT_LABELS: Record<SignalWeight, string> = {
+  drives_call: 'Drives the call',
+  supports: 'Supports',
+  discounted: 'Discounted',
+}
+
+export const SOURCE_LABELS: Record<LabeledStep['label'], string> = {
+  source_backed: 'Source-backed',
+  from_the_data: 'From the data',
+  prototype_assumption: 'Prototype assumption',
+}
+
+export const ACTION_LABELS: Record<ActionType, string> = {
+  escalate_for_review: 'Escalate for review',
+  request_records: 'Request records',
+  complete_review: 'Complete review',
+}
+
+/** The status each recommended action suggests. The investigator can always choose another. */
+export const SUGGESTED_STATUS: Record<ActionType, Exclude<ReviewStatus, 'not_started'>> = {
+  escalate_for_review: 'escalated_for_review',
+  request_records: 'awaiting_evidence',
+  complete_review: 'no_further_siu_work',
+}
+
+/** Turns a backend reason code such as `embedding_not_configured` into plain words. */
+export const reasonText = (code: string) => code.replaceAll('_', ' ')
 
 /** Review priority, not a fraud probability. */
 export const RISK_LABELS: Record<RiskLevel, string> = {

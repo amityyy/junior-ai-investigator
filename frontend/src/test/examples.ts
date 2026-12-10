@@ -8,6 +8,7 @@ import documentDetail from '../../../contracts/examples/document-detail.partial-
 import documentPage from '../../../contracts/examples/document-page.extracted.json'
 import documentUpload from '../../../contracts/examples/document-upload.created.json'
 import documentsNotSupplied from '../../../contracts/examples/documents.not-supplied.json'
+import findingRejected from '../../../contracts/examples/finding-decision.rejected.json'
 import reviewBlockedError from '../../../contracts/examples/error.review-blocked.json'
 import staleAssessmentError from '../../../contracts/examples/error.stale-assessment.json'
 import queueFixture from '../../../contracts/examples/queue.fixture.json'
@@ -19,6 +20,7 @@ import type {
   CaseDetail,
   CaseReview,
   DispositionRecord,
+  FindingDecision,
   RecordsRequestDraft,
   CaseDocumentDetail,
   CaseDocumentsRead,
@@ -39,6 +41,7 @@ export const examples = {
   documentPage: documentPage as DocumentPage,
   documentUpload: documentUpload as DocumentUploadResult,
   documentsNotSupplied: documentsNotSupplied as CaseDocumentsRead,
+  findingRejected: findingRejected as FindingDecision,
   quickClose: quickClose as DispositionRecord,
   queueFixture: queueFixture as QueueResponse,
   recordsRequestTemplate: recordsRequestTemplate as RecordsRequestDraft,

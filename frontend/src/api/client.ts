@@ -8,6 +8,8 @@ import type {
   CaseReview,
   DispositionRecord,
   DispositionRequest,
+  FindingDecision,
+  FindingDecisionRequest,
   CitationResolution,
   DocumentCategory,
   DocumentPage,
@@ -55,6 +57,12 @@ export interface ApiClient {
   /** Saved decisions, notes and whether closing is allowed, as the backend decides. */
   getReview(caseId: string, signal?: AbortSignal): Promise<CaseReview>
   addNote(caseId: string, text: string): Promise<CaseNote>
+  /** Accept or reject one finding of the assessment on screen; rejecting needs a reason. */
+  decideFinding(
+    caseId: string,
+    findingId: string,
+    request: FindingDecisionRequest,
+  ): Promise<FindingDecision>
   /** Rejects with `stale_assessment` or `review_blocked` (409) when nothing was saved. */
   decideCase(caseId: string, request: DispositionRequest): Promise<DispositionRecord>
   moveToVerifyNext(caseId: string, request: LaneOverrideRequest): Promise<LaneOverride>
@@ -152,6 +160,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     documentFileUrl: (caseId, documentId) => `${baseUrl}${documentPath(caseId, documentId)}/file`,
     getReview: (caseId, signal) => requestJson<CaseReview>(`${casePath(caseId)}/review`, { signal }),
     addNote: (caseId, text) => sendJson<CaseNote>(`${casePath(caseId)}/notes`, { text }),
+    decideFinding: (caseId, findingId, request) =>
+      sendJson<FindingDecision>(
+        `${casePath(caseId)}/findings/${encodeURIComponent(findingId)}/decision`,
+        request,
+      ),
     decideCase: (caseId, request) =>
       sendJson<DispositionRecord>(`${casePath(caseId)}/disposition`, request),
     moveToVerifyNext: (caseId, request) =>

@@ -8,9 +8,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from investigator.assessments.reader import CaseNotFoundError
+from investigator.assessments.reader import (
+    AssessmentNotFoundError,
+    CaseNotFoundError,
+    CitationNotFoundError,
+)
 from investigator.config import env_value
-from investigator.contracts.assessments import make_assessment_id
+from investigator.contracts.assessment_detail import (
+    AssessmentDetail,
+    AssessmentRecord,
+    CitationResolution,
+)
+from investigator.contracts.assessments import AssessmentKind, make_assessment_id
 from investigator.contracts.cases import CaseDetail, QueueResponse
 from investigator.contracts.common import SourceStatus
 from investigator.contracts.runtime import AssessmentBatchRead, LiveAIStatus
@@ -73,6 +82,9 @@ class WorkspaceFixtureReader:
     """Serves every case in the queue fixture, built from the contract examples. ``reassess``
     stands in for a newer assessment version so stale writes can be tested."""
 
+    # PR #5's full assessment fixture is for C9002; other cases reuse it with their own IDs.
+    _TEMPLATE_CASE = "C9002"
+
     def __init__(self) -> None:
         self._queue = QueueResponse.model_validate(load_example("queue.fixture.json"))
         detail = CaseDetail.model_validate(load_example("case-detail.fixture.json"))
@@ -95,6 +107,10 @@ class WorkspaceFixtureReader:
                     "evidence": [],
                 }
             )
+        self._assessments: dict[str, AssessmentRecord] = {
+            case.current_assessment.ref.assessment_id: self._assessment_for(case)
+            for case in self._cases.values()
+        }
 
     def batch_status(self) -> AssessmentBatchRead:
         return AssessmentBatchRead(
@@ -108,6 +124,45 @@ class WorkspaceFixtureReader:
         if case_id not in self._cases:
             raise CaseNotFoundError(case_id)
         return self._cases[case_id].model_copy(update={"live_ai": live_ai})
+
+    def get_assessment(
+        self, case_id: str, assessment_id: str, live_ai: LiveAIStatus
+    ) -> AssessmentDetail:
+        if case_id not in self._cases:
+            raise CaseNotFoundError(case_id)
+        record = self._assessments.get(assessment_id)
+        if record is None or record.summary.ref.case_id != case_id:
+            raise AssessmentNotFoundError(assessment_id)
+        return AssessmentDetail(assessment=record, batch=self._queue.batch, live_ai=live_ai)
+
+    def resolve_citation(self, case_id: str, citation_id: str) -> CitationResolution:
+        case = self._cases.get(case_id)
+        item = next(
+            (e for e in (case.evidence if case else []) if e.citation.citation_id == citation_id),
+            None,
+        )
+        if item is None:
+            raise CitationNotFoundError(citation_id)
+        return CitationResolution(citation=item.citation, evidence=item)
+
+    def _assessment_for(self, case: CaseDetail) -> AssessmentRecord:
+        template = load_example("assessment-detail.fixture.json")["assessment"]
+        data = json.loads(json.dumps(template).replace(self._TEMPLATE_CASE, case.case_id))
+        summary = case.current_assessment
+        data.update(
+            summary=summary.model_dump(mode="json"),
+            lane=case.lane.value,
+            holds=[hold.model_dump(mode="json") for hold in case.holds],
+            rule_comparison={
+                **data["rule_comparison"],
+                "baseline_risk": case.rule_baseline_risk.value,
+                "assessed_risk": summary.risk_level.value,
+                "agrees": case.rule_baseline_risk is summary.risk_level,
+            },
+        )
+        if summary.ref.kind is AssessmentKind.RULES_ONLY_FALLBACK:
+            data.update(draft=None, findings=[], model=None)
+        return AssessmentRecord.model_validate(data)
 
     def reassess(self, case_id: str) -> str:
         """Replace the case's assessment with the next version and return its ID."""
@@ -123,4 +178,5 @@ class WorkspaceFixtureReader:
         )
         summary = case.current_assessment.model_copy(update={"ref": new_ref})
         self._cases[case_id] = case.model_copy(update={"current_assessment": summary})
+        self._assessments[new_ref.assessment_id] = self._assessment_for(self._cases[case_id])
         return new_ref.assessment_id

@@ -1002,6 +1002,14 @@
             "title": "Dispositions",
             "type": "array"
           },
+          "finding_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/FindingDecision"
+            },
+            "maxItems": 9,
+            "title": "Finding Decisions",
+            "type": "array"
+          },
           "lane_override": {
             "anyOf": [
               {
@@ -1035,7 +1043,8 @@
           "quick_review_eligible",
           "lane_override",
           "dispositions",
-          "notes"
+          "notes",
+          "finding_decisions"
         ],
         "title": "CaseReview",
         "type": "object"
@@ -1844,6 +1853,119 @@
         ],
         "title": "FieldIssue",
         "type": "object"
+      },
+      "FindingDecision": {
+        "additionalProperties": false,
+        "description": "The investigator's verdict on one finding. The finding text is kept as it was shown.",
+        "properties": {
+          "assessment_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Assessment Digest",
+            "type": "string"
+          },
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Decided By",
+            "type": "string"
+          },
+          "finding_id": {
+            "pattern": "^f[1-9]$",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "finding_text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Finding Text",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/FindingVerdict"
+          }
+        },
+        "required": [
+          "finding_id",
+          "case_id",
+          "verdict",
+          "reason",
+          "finding_text",
+          "assessment_id",
+          "assessment_digest",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "FindingDecision",
+        "type": "object"
+      },
+      "FindingDecisionRequest": {
+        "additionalProperties": false,
+        "description": "Accept or reject one AI interpretation of the assessment on screen.",
+        "properties": {
+          "expected_assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Expected Assessment Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/FindingVerdict"
+          }
+        },
+        "required": [
+          "expected_assessment_id",
+          "verdict"
+        ],
+        "title": "FindingDecisionRequest",
+        "type": "object"
+      },
+      "FindingVerdict": {
+        "enum": [
+          "accepted",
+          "rejected"
+        ],
+        "title": "FindingVerdict",
+        "type": "string"
       },
       "GuidanceEffect": {
         "description": "Which part of the judgment a public passage changed or clarified.",
@@ -3562,6 +3684,114 @@
         "summary": "Get Document Page",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/findings/{finding_id}/decision": {
+      "post": {
+        "description": "Accept or reject one finding; rejecting needs a reason. The latest verdict counts.",
+        "operationId": "decide_finding",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Finding ID on the assessment, e.g. f1",
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "description": "Finding ID on the assessment, e.g. f1",
+              "pattern": "^f[1-9]$",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingDecision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: review_blocked, stale_assessment"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Decide Finding",
+        "tags": [
+          "review"
         ]
       }
     },

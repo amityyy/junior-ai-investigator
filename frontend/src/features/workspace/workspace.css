@@ -276,3 +276,57 @@ button:disabled {
 .check-fail span {
   color: var(--danger);
 }
+
+.for-against {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.for-against > section {
+  border: 1px solid #d0d7de;
+  border-radius: 0.5rem;
+  padding: 0 0.75rem 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .for-against {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cites button.citation {
+  margin-right: 0.25rem;
+}
+
+.finding {
+  border-top: 1px solid #d0d7de;
+  padding: 0.5rem 0;
+}
+
+.verdict-accepted {
+  color: #1a7f37;
+}
+
+.verdict-rejected {
+  color: #9a6700;
+}
+
+.badge.weight-drives_call {
+  background: #ffebe9;
+}
+
+.badge.weight-discounted {
+  background: #eaeef2;
+  text-decoration: line-through;
+}
+
+.hypotheses > li {
+  margin-bottom: 0.5rem;
+}
+
+.lookup input {
+  display: block;
+  max-width: 16rem;
+  padding: 0.25rem;
+}

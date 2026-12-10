@@ -94,6 +94,11 @@ def create_app(
     app.state.assessment_reader = ReviewStatusOverlay(batch_reader, review_repository)
     app.state.review_service = ReviewService(
         lambda case_id: batch_reader.get_case(case_id, settings.live_ai_status()),
+        lambda case_id, assessment_id: (
+            batch_reader.get_assessment(
+                case_id, assessment_id, settings.live_ai_status()
+            ).assessment
+        ),
         review_repository,
     )
 

@@ -13,11 +13,13 @@ function Editor({
   caseDetail,
   draft,
   onSaved,
+  onRefresh,
 }: {
   client: ApiClient
   caseDetail: CaseDetail
   draft: RecordsRequestDraft
   onSaved: () => void
+  onRefresh: () => void
 }) {
   const [text, setText] = useState(draft.body_markdown)
   const [saving, setSaving] = useState(false)
@@ -55,7 +57,7 @@ function Editor({
     <>
       <p className="muted">
         {draft.origin === 'template'
-          ? 'Template filled from the case by code. Edit it, then save. Nothing is sent from the app.'
+          ? 'Template filled by code from the assessment, your accepted findings and notes. It updates as you review until you save a version. Nothing is sent from the app.'
           : `Version ${draft.version}, saved by ${draft.saved_by} ${draft.saved_at ? formatUtc(draft.saved_at) : ''}. Nothing is sent from the app.`}
       </p>
       <label className="field">
@@ -75,7 +77,7 @@ function Editor({
           Download .md
         </button>
       </div>
-      {error && <WriteError error={error} onRefresh={onSaved} />}
+      {error && <WriteError error={error} onRefresh={onRefresh} />}
     </>
   )
 }
@@ -84,14 +86,19 @@ function Editor({
 export function RecordsRequestEditor({
   client,
   caseDetail,
+  reviewKey,
+  onRefresh,
 }: {
   client: ApiClient
   caseDetail: CaseDetail
+  /** Changes when verdicts or notes change, so an unsaved template is rebuilt. */
+  reviewKey: string
+  onRefresh: () => void
 }) {
   const { resource, reload } = useResource(
     (signal) => client.getRecordsRequest(caseDetail.case_id, signal),
-    // Reload when the assessment changes, so the template is rebuilt from the new version.
-    `${caseDetail.case_id}/${caseDetail.current_assessment.ref.assessment_id}`,
+    `${caseDetail.case_id}/${caseDetail.current_assessment.ref.assessment_id}/${reviewKey}`,
+    { keepPrevious: true },
   )
 
   return (
@@ -103,12 +110,13 @@ export function RecordsRequestEditor({
       )}
       {resource.status === 'ready' && (
         <Editor
-          // Remount on each saved version, so the text box starts from what was saved.
-          key={`${resource.data.version}`}
+          // Remount on each saved version or rebuilt template, so the text starts from it.
+          key={`${resource.data.version}:${resource.data.version === 0 ? resource.data.body_markdown : ''}`}
           client={client}
           caseDetail={caseDetail}
           draft={resource.data}
           onSaved={reload}
+          onRefresh={onRefresh}
         />
       )}
     </section>

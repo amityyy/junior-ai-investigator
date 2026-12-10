@@ -1,11 +1,12 @@
-"""Human review: notes, case decisions, lane overrides and the records-request draft. Safety
-limits are enforced here at save time, so no screen can skip them."""
+"""Human review: finding verdicts, notes, case decisions, lane overrides and the records request.
+Safety limits are enforced here at save time, so no screen can skip them."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.cases import CaseDetail, CaseHold, Lane, ReviewStatus
 from investigator.contracts.review import (
     AssessmentSnapshot,
@@ -15,6 +16,9 @@ from investigator.contracts.review import (
     DispositionRecord,
     DispositionRequest,
     DispositionSource,
+    FindingDecision,
+    FindingDecisionRequest,
+    FindingVerdict,
     LaneOverride,
     LaneOverrideRequest,
     NoteCreate,
@@ -31,6 +35,13 @@ LOCAL_REVIEWER = "Local investigator"
 
 CaseLoader = Callable[[str], CaseDetail]
 """Loads the case as the assessment batch has it. Raises if the case or batch is missing."""
+
+AssessmentLoader = Callable[[str, str], AssessmentRecord]
+"""Loads one saved assessment version by case and assessment ID."""
+
+
+class FindingNotFoundError(LookupError):
+    """The assessment on screen has no finding with this ID. Nothing was saved."""
 
 
 class StaleAssessmentError(Exception):
@@ -60,30 +71,59 @@ class ReviewService:
     def __init__(
         self,
         load_case: CaseLoader,
+        load_assessment: AssessmentLoader,
         repository: SqliteReviewRepository,
         *,
         reviewer: str = LOCAL_REVIEWER,
         clock: Callable[[], datetime] = _now,
     ) -> None:
         self._load_case = load_case
+        self._load_assessment = load_assessment
         self._repository = repository
         self._reviewer = reviewer
         self._clock = clock
 
     def review(self, case_id: str) -> CaseReview:
         case = self._load_case(case_id)
+        current = case.current_assessment.ref.assessment_id
         dispositions = self._repository.dispositions(case_id)
         override = self._repository.lane_override(case_id)
         return CaseReview(
             case_id=case_id,
             review_status=dispositions[0].status if dispositions else ReviewStatus.NOT_STARTED,
-            current_assessment_id=case.current_assessment.ref.assessment_id,
+            current_assessment_id=current,
             closure=closure_eligibility(case),
             quick_review_eligible=_quick_review_eligible(case, override),
             lane_override=override,
             dispositions=dispositions,
             notes=self._repository.notes(case_id),
+            finding_decisions=self._repository.finding_decisions(case_id, current),
         )
+
+    def decide_finding(
+        self, case_id: str, finding_id: str, request: FindingDecisionRequest
+    ) -> FindingDecision:
+        case = self._load_case(case_id)
+        _check_current(case, request.expected_assessment_id)
+        record = self._load_assessment(case_id, request.expected_assessment_id)
+        finding = next((item for item in record.findings if item.finding_id == finding_id), None)
+        if finding is None:
+            raise FindingNotFoundError(finding_id)
+        # Keep the finding's text, so the verdict still reads correctly after a reassessment.
+        decision = FindingDecision(
+            finding_id=finding_id,
+            case_id=case_id,
+            verdict=request.verdict,
+            reason=request.reason,
+            finding_text=finding.text,
+            assessment_id=record.summary.ref.assessment_id,
+            assessment_digest=record.summary.ref.digest,
+            decided_by=self._reviewer,
+            decided_at=self._clock(),
+        )
+        with self._repository.write() as writer:
+            writer.add_finding_decision(decision)
+        return decision
 
     def add_note(self, case_id: str, note: NoteCreate) -> CaseNote:
         case = self._load_case(case_id)
@@ -158,12 +198,22 @@ class ReviewService:
         saved = self._repository.latest_records_request(case_id)
         # Version 0 means nothing is saved yet; the template is rebuilt from the current case.
         if saved is None:
+            current = case.current_assessment.ref.assessment_id
+            record = self._load_assessment(case_id, current)
+            accepted_ids = {
+                item.finding_id
+                for item in self._repository.finding_decisions(case_id, current)
+                if item.verdict is FindingVerdict.ACCEPTED
+            }
+            accepted = [item for item in record.findings if item.finding_id in accepted_ids]
             return RecordsRequestDraft(
                 case_id=case_id,
                 origin=RecordsRequestOrigin.TEMPLATE,
                 version=0,
-                assessment_id=case.current_assessment.ref.assessment_id,
-                body_markdown=build_records_request(case),
+                assessment_id=current,
+                body_markdown=build_records_request(
+                    case, record, accepted, self._repository.notes(case_id)
+                ),
             )
         return RecordsRequestDraft(
             case_id=case_id,

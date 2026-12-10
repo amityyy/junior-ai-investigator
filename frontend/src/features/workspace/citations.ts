@@ -1,3 +1,5 @@
+import type { AssessmentRecord } from '../../api/types'
+
 export type ParsedCitation =
   | { kind: 'E'; caseId: string; field: string }
   | { kind: 'D'; caseId: string; documentId: string; page: number }
@@ -32,3 +34,17 @@ export function parseCitation(id: string): ParsedCitation | null {
 
 export const documentPageCitation = (caseId: string, documentId: string, page: number) =>
   `D:${caseId}:${documentId}:p${page}`
+
+/** Readable labels for every citation ID the assessment can mention. */
+export function citationLabels(record: AssessmentRecord): Map<string, string> {
+  const labels = new Map<string, string>()
+  for (const item of record.evidence) labels.set(item.citation.citation_id, item.label)
+  for (const passage of record.guidance.passages) {
+    labels.set(passage.citation_id, `${passage.source.publisher}: ${passage.heading ?? passage.locator}`)
+  }
+  for (const entry of [...record.findings, ...record.steps]) {
+    for (const ref of entry.evidence) labels.set(ref.citation_id, ref.label)
+  }
+  for (const ref of record.summary.citations) labels.set(ref.citation_id, ref.label)
+  return labels
+}

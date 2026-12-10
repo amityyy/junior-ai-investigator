@@ -200,6 +200,14 @@ in the assessments table; never overwrite version 1. The model adapter is
 OpenAIAssessmentModel behind the AssessmentModel protocol; FakeModel in
 tests/unit/assessments/fakes.py shows how to script it in tests.
 
+From PR #6: mount the panel through WorkspaceApp's conversationSlot prop
+(ConversationSlot in features/workspace/CaseView.tsx); it receives caseId, the
+assessmentId on screen and onOpenCitation, which opens E, D, K and N citations
+in the existing panel. Reassessment input: ReviewService.review(case_id) and
+SqliteReviewRepository.finding_decisions(case_id, assessment_id) give the
+verdicts (rejections carry the reason) and notes. A saved v2 makes every
+review write that names v1 return 409 stale_assessment; status is untouched.
+
 From PR #4: chat tools read documents through CaseDocumentReader
 (DocumentService.list_documents and read_excerpt), and the composer uploads with
 ApiClient.uploadDocument before sending the question with the returned ID. The

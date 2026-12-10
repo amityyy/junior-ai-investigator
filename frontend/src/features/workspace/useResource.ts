@@ -11,6 +11,7 @@ export type Resource<T> =
 export function useResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
   key: string,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {},
 ): { resource: Resource<T>; reload: () => void } {
   const [attempt, setAttempt] = useState(0)
   const requestKey = `${key}#${attempt}`
@@ -36,9 +37,14 @@ export function useResource<T>(
   }, [requestKey])
 
   const reload = useCallback(() => setAttempt((value) => value + 1), [])
-  // A result for an older key is stale: show loading until the current request settles.
+  // A result for an older key is stale: show loading until the current request settles,
+  // unless the caller keeps the last good data on screen while it reloads.
   const resource: Resource<T> =
-    settled?.key === requestKey ? settled.resource : { status: 'loading' }
+    settled?.key === requestKey
+      ? settled.resource
+      : keepPrevious && settled?.resource.status === 'ready'
+        ? settled.resource
+        : { status: 'loading' }
   return { resource, reload }
 }
 

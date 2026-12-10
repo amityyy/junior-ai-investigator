@@ -11,7 +11,10 @@ from investigator.contracts.cases import ReviewStatus
 from investigator.contracts.review import (
     DispositionRequest,
     DispositionSource,
+    FindingDecisionRequest,
+    FindingVerdict,
     LaneOverrideRequest,
+    NoteCreate,
     RecordsRequestSave,
 )
 from investigator.contracts.runtime import LiveAIStatus
@@ -40,6 +43,9 @@ def service(database: Path) -> ReviewService:
     reader = WorkspaceFixtureReader()
     return ReviewService(
         lambda case_id: reader.get_case(case_id, LIVE_OFF),
+        lambda case_id, assessment_id: (
+            reader.get_assessment(case_id, assessment_id, LIVE_OFF).assessment
+        ),
         SqliteReviewRepository(database),
         clock=lambda: FIXED,
     )
@@ -98,12 +104,70 @@ def test_lane_moves_and_saved_drafts_cannot_be_deleted(
             connection.execute("DELETE FROM case_records_requests")
 
 
-def test_the_template_never_claims_a_missing_source_has_no_records() -> None:
-    case = WorkspaceFixtureReader().get_case("C9002", LIVE_OFF)
-
-    body = build_records_request(case)
+def test_the_template_never_claims_a_missing_source_has_no_records(
+    service: ReviewService,
+) -> None:
+    body = service.records_request("C9002").body_markdown
 
     assert "Payment and reversal history for the referred claim" in body
     assert "no records" not in body.lower()
     assert "Nothing is sent from this app" in body
     assert "`E:C9002:duplicate_service_billed`" in body
+    # Holds come before every other request.
+    assert body.index("Safety limits to resolve first") < body.index("## Records requested")
+
+
+def test_the_template_lists_only_accepted_findings_and_labels_notes(
+    service: ReviewService,
+) -> None:
+    current = "asm_C9001_v1_a1a1a1a1a1a1"
+    assert service.review("C9001").finding_decisions == []
+    before = service.records_request("C9001").body_markdown
+    assert "None accepted yet." in before
+
+    service.decide_finding(
+        "C9001",
+        "f1",
+        FindingDecisionRequest(
+            expected_assessment_id=current,
+            verdict=FindingVerdict.REJECTED,
+            reason="The visits match the plan of care.",
+        ),
+    )
+    service.add_note("C9001", NoteCreate(text="Called the agency; logs requested."))
+    rejected = service.records_request("C9001").body_markdown
+    assert "The duplicate flag with 10 weekly visits" not in rejected
+    assert "the investigator's report, not verified evidence" in rejected
+    assert "Called the agency; logs requested. (`N:C9001:note-1`)" in rejected
+
+    service.decide_finding(
+        "C9001",
+        "f1",
+        FindingDecisionRequest(expected_assessment_id=current, verdict=FindingVerdict.ACCEPTED),
+    )
+    accepted = service.records_request("C9001").body_markdown
+    assert "The duplicate flag with 10 weekly visits" in accepted
+    [latest] = service.review("C9001").finding_decisions
+    assert latest.verdict is FindingVerdict.ACCEPTED
+
+
+def test_the_template_does_not_double_the_period_after_a_deciding_record() -> None:
+    reader = WorkspaceFixtureReader()
+    case = reader.get_case("C9002", LIVE_OFF)
+    record = reader.get_assessment(
+        "C9002", case.current_assessment.ref.assessment_id, LIVE_OFF
+    ).assessment
+    assert record.draft is not None
+    # Live drafts often end the deciding record with a full stop.
+    hypotheses = [
+        item.model_copy(update={"deciding_record": item.deciding_record + "."})
+        for item in record.draft.hypotheses
+    ]
+    record = record.model_copy(
+        update={"draft": record.draft.model_copy(update={"hypotheses": hypotheses})}
+    )
+
+    body = build_records_request(case, record, [], [])
+
+    assert "The record that decides it: Payment history for both lines.\n" in body
+    assert ".." not in body

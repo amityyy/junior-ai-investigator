@@ -15,9 +15,10 @@ Each JSON file here is an example response from the API contract in [`../openapi
 | `document-upload.created.json` | `DocumentUploadResult` | A new upload with an other-claim-number warning and a page without text |
 | `document-detail.partial-text.json` | `CaseDocumentDetail` | The same document with one `D` citation per page |
 | `document-page.extracted.json` | `DocumentPage` | The page a `D` citation opens, with its extracted text |
-| `case-review.awaiting-evidence.json` | `CaseReview` | A held case awaiting evidence: closure blocked by its holds, one decision with the AI call it was based on, one note |
+| `case-review.awaiting-evidence.json` | `CaseReview` | A held case awaiting evidence: closure blocked by its holds, one decision with the AI call it was based on, one note, one rejected finding |
 | `disposition.quick-close.json` | `DispositionRecord` | A Quick review closure saved with the assessment snapshot |
-| `records-request.template.json` | `RecordsRequestDraft` | The unsaved template: claim-number check first, unconnected sources named as such |
+| `finding-decision.rejected.json` | `FindingDecision` | A rejected finding with its reason, pinned to the assessment ID and digest it was shown on |
+| `records-request.template.json` | `RecordsRequestDraft` | The unsaved template: safety-limit checks first, the assessment's checks, unconnected sources named as such, what each result would mean, the accepted finding and the labeled note |
 | `error.review-blocked.json` | `ErrorEnvelope` | The `409` returned when a safety limit blocks a decision; nothing is saved |
 | `assessment-detail.fixture.json` | `AssessmentDetail` | A full saved assessment: the draft, app-attached labels, the step a hold requires, rule comparison and retrieved guidance |
 | `citation.public-passage.json` | `CitationResolution` | What a `K` citation opens: a real passage from the committed public-guidance bundle |

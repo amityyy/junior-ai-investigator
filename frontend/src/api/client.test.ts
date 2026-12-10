@@ -45,6 +45,20 @@ describe('createApiClient', () => {
     })
   })
 
+  it('posts a finding verdict to the finding on the case', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse(examples.findingRejected, { status: 201 }))
+    const request = {
+      expected_assessment_id: 'asm_C9002_v1_b2b2b2b2b2b2',
+      verdict: 'rejected' as const,
+      reason: 'Visits match the plan.',
+    }
+
+    const decision = await createApiClient({ fetch }).decideFinding('C9002', 'f1', request)
+
+    expect(decision).toEqual(examples.findingRejected)
+    expect(fetch.mock.calls[0]?.[0]).toBe('/api/cases/C9002/findings/f1/decision')
+  })
+
   it('turns an error envelope into a typed error with its request ID', async () => {
     const fetch = vi
       .fn()

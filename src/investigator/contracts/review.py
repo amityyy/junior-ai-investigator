@@ -21,9 +21,12 @@ from investigator.contracts.common import CaseId, ContractModel
 
 NOTE_ID_PATTERN = r"^note-[1-9][0-9]{0,5}$"
 DISPOSITION_ID_PATTERN = r"^disp-[1-9][0-9]{0,5}$"
+# Same format as ``LabeledFinding.finding_id``: f1 to f9 within one assessment version.
+FINDING_ID_PATTERN = r"^f[1-9]$"
 
 NoteId = Annotated[str, StringConstraints(pattern=NOTE_ID_PATTERN)]
 DispositionId = Annotated[str, StringConstraints(pattern=DISPOSITION_ID_PATTERN)]
+FindingId = Annotated[str, StringConstraints(pattern=FINDING_ID_PATTERN)]
 NoteText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 ReasonText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
 PersonName = Annotated[str, StringConstraints(min_length=1, max_length=100)]
@@ -52,6 +55,48 @@ class ReviewBlockReason(StrEnum):
 
     CLOSURE_BLOCKED = "closure_blocked"
     NOT_QUICK_REVIEW_ELIGIBLE = "not_quick_review_eligible"
+
+
+class FindingVerdict(StrEnum):
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
+class FindingDecisionRequest(ContractModel):
+    """Accept or reject one AI interpretation of the assessment on screen."""
+
+    expected_assessment_id: AssessmentId
+    verdict: FindingVerdict
+    reason: ReasonText | None = None
+    """Required when rejecting, so the next reassessment knows what was wrong."""
+
+    @model_validator(mode="after")
+    def _reason_when_rejecting(self) -> Self:
+        if self.verdict is FindingVerdict.REJECTED and self.reason is None:
+            raise ValueError("give a short reason when rejecting a finding")
+        return self
+
+
+class FindingDecision(ContractModel):
+    """The investigator's verdict on one finding. The finding text is kept as it was shown."""
+
+    finding_id: FindingId
+    case_id: CaseId
+    verdict: FindingVerdict
+    reason: ReasonText | None = None
+    finding_text: ShortText
+    assessment_id: AssessmentId
+    assessment_digest: Sha256Digest
+    decided_by: PersonName
+    decided_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.verdict is FindingVerdict.REJECTED and self.reason is None:
+            raise ValueError("a rejected finding records the reason")
+        if self.assessment_id.split("_v")[0] != f"asm_{self.case_id}":
+            raise ValueError("the finding's assessment belongs to another case")
+        return self
 
 
 class NoteCreate(ContractModel):
@@ -185,6 +230,8 @@ class CaseReview(ContractModel):
     lane_override: LaneOverride | None = None
     dispositions: list[DispositionRecord] = Field(default_factory=list)
     notes: list[CaseNote] = Field(default_factory=list)
+    finding_decisions: list[FindingDecision] = Field(default_factory=list, max_length=9)
+    """The latest verdict on each finding of the current assessment."""
 
     @model_validator(mode="after")
     def _status_follows_latest_decision(self) -> Self:
@@ -193,12 +240,18 @@ class CaseReview(ContractModel):
             raise ValueError("review_status must be the latest decision's status")
         owners = [item.case_id for item in self.dispositions]
         owners += [note.case_id for note in self.notes]
+        owners += [item.case_id for item in self.finding_decisions]
         if self.lane_override is not None:
             owners.append(self.lane_override.case_id)
         if any(owner != self.case_id for owner in owners):
             raise ValueError("review records belong to a different case")
         if self.quick_review_eligible and self.lane_override is not None:
             raise ValueError("a case moved to Verify next is not Quick review eligible")
+        findings = [item.finding_id for item in self.finding_decisions]
+        if len(findings) != len(set(findings)):
+            raise ValueError("list only the latest verdict per finding")
+        if any(item.assessment_id != self.current_assessment_id for item in self.finding_decisions):
+            raise ValueError("finding verdicts shown must be on the current assessment")
         return self
 
 

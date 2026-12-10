@@ -254,3 +254,66 @@ def test_review_reads_report_a_missing_batch_and_unknown_cases(
     assert client.get("/api/cases/C9001/review").json()["error"]["code"] == "assessments_not_ready"
     missing = api.get("/api/cases/C9999/review")
     assert (missing.status_code, missing.json()["error"]["code"]) == (404, "not_found")
+
+
+def _verdict(api: TestClient, case_id: str, finding_id: str, **body: Any) -> Any:
+    return api.post(f"/api/cases/{case_id}/findings/{finding_id}/decision", json=body)
+
+
+def test_a_finding_verdict_is_pinned_to_the_assessment_and_the_latest_one_counts(
+    api: TestClient,
+) -> None:
+    rejected = _verdict(
+        api,
+        "C9001",
+        "f1",
+        expected_assessment_id=C9001_V1,
+        verdict="rejected",
+        reason="The visit count matches the plan of care.",
+    )
+    accepted = _verdict(api, "C9001", "f1", expected_assessment_id=C9001_V1, verdict="accepted")
+
+    assert rejected.status_code == accepted.status_code == 201
+    digest = api.get("/api/cases/C9001").json()["current_assessment"]["ref"]["digest"]
+    assert rejected.json()["assessment_digest"] == digest
+    [latest] = api.get("/api/cases/C9001/review").json()["finding_decisions"]
+    assert latest["verdict"] == "accepted"
+    assert latest["assessment_id"] == C9001_V1
+    # A verdict is a review record, not a case decision.
+    assert api.get("/api/cases/C9001").json()["review_status"] == "not_started"
+
+
+def test_rejecting_a_finding_needs_a_reason(api: TestClient) -> None:
+    response = _verdict(api, "C9001", "f1", expected_assessment_id=C9001_V1, verdict="rejected")
+
+    assert response.status_code == 422
+    assert api.get("/api/cases/C9001/review").json()["finding_decisions"] == []
+
+
+def test_a_finding_that_is_not_on_the_assessment_is_404(api: TestClient) -> None:
+    unknown = _verdict(api, "C9001", "f9", expected_assessment_id=C9001_V1, verdict="accepted")
+    fallback = _verdict(
+        api,
+        "C9003",
+        "f1",
+        expected_assessment_id="asm_C9003_v1_c3c3c3c3c3c3",
+        verdict="accepted",
+    )
+
+    assert unknown.status_code == fallback.status_code == 404
+    assert unknown.json()["error"]["code"] == "not_found"
+
+
+def test_a_stale_finding_verdict_returns_409_and_saves_nothing(
+    api: TestClient, reader: WorkspaceFixtureReader
+) -> None:
+    current = reader.reassess("C9001")
+
+    response = _verdict(api, "C9001", "f1", expected_assessment_id=C9001_V1, verdict="accepted")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["details"] == {
+        "expected_assessment_id": C9001_V1,
+        "current_assessment_id": current,
+    }
+    assert api.get("/api/cases/C9001/review").json()["finding_decisions"] == []

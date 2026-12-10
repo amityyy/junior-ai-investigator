@@ -18,6 +18,8 @@ from investigator.contracts.review import (
     CaseNote,
     DispositionRecord,
     DispositionSource,
+    FindingDecision,
+    FindingVerdict,
     LaneOverride,
 )
 from investigator.storage.sqlite import connect
@@ -141,6 +143,26 @@ class ReviewWriter:
         )
         return SavedRecordsRequest(version, body, assessment_id, saved_by, saved_at)
 
+    def add_finding_decision(self, decision: FindingDecision) -> None:
+        number = self._next("case_finding_decisions", "decision_number", decision.case_id)
+        self._connection.execute(
+            "INSERT INTO case_finding_decisions (case_id, decision_number, finding_id, verdict,"
+            " reason, finding_text, assessment_id, assessment_digest, decided_by, decided_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                decision.case_id,
+                number,
+                decision.finding_id,
+                decision.verdict.value,
+                decision.reason,
+                decision.finding_text,
+                decision.assessment_id,
+                decision.assessment_digest,
+                decision.decided_by,
+                decision.decided_at.isoformat(),
+            ),
+        )
+
     def _next(self, table: str, column: str, case_id: str) -> int:
         # Table and column names come from this module only, never from a request.
         row = self._connection.execute(
@@ -213,6 +235,18 @@ class SqliteReviewRepository:
             rows = connection.execute("SELECT case_id, to_lane FROM case_lane_overrides").fetchall()
         return {row["case_id"]: Lane(row["to_lane"]) for row in rows}
 
+    def finding_decisions(self, case_id: str, assessment_id: str) -> list[FindingDecision]:
+        """The latest verdict per finding on one assessment version, in finding order."""
+        with closing(connect(self._path)) as connection:
+            rows = connection.execute(
+                "SELECT * FROM case_finding_decisions WHERE case_id = ? AND assessment_id = ?"
+                " ORDER BY decision_number",
+                (case_id, assessment_id),
+            ).fetchall()
+        # Later rows overwrite earlier ones, so each finding keeps its newest verdict.
+        latest = {row["finding_id"]: _finding_decision(row) for row in rows}
+        return [latest[key] for key in sorted(latest)]
+
     def latest_records_request(self, case_id: str) -> SavedRecordsRequest | None:
         with closing(connect(self._path)) as connection:
             row = connection.execute(
@@ -274,6 +308,20 @@ def _lane_override(row: sqlite3.Row) -> LaneOverride:
         to_lane=Lane(row["to_lane"]),
         reason=row["reason"],
         assessment_id=row["assessment_id"],
+        decided_by=row["decided_by"],
+        decided_at=datetime.fromisoformat(row["decided_at"]),
+    )
+
+
+def _finding_decision(row: sqlite3.Row) -> FindingDecision:
+    return FindingDecision(
+        finding_id=row["finding_id"],
+        case_id=row["case_id"],
+        verdict=FindingVerdict(row["verdict"]),
+        reason=row["reason"],
+        finding_text=row["finding_text"],
+        assessment_id=row["assessment_id"],
+        assessment_digest=row["assessment_digest"],
         decided_by=row["decided_by"],
         decided_at=datetime.fromisoformat(row["decided_at"]),
     )

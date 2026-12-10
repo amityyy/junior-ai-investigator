@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 
 import type { ApiClient } from '../../api/client'
-import type { CaseDetail, CaseReview, SourceAvailability } from '../../api/types'
+import type { AssessmentRecord, CaseDetail, SourceAvailability } from '../../api/types'
 import { PROVENANCE_LABELS } from '../runtime/runtimeLabels'
+import { AssessmentPanel } from './AssessmentPanel'
 import { CitationPanel } from './CitationPanel'
 import { documentPageCitation } from './citations'
 import { ErrorNotice } from './ErrorNotice'
@@ -11,8 +12,10 @@ import {
   callLabel,
   HOLD_LABELS,
   LANE_LABELS,
+  reasonText,
   RISK_LABELS,
   STATUS_LABELS,
+  SUGGESTED_STATUS,
 } from './labels'
 import { RecordsRequestEditor } from './RecordsRequestEditor'
 import { ReviewPanel } from './ReviewPanel'
@@ -113,24 +116,33 @@ function DocumentsPanel({
 function CaseBody({
   client,
   detail,
-  review,
-  reload,
+  assessment,
+  reloadCase,
   conversationSlot,
 }: {
   client: ApiClient
   detail: CaseDetail
-  review: CaseReview
-  reload: () => void
+  assessment: AssessmentRecord
+  reloadCase: () => void
   conversationSlot?: ConversationSlot
 }) {
   const [citation, setCitation] = useState<string | null>(null)
-  const assessment = detail.current_assessment
+  // Review writes reload only the review, so an open citation and the page stay in place.
+  const { resource: reviewResource, reload: reloadReview } = useResource(
+    (signal) => client.getReview(detail.case_id, signal),
+    detail.case_id,
+    { keepPrevious: true },
+  )
+  const summary = detail.current_assessment
+  const assessmentId = summary.ref.assessment_id
   const provenance = PROVENANCE_LABELS[detail.batch.provenance]
+  const review = reviewResource.status === 'ready' ? reviewResource.data : null
   const disagree = aiDisagreesWithRules({
-    assessment,
+    assessment: summary,
     rule_baseline_risk: detail.rule_baseline_risk,
     holds: detail.holds,
   })
+  const action = assessment.draft?.recommended_action.action_type
 
   return (
     <div className="case-layout">
@@ -143,27 +155,27 @@ function CaseBody({
             {detail.case_id} <span className="muted">· {detail.care_type}</span>
           </h2>
           <p className="muted">
-            Claim {detail.claim_number} · Status {STATUS_LABELS[detail.review_status]} ·{' '}
-            {provenance}
+            Claim {detail.claim_number} · Status{' '}
+            {STATUS_LABELS[review?.review_status ?? detail.review_status]} · {provenance}
           </p>
-          <div className={`call call-${assessment.risk_level}`}>
+          <div className={`call call-${summary.risk_level}`}>
             <p className="call-label">
-              <strong>{callLabel(assessment)}</strong> · Risk {RISK_LABELS[assessment.risk_level]}
-              {assessment.confidence && ` · ${assessment.confidence} confidence`}
+              <strong>{callLabel(summary)}</strong> · Risk {RISK_LABELS[summary.risk_level]}
+              {summary.confidence && ` · ${summary.confidence} confidence`}
             </p>
-            <p>{assessment.takeaway}</p>
-            {assessment.first_step && (
+            <p>{summary.takeaway}</p>
+            {summary.first_step && (
               <p>
-                <strong>First step:</strong> {assessment.first_step}
+                <strong>First step:</strong> {summary.first_step}
               </p>
             )}
-            {assessment.fallback_reason && (
-              <p className="muted">AI draft unavailable ({assessment.fallback_reason}).</p>
+            {summary.fallback_reason && (
+              <p className="muted">AI draft unavailable ({reasonText(summary.fallback_reason)}).</p>
             )}
-            {assessment.citations.length > 0 && (
+            {summary.citations.length > 0 && (
               <p>
                 Based on:{' '}
-                {assessment.citations.map((ref) => (
+                {summary.citations.map((ref) => (
                   <CitationButton
                     key={ref.citation_id}
                     id={ref.citation_id}
@@ -174,8 +186,7 @@ function CaseBody({
               </p>
             )}
             <p className="muted">
-              Assessment <code>{assessment.ref.assessment_id}</code> (version{' '}
-              {assessment.ref.version}).{' '}
+              Assessment <code>{assessmentId}</code> (version {summary.ref.version}).{' '}
               {disagree
                 ? `AI vs. rules: the rule baseline says ${RISK_LABELS[detail.rule_baseline_risk]}.`
                 : `The rule baseline agrees (${RISK_LABELS[detail.rule_baseline_risk]}).`}
@@ -194,6 +205,37 @@ function CaseBody({
             </div>
           )}
         </section>
+
+        {reviewResource.status === 'loading' && <p role="status">Loading the review…</p>}
+        {reviewResource.status === 'error' && (
+          <ErrorNotice
+            error={reviewResource.error}
+            title="Cannot load the review"
+            onRetry={reloadReview}
+          />
+        )}
+        {/* Reviewing a superseded version would only end in a stale-write refusal. */}
+        {review && review.current_assessment_id !== assessmentId && (
+          <div className="notice tone-warning" role="alert">
+            <p>
+              <strong>This case has a newer assessment.</strong> Refresh before reviewing, so your
+              decisions apply to the version you read.
+            </p>
+            <button type="button" onClick={reloadCase}>
+              Refresh the case
+            </button>
+          </div>
+        )}
+        {review && review.current_assessment_id === assessmentId && (
+          <AssessmentPanel
+            client={client}
+            record={assessment}
+            review={review}
+            onOpenCitation={setCitation}
+            onReviewChanged={reloadReview}
+            onRefresh={reloadCase}
+          />
+        )}
 
         <section className="panel" aria-labelledby="evidence-title">
           <h2 id="evidence-title">Case evidence</h2>
@@ -235,22 +277,34 @@ function CaseBody({
         </section>
 
         <DocumentsPanel client={client} caseId={detail.case_id} onOpen={setCitation} />
-        <ReviewPanel
-          client={client}
-          caseDetail={detail}
-          review={review}
-          onChanged={reload}
-          onOpenCitation={setCitation}
-        />
-        <RecordsRequestEditor client={client} caseDetail={detail} />
+        {review && review.current_assessment_id === assessmentId && (
+          <>
+            <ReviewPanel
+              client={client}
+              caseDetail={detail}
+              review={review}
+              suggested={action ? SUGGESTED_STATUS[action] : undefined}
+              onChanged={reloadReview}
+              onRefresh={reloadCase}
+              onOpenCitation={setCitation}
+            />
+            <RecordsRequestEditor
+              client={client}
+              caseDetail={detail}
+              // Until a version is saved, the template follows new verdicts and notes.
+              reviewKey={`${review.finding_decisions.map((d) => d.finding_id + d.verdict).join()}|${review.notes.length}`}
+              onRefresh={reloadCase}
+            />
+          </>
+        )}
       </div>
 
       <div className="case-side">
         {citation && (
           <CitationPanel
             client={client}
-            caseDetail={detail}
-            notes={review.notes}
+            caseId={detail.case_id}
+            notes={review?.notes ?? []}
             citationId={citation}
             onClose={() => setCitation(null)}
           />
@@ -258,7 +312,7 @@ function CaseBody({
         {conversationSlot ? (
           conversationSlot({
             caseId: detail.case_id,
-            assessmentId: assessment.ref.assessment_id,
+            assessmentId,
             onOpenCitation: setCitation,
           })
         ) : (
@@ -283,11 +337,15 @@ export function CaseView({
   conversationSlot?: ConversationSlot
 }) {
   const { resource, reload } = useResource(
-    // Case and review load together, so the form never pairs a case with an older review.
+    // The full assessment is read by the ID the case shows, so both describe one version.
     (signal) =>
-      Promise.all([client.getCase(caseId, signal), client.getReview(caseId, signal)]).then(
-        ([detail, review]) => ({ detail, review }),
-      ),
+      client
+        .getCase(caseId, signal)
+        .then((detail) =>
+          client
+            .getAssessment(caseId, detail.current_assessment.ref.assessment_id, signal)
+            .then(({ assessment }) => ({ detail, assessment })),
+        ),
     caseId,
   )
 
@@ -297,10 +355,12 @@ export function CaseView({
   }
   return (
     <CaseBody
+      // A reload (for example after a stale save) remounts the body with fresh review state.
+      key={resource.data.detail.current_assessment.ref.assessment_id}
       client={client}
       detail={resource.data.detail}
-      review={resource.data.review}
-      reload={reload}
+      assessment={resource.data.assessment}
+      reloadCase={reload}
       conversationSlot={conversationSlot}
     />
   )

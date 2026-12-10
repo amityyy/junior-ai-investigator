@@ -20,14 +20,21 @@ function DecisionForm({
   client,
   caseDetail,
   review,
+  suggested,
   onChanged,
+  onRefresh,
 }: {
   client: ApiClient
   caseDetail: CaseDetail
   review: CaseReview
+  suggested?: Decision
   onChanged: () => void
+  onRefresh: () => void
 }) {
-  const [status, setStatus] = useState<Decision | null>(null)
+  // Start from the AI's suggested status, unless a safety limit blocks it.
+  const [status, setStatus] = useState<Decision | null>(
+    suggested === 'no_further_siu_work' && !review.closure.allowed ? null : (suggested ?? null),
+  )
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -72,6 +79,12 @@ function DecisionForm({
         You decide the status. The AI's call is a recommendation; opening the case or asking a
         question never changes it.
       </p>
+      {suggested && (
+        <p>
+          The AI's recommended action suggests <strong>{STATUS_LABELS[suggested]}</strong>. Keep
+          it or choose another, with your reason.
+        </p>
+      )}
       <fieldset>
         <legend>Status</legend>
         {DECISIONS.map((option) => {
@@ -138,7 +151,7 @@ function DecisionForm({
           {saved}
         </p>
       )}
-      {error && <WriteError error={error} onRefresh={onChanged} />}
+      {error && <WriteError error={error} onRefresh={onRefresh} />}
     </form>
   )
 }
@@ -194,13 +207,17 @@ export function ReviewPanel({
   client,
   caseDetail,
   review,
+  suggested,
   onChanged,
+  onRefresh,
   onOpenCitation,
 }: {
   client: ApiClient
   caseDetail: CaseDetail
   review: CaseReview
+  suggested?: Decision
   onChanged: () => void
+  onRefresh: () => void
   onOpenCitation: (citationId: string) => void
 }) {
   return (
@@ -216,7 +233,9 @@ export function ReviewPanel({
         client={client}
         caseDetail={caseDetail}
         review={review}
+        suggested={suggested}
         onChanged={onChanged}
+        onRefresh={onRefresh}
       />
       <NoteForm client={client} caseId={caseDetail.case_id} onChanged={onChanged} />
 

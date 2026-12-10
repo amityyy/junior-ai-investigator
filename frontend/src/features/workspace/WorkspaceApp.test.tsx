@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiClient } from '../../api/client'
 import { ApiRequestError } from '../../api/errors'
-import type { CaseReview } from '../../api/types'
+import type {
+  AssessmentDetail,
+  AssessmentSummary,
+  CaseReview,
+  CitationResolution,
+} from '../../api/types'
 import { stubApiClient } from '../../test/apiClient'
 import { examples } from '../../test/examples'
 import { WorkspaceApp } from './WorkspaceApp'
@@ -14,9 +19,29 @@ function go(hash: string) {
   window.location.hash = hash
 }
 
+/** PR #5's assessment fixture, re-labeled as the assessment a case or queue row shows. */
+function assessmentFor(summary: AssessmentSummary): AssessmentDetail {
+  const json = JSON.stringify(examples.assessmentDetailFixture).replaceAll('C9002', summary.ref.case_id)
+  const detail = JSON.parse(json) as AssessmentDetail
+  return { ...detail, assessment: { ...detail.assessment, summary } }
+}
+
+async function resolveCitation(_caseId: string, citationId: string): Promise<CitationResolution> {
+  if (citationId.startsWith('K:')) return examples.citationPassage
+  const evidence = examples.caseDetailFixture.evidence.find(
+    (item) => item.citation.citation_id === citationId,
+  )
+  if (!evidence) throw new Error(`no fixture for ${citationId}`)
+  return { citation: evidence.citation, evidence, document_page: null, passage: null }
+}
+
 function caseClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return stubApiClient({
     getCase: vi.fn().mockResolvedValue(examples.caseDetailFixture),
+    getAssessment: vi
+      .fn()
+      .mockResolvedValue(assessmentFor(examples.caseDetailFixture.current_assessment)),
+    resolveCitation: vi.fn(resolveCitation),
     getReview: vi.fn().mockResolvedValue(examples.caseReview),
     listDocuments: vi.fn().mockResolvedValue(examples.documentsNotSupplied),
     getRecordsRequest: vi.fn().mockResolvedValue(examples.recordsRequestTemplate),
@@ -78,7 +103,7 @@ describe('CaseView', () => {
 
     expect(await screen.findByRole('heading', { name: /C9002/, level: 2 })).toBeInTheDocument()
     expect(screen.getByText('Needs verification')).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('Shared claim number')
+    expect(screen.getByText('Safety holds').closest('.notice')).toHaveTextContent('Shared claim number')
     const evidence = screen.getByRole('region', { name: 'Case evidence' })
     expect(within(evidence).getByRole('row', { name: /Billing compared with peers/ })).toHaveTextContent(
       'Missing — needs checking',
@@ -91,15 +116,16 @@ describe('CaseView', () => {
     go('#/cases/C9002')
     render(<WorkspaceApp client={caseClient()} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Duplicate service billed: yes' }))
-    expect(screen.getByRole('complementary', { name: /E:C9002:duplicate_service_billed/ })).toHaveTextContent(
-      'Case evidence, as supplied by the referral file.',
-    )
+    const [evidence] = await screen.findAllByRole('button', { name: 'Duplicate service billed: yes' })
+    fireEvent.click(evidence!)
+    expect(
+      await screen.findByText('Case evidence, as supplied by the referral file.'),
+    ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'CMS: Duplicate claims, description' }))
-    expect(screen.getByRole('complementary', { name: /K:/ })).toHaveTextContent(
-      'never proves a fact about this case',
-    )
+    fireEvent.click(screen.getAllByRole('button', { name: 'CMS: Duplicate claims, description' })[0]!)
+    const panel = await screen.findByRole('complementary', { name: /K:/ })
+    await waitFor(() => expect(panel).toHaveTextContent('never proves a fact about this case'))
+    expect(panel).toHaveTextContent(examples.citationPassage.passage!.text.slice(0, 40))
   })
 
   it('blocks closing a held case on screen and lists why', async () => {
@@ -155,6 +181,70 @@ describe('CaseView', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Nothing was saved.')
     expect(within(alert).getByRole('button', { name: 'Refresh the case' })).toBeInTheDocument()
+  })
+
+  it('shows the case for and against, ranked explanations and the rule comparison', async () => {
+    go('#/cases/C9002')
+    render(<WorkspaceApp client={caseClient()} />)
+
+    const why = await screen.findByRole('region', { name: 'Why this call' })
+    const { draft } = examples.assessmentDetailFixture.assessment
+    expect(within(why).getByRole('region', { name: 'Case for a concern' })).toHaveTextContent(
+      draft!.case_for.text,
+    )
+    expect(within(why).getByRole('region', { name: 'Case against' })).toHaveTextContent(
+      draft!.case_against.text,
+    )
+    expect(why).toHaveTextContent(`The record that would decide it: ${draft!.hypotheses[0]!.deciding_record}`)
+    expect(why).toHaveTextContent('Keyword search only (embedding not configured)')
+  })
+
+  it('preselects the status the AI action suggests, leaving the choice to the investigator', async () => {
+    go('#/cases/C9002')
+    render(<WorkspaceApp client={caseClient()} />)
+
+    expect(await screen.findByRole('radio', { name: 'Awaiting evidence' })).toBeChecked()
+    expect(screen.getByText(/recommended action suggests/)).toHaveTextContent('Awaiting evidence')
+  })
+
+  it('rejects a finding only with a reason, against the assessment on screen', async () => {
+    go('#/cases/C9002')
+    const decideFinding = vi.fn().mockResolvedValue(examples.caseReview.finding_decisions[0])
+    const getReview = vi.fn().mockResolvedValue({ ...examples.caseReview, finding_decisions: [] })
+    render(<WorkspaceApp client={caseClient({ decideFinding, getReview })} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reject…' }))
+    const reject = screen.getByRole('button', { name: 'Reject finding' })
+    expect(reject).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Why is this interpretation wrong?'), {
+      target: { value: 'Visits match the plan.' },
+    })
+    fireEvent.click(reject)
+
+    await waitFor(() => expect(getReview).toHaveBeenCalledTimes(2))
+    expect(decideFinding).toHaveBeenCalledWith('C9002', 'f1', {
+      expected_assessment_id: C9002_V1,
+      verdict: 'rejected',
+      reason: 'Visits match the plan.',
+    })
+  })
+
+  it('shows a saved verdict and accepts a finding without a reason', async () => {
+    go('#/cases/C9002')
+    const decideFinding = vi.fn().mockResolvedValue({})
+    render(<WorkspaceApp client={caseClient({ decideFinding })} />)
+
+    const why = await screen.findByRole('region', { name: 'Why this call' })
+    expect(why).toHaveTextContent(`Rejected: ${examples.caseReview.finding_decisions[0]!.reason}`)
+    fireEvent.click(within(why).getByRole('button', { name: 'Accept' }))
+
+    await waitFor(() =>
+      expect(decideFinding).toHaveBeenCalledWith('C9002', 'f1', {
+        expected_assessment_id: C9002_V1,
+        verdict: 'accepted',
+        reason: null,
+      }),
+    )
   })
 
   it('shows saved notes as the investigator report and the decision history', async () => {
@@ -214,6 +304,7 @@ describe('QuickReview', () => {
     lane_override: null,
     dispositions: [],
     notes: [],
+    finding_decisions: [],
   }
   const queue = {
     ...examples.queueFixture,
@@ -221,6 +312,30 @@ describe('QuickReview', () => {
       item.case_id === 'C9004' ? { ...item, review_status: 'not_started' as const } : item,
     ),
   }
+
+  const quickAssessment = assessmentFor(queue.items.find((item) => item.case_id === 'C9004')!.assessment)
+
+  it('shows the strongest concern the AI ranked lower, and says why a held case is absent', async () => {
+    go('#/quick-review')
+    render(
+      <WorkspaceApp
+        client={stubApiClient({
+          getQueue: vi.fn().mockResolvedValue(queue),
+          getReview: vi.fn().mockResolvedValue(eligible),
+          getAssessment: vi.fn().mockResolvedValue(quickAssessment),
+        })}
+      />,
+    )
+
+    const concern = quickAssessment.assessment.draft!.hypotheses.find((h) => h.kind === 'concerning')!
+    expect(await screen.findByText(concern.explanation)).toBeInTheDocument()
+    expect(screen.getByText('We do not know why the original system flagged this case.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText("Why isn't a case here?"), { target: { value: 'c9002' } })
+    expect(screen.getByText(/C9002 is in Verify next, not Quick review/)).toHaveTextContent(
+      'Shared claim number',
+    )
+  })
 
   it('shows one eligible case and closes it with a quick-review decision', async () => {
     go('#/quick-review')
@@ -230,6 +345,7 @@ describe('QuickReview', () => {
         client={stubApiClient({
           getQueue: vi.fn().mockResolvedValue(queue),
           getReview: vi.fn().mockResolvedValue(eligible),
+          getAssessment: vi.fn().mockResolvedValue(quickAssessment),
           decideCase,
         })}
       />,
@@ -255,6 +371,7 @@ describe('QuickReview', () => {
         client={stubApiClient({
           getQueue: vi.fn().mockResolvedValue(queue),
           getReview: vi.fn().mockResolvedValue(eligible),
+          getAssessment: vi.fn().mockResolvedValue(quickAssessment),
           moveToVerifyNext,
         })}
       />,
