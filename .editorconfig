@@ -14,3 +14,7 @@ max_line_length = 100
 
 [*.md]
 trim_trailing_whitespace = false
+
+# Mirrors the supplied referral file, which spreadsheet tools save with a byte-order mark.
+[tests/fixtures/referrals/*.csv]
+charset = utf-8-bom
