@@ -1,0 +1,68 @@
+"""Application factory. Wires settings, middleware, error handling, routes and the static UI."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
+
+from investigator import __version__
+from investigator.api.errors import install_error_handlers
+from investigator.api.frontend import mount_frontend
+from investigator.api.request_context import RequestContextMiddleware
+from investigator.api.routes import discover_routers
+from investigator.assessments.reader import AssessmentReader, UnavailableAssessmentReader
+from investigator.config import Settings
+from investigator.logging_config import configure_logging
+from investigator.storage.sqlite import migrate
+
+API_PREFIX = "/api"
+
+logger = logging.getLogger("investigator.app")
+
+
+def _operation_id(route: APIRoute) -> str:
+    """Readable, stable operation IDs (the handler name) for OpenAPI and generated TS types."""
+    return route.name
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    assessment_reader: AssessmentReader | None = None,
+) -> FastAPI:
+    settings = settings or Settings.from_env()
+    configure_logging(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Apply pending SQLite migrations before the first request is served.
+        applied = migrate(settings.sqlite_path)
+        if applied:
+            logger.info("applied %d SQLite migration(s)", len(applied))
+        yield
+
+    app = FastAPI(
+        title="Junior AI Investigator API",
+        version=__version__,
+        summary="Prepared referral assessments, evidence and human review for investigators.",
+        openapi_url=f"{API_PREFIX}/openapi.json",
+        docs_url=f"{API_PREFIX}/docs",
+        redoc_url=None,
+        lifespan=lifespan,
+        generate_unique_id_function=_operation_id,
+    )
+    app.state.settings = settings
+    # Tests and PR #5 inject a real reader; the default reports that no batch is loaded.
+    app.state.assessment_reader = assessment_reader or UnavailableAssessmentReader()
+
+    install_error_handlers(app)
+    app.add_middleware(RequestContextMiddleware)
+    for router in discover_routers():
+        app.include_router(router, prefix=API_PREFIX)
+    # Last, so its catch-all route never shadows an API route.
+    mount_frontend(app, settings.frontend_dist)
+    return app

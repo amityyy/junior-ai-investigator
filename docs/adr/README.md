@@ -1,0 +1,14 @@
+# Architecture decision records
+
+Each record captures one significant decision: the context, what we chose, and what follows from it. Records are numbered and never rewritten. To change a decision, add a new record that supersedes the old one and update the old record's status.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-react-fastapi-single-process.md) | React and FastAPI, served as one process for reviewers | Accepted |
+| [0002](0002-contract-first-api.md) | Contract-first API: Pydantic, committed OpenAPI, generated TypeScript | Accepted |
+| [0003](0003-storage-split.md) | SQLite for investigation state, PostgreSQL with pgvector for public guidance only | Accepted |
+| [0004](0004-extension-by-discovery.md) | Extend by adding files: discovered routes, commands, migrations and features | Accepted |
+| [0005](0005-toolchain-pins-and-portable-lockfiles.md) | Toolchain pins and lockfiles without registry URLs | Accepted |
+| [0006](0006-provenance-errors-and-logging.md) | Explicit provenance, one error envelope and privacy-safe logs | Accepted |
+
+Start a new record from the [template](template.md). Use the next number and a short, lowercase file name.
