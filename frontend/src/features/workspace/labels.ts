@@ -2,6 +2,7 @@ import type {
   AssessmentRecord,
   AssessmentSummary,
   CaseHold,
+  EvidenceItem,
   Lane,
   LabeledStep,
   QueueItem,
@@ -74,7 +75,7 @@ export const RISK_LABELS: Record<RiskLevel, string> = {
 export const HOLD_LABELS: Record<CaseHold['code'], string> = {
   shared_claim_number: 'Shared claim number',
   missing_required_input: 'Input needs checking',
-  ai_rules_disagreement: 'AI and rules disagree',
+  ai_rules_disagreement: 'AI and rule checklist disagree',
 }
 
 export function callLabel(assessment: AssessmentSummary): string {
@@ -97,4 +98,19 @@ export function aiDisagreesWithRules(
 
 export function formatCents(cents: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100)
+}
+
+const PEER_FIELD = 'amount_vs_peer_avg_pct'
+
+/** Plain reading of a supplied value. The peer field is a signed percent above or below average. */
+export function evidenceValue(item: EvidenceItem): string {
+  if (item.value_status === 'missing') return 'Missing — needs checking'
+  if (item.value_status === 'invalid') return `Invalid: ${String(item.value)}`
+  if (typeof item.value === 'boolean') return item.value ? 'Yes' : 'No'
+  if (item.citation.citation_id.endsWith(`:${PEER_FIELD}`) && typeof item.value === 'number') {
+    return item.value >= 0
+      ? `${item.value}% above peer average`
+      : `${Math.abs(item.value)}% below peer average`
+  }
+  return String(item.value)
 }

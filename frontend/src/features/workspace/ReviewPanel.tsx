@@ -73,7 +73,7 @@ function DecisionForm({
   }
 
   return (
-    <form onSubmit={submit} aria-labelledby="decision-title">
+    <form id="case-decision" onSubmit={submit} aria-labelledby="decision-title">
       <h3 id="decision-title">Case decision</h3>
       <p className="muted">
         You decide the status. The AI's call is a recommendation; opening the case or asking a
@@ -186,7 +186,7 @@ function NoteForm({
   }
 
   return (
-    <form onSubmit={submit} aria-labelledby="note-title">
+    <form id="case-note" onSubmit={submit} aria-labelledby="note-title">
       <h3 id="note-title">Add a note</h3>
       <label className="field">
         Note (saved with a timestamp; does not change the status)

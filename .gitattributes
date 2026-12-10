@@ -2,3 +2,8 @@
 * text=auto
 *.png binary
 *.svg text
+# Byte-exact: the referral fingerprint is a hash of the raw CSV, and the replay must match it.
+data/sample_cases.csv -text
+data/assessments/replay.json -text
+*.pdf binary
+*.pptx binary

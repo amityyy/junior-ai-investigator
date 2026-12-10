@@ -210,15 +210,25 @@ class SnapshotAssessmentReader:
         )
 
     def _sources(self, case_id: str, record: AssessmentRecord) -> list[SourceAvailability]:
-        sources = []
-        for source in self._registry.list():
-            if source.source_id == INVESTIGATOR_UPLOAD_SOURCE_ID and self._documents:
-                # Uploads can arrive after the batch ran, so ask the document store now.
-                read = self._documents.list_documents(case_id)
-                reason = read.reason_code if read.status is not SourceStatus.AVAILABLE else None
-                source = source.model_copy(update={"status": read.status, "reason_code": reason})
-            sources.append(source)
-        return [*sources, guidance_source(record.guidance)]
+        return case_sources(self._registry, self._documents, case_id, record)
+
+
+def case_sources(
+    registry: SourceRegistry,
+    documents: CaseDocumentReader | None,
+    case_id: str,
+    record: AssessmentRecord,
+) -> list[SourceAvailability]:
+    """Registered sources with live upload status and this version's guidance retrieval."""
+    sources = []
+    for source in registry.list():
+        if source.source_id == INVESTIGATOR_UPLOAD_SOURCE_ID and documents:
+            # Uploads can arrive after the batch ran, so ask the document store now.
+            read = documents.list_documents(case_id)
+            reason = read.reason_code if read.status is not SourceStatus.AVAILABLE else None
+            source = source.model_copy(update={"status": read.status, "reason_code": reason})
+        sources.append(source)
+    return [*sources, guidance_source(record.guidance)]
 
 
 def _referral(referrals: ReferralBatch, case_id: str) -> Referral:

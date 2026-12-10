@@ -89,7 +89,7 @@ Optional suites run when their resource is configured:
 
 ### Data and secrets
 
-- Use synthetic or approved public data only. The supplied CSV is ignored by Git until the owner confirms it can be published.
+- Use synthetic or approved public data only. The supplied CSV is synthetic and committed; never add real customer or provider data.
 - Label fixtures as fixtures. Never present test data or mock model output as a replay or as AI output.
 
 ### Commits

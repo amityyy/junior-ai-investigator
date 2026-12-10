@@ -226,6 +226,31 @@
         "title": "AssessmentDraft",
         "type": "object"
       },
+      "AssessmentHistory": {
+        "additionalProperties": false,
+        "description": "Every saved version of one case's assessment, oldest first. Versions are never edited.",
+        "properties": {
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSummary"
+            },
+            "minItems": 1,
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "versions"
+        ],
+        "title": "AssessmentHistory",
+        "type": "object"
+      },
       "AssessmentKind": {
         "enum": [
           "ai_draft",
@@ -238,6 +263,14 @@
         "additionalProperties": false,
         "description": "One saved assessment version. ``draft`` is None for a rules-only fallback.",
         "properties": {
+          "document_pages": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentPage"
+            },
+            "maxItems": 20,
+            "title": "Document Pages",
+            "type": "array"
+          },
           "draft": {
             "anyOf": [
               {
@@ -324,6 +357,7 @@
           "findings",
           "steps",
           "evidence",
+          "document_pages",
           "guidance",
           "versions",
           "model",
@@ -1047,6 +1081,179 @@
           "finding_decisions"
         ],
         "title": "CaseReview",
+        "type": "object"
+      },
+      "ChatMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "anyOf": [
+              {
+                "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationRef"
+            },
+            "maxItems": 20,
+            "title": "Citations",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_ids": {
+            "items": {
+              "pattern": "^doc-[1-9][0-9]{0,5}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "message_id": {
+            "pattern": "^msg-[1-9][0-9]{0,6}$",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "reply_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/MessageRole"
+          },
+          "sources_checked": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAvailability"
+            },
+            "maxItems": 10,
+            "title": "Sources Checked",
+            "type": "array"
+          },
+          "suggested_step": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Step"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "role",
+          "text",
+          "assessment_id",
+          "reply_kind",
+          "citations",
+          "document_ids",
+          "suggested_step",
+          "sources_checked",
+          "created_at"
+        ],
+        "title": "ChatMessage",
+        "type": "object"
+      },
+      "ChatRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "document_ids": {
+            "items": {
+              "pattern": "^doc-[1-9][0-9]{0,5}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "assessment_id"
+        ],
+        "title": "ChatRequest",
+        "type": "object"
+      },
+      "ChatThread": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "live_ai": {
+            "$ref": "#/components/schemas/LiveAIStatus"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "messages",
+          "live_ai"
+        ],
+        "title": "ChatThread",
+        "type": "object"
+      },
+      "ChatTurn": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "$ref": "#/components/schemas/ChatMessage"
+          },
+          "reply": {
+            "$ref": "#/components/schemas/ChatMessage"
+          }
+        },
+        "required": [
+          "question",
+          "reply"
+        ],
+        "title": "ChatTurn",
         "type": "object"
       },
       "CitationKind": {
@@ -2464,6 +2671,15 @@
         "title": "LiveAIStatus",
         "type": "object"
       },
+      "MessageRole": {
+        "enum": [
+          "investigator",
+          "assistant",
+          "marker"
+        ],
+        "title": "MessageRole",
+        "type": "string"
+      },
       "NoteCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2592,6 +2808,43 @@
         "title": "QueueResponse",
         "type": "object"
       },
+      "ReassessRequest": {
+        "additionalProperties": false,
+        "description": "The version the investigator is looking at; a newer one makes the request stale.",
+        "properties": {
+          "expected_assessment_id": {
+            "pattern": "^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$",
+            "title": "Expected Assessment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_assessment_id"
+        ],
+        "title": "ReassessRequest",
+        "type": "object"
+      },
+      "ReassessResult": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/AssessmentSummary"
+          },
+          "marker": {
+            "$ref": "#/components/schemas/ChatMessage"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/AssessmentSummary"
+          }
+        },
+        "required": [
+          "previous",
+          "current",
+          "marker"
+        ],
+        "title": "ReassessResult",
+        "type": "object"
+      },
       "RecordsRequestDraft": {
         "additionalProperties": false,
         "description": "An editable records request. Nothing is sent from the app.",
@@ -2687,6 +2940,16 @@
         ],
         "title": "RecordsRequestSave",
         "type": "object"
+      },
+      "ReplyKind": {
+        "enum": [
+          "answer",
+          "clarify",
+          "not_available",
+          "updated_view"
+        ],
+        "title": "ReplyKind",
+        "type": "string"
       },
       "RetrievalMode": {
         "enum": [
@@ -2957,6 +3220,82 @@
         ]
       }
     },
+    "/api/cases/{case_id}/assessment-versions": {
+      "get": {
+        "description": "Every saved version of the case's assessment, so changes between versions can be shown.",
+        "operationId": "get_assessment_versions",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Assessment Versions",
+        "tags": [
+          "conversation"
+        ]
+      }
+    },
     "/api/cases/{case_id}/assessments/{assessment_id}": {
       "get": {
         "description": "One saved assessment version, exactly as validated, with its evidence and guidance.",
@@ -3042,6 +3381,186 @@
         "summary": "Get Assessment",
         "tags": [
           "assessments"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/chat": {
+      "get": {
+        "description": "The case's one conversation thread, with version markers. Needs no model key.",
+        "operationId": "get_chat",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready"
+          }
+        },
+        "summary": "Get Chat",
+        "tags": [
+          "conversation"
+        ]
+      },
+      "post": {
+        "description": "Ask about the assessment on screen. A failed reply saves nothing and can be retried.",
+        "operationId": "send_chat",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_model_output"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready, live_ai_unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: upstream_timeout"
+          }
+        },
+        "summary": "Send Chat",
+        "tags": [
+          "conversation"
         ]
       }
     },
@@ -3974,6 +4493,122 @@
         "summary": "Add Note",
         "tags": [
           "review"
+        ]
+      }
+    },
+    "/api/cases/{case_id}/reassessments": {
+      "post": {
+        "description": "Make a fresh AI call as a new version. Earlier versions and review status are kept.",
+        "operationId": "reassess",
+        "parameters": [
+          {
+            "description": "Referral case ID",
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "description": "Referral case ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassessResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: stale_assessment"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_model_output"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: assessments_not_ready, live_ai_unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: upstream_timeout"
+          }
+        },
+        "summary": "Reassess",
+        "tags": [
+          "conversation"
         ]
       }
     },

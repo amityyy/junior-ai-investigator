@@ -5,10 +5,14 @@ import { LANE_ORDER } from './labels'
 
 export type QueueFilter = { lane?: Lane; disagreements?: boolean }
 
+/** The case page's sections, each with its own link. */
+export const CASE_TABS = ['overview', 'evidence', 'findings', 'documents', 'history'] as const
+export type CaseTab = (typeof CASE_TABS)[number]
+
 export type Route =
   | { view: 'briefing' }
   | { view: 'queue'; filter: QueueFilter }
-  | { view: 'case'; caseId: string }
+  | { view: 'case'; caseId: string; tab: CaseTab }
   | { view: 'quick-review' }
 
 const CASE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
@@ -27,7 +31,8 @@ export function parseRoute(hash: string): Route {
     return { view: 'queue', filter }
   }
   if (parts[0] === 'cases' && parts[1] && CASE_ID.test(parts[1])) {
-    return { view: 'case', caseId: parts[1] }
+    const tab = CASE_TABS.find((value) => value === parts[2]) ?? 'overview'
+    return { view: 'case', caseId: parts[1], tab }
   }
   if (parts[0] === 'quick-review') return { view: 'quick-review' }
   return { view: 'briefing' }
@@ -40,7 +45,7 @@ export function routeHref(route: Route): string {
     case 'quick-review':
       return '#/quick-review'
     case 'case':
-      return `#/cases/${encodeURIComponent(route.caseId)}`
+      return `#/cases/${encodeURIComponent(route.caseId)}${route.tab === 'overview' ? '' : `/${route.tab}`}`
     case 'queue': {
       const params = new URLSearchParams()
       if (route.filter.lane) params.set('lane', route.filter.lane)
@@ -51,7 +56,8 @@ export function routeHref(route: Route): string {
   }
 }
 
-export const caseHref = (caseId: string) => routeHref({ view: 'case', caseId })
+export const caseHref = (caseId: string, tab: CaseTab = 'overview') =>
+  routeHref({ view: 'case', caseId, tab })
 export const queueHref = (filter: QueueFilter = {}) => routeHref({ view: 'queue', filter })
 
 export function useHashRoute(): Route {

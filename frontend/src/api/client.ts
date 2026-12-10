@@ -1,6 +1,7 @@
 import { ApiRequestError, errorFromResponse } from './errors'
 import type {
   AssessmentDetail,
+  AssessmentHistory,
   CaseDetail,
   CaseDocumentDetail,
   CaseDocumentsRead,
@@ -10,6 +11,8 @@ import type {
   DispositionRequest,
   FindingDecision,
   FindingDecisionRequest,
+  ChatThread,
+  ChatTurn,
   CitationResolution,
   DocumentCategory,
   DocumentPage,
@@ -20,6 +23,7 @@ import type {
   QueueResponse,
   RecordsRequestDraft,
   RecordsRequestSave,
+  ReassessResult,
   RuntimeInfo,
 } from './types'
 
@@ -72,6 +76,21 @@ export interface ApiClient {
   getAssessment(caseId: string, assessmentId: string, signal?: AbortSignal): Promise<AssessmentDetail>
   /** What an E, D or K citation opens on this case. */
   resolveCitation(caseId: string, citationId: string, signal?: AbortSignal): Promise<CitationResolution>
+  /** Every saved version of the case's assessment, oldest first. */
+  getAssessmentHistory(caseId: string, signal?: AbortSignal): Promise<AssessmentHistory>
+  /** The case's saved conversation; readable without live AI. */
+  getChat(caseId: string, signal?: AbortSignal): Promise<ChatThread>
+  /** Ask about the assessment on screen. A failed reply saves nothing, so it can be retried. */
+  sendChat(caseId: string, input: ChatInput, signal?: AbortSignal): Promise<ChatTurn>
+  /** A fresh AI assessment as a new version; fails with stale_assessment if one is newer. */
+  reassess(caseId: string, expectedAssessmentId: string, signal?: AbortSignal): Promise<ReassessResult>
+}
+
+export interface ChatInput {
+  message: string
+  /** The assessment on screen; the reply explains this exact version. */
+  assessmentId: string
+  documentIds?: string[]
 }
 
 export interface ApiClientOptions {
@@ -121,11 +140,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     }
   }
 
-  const sendJson = <T>(path: string, body: unknown): Promise<T> =>
+  const sendJson = <T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> =>
     requestJson<T>(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal,
     })
 
   const casePath = (caseId: string) => `/cases/${encodeURIComponent(caseId)}`
@@ -182,6 +202,25 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       requestJson<CitationResolution>(
         `${casePath(caseId)}/citations/${encodeURIComponent(citationId)}`,
         { signal },
+      ),
+    getAssessmentHistory: (caseId, signal) =>
+      requestJson<AssessmentHistory>(`${casePath(caseId)}/assessment-versions`, { signal }),
+    getChat: (caseId, signal) => requestJson<ChatThread>(`${casePath(caseId)}/chat`, { signal }),
+    sendChat: (caseId, input, signal) =>
+      sendJson<ChatTurn>(
+        `${casePath(caseId)}/chat`,
+        {
+          message: input.message,
+          assessment_id: input.assessmentId,
+          document_ids: input.documentIds ?? [],
+        },
+        signal,
+      ),
+    reassess: (caseId, expectedAssessmentId, signal) =>
+      sendJson<ReassessResult>(
+        `${casePath(caseId)}/reassessments`,
+        { expected_assessment_id: expectedAssessmentId },
+        signal,
       ),
   }
 }

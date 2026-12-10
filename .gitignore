@@ -10,11 +10,6 @@ __pycache__/
 # Local runtime state: SQLite, uploads, regenerated assessments
 .local/
 
-# The supplied interview CSV. Publish it only after the repository owner confirms it may be shared.
-data/sample_cases.csv
-# The replay embeds every supplied field value, so it follows the same rule as the CSV.
-data/assessments/replay.json
-
 # Secrets
 .env
 .env.*
