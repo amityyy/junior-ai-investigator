@@ -31,6 +31,7 @@ from investigator.documents import (
 from investigator.knowledge.connect import connect_knowledge
 from investigator.logging_config import configure_logging
 from investigator.referrals import CsvReferralReader, ReferralReader, ReferralSettings
+from investigator.review import ReviewService, ReviewStatusOverlay, SqliteReviewRepository
 from investigator.storage.sqlite import migrate
 
 API_PREFIX = "/api"
@@ -112,11 +113,23 @@ def create_app(
     )
     app.state.document_service = document_service
     # The saved batch in SQLite; with none loaded, routes report assessments_not_ready.
-    app.state.assessment_reader = assessment_reader or SnapshotAssessmentReader(
+    batch_reader = assessment_reader or SnapshotAssessmentReader(
         AssessmentStore(settings.sqlite_path), referral_reader, documents=document_service
     )
     app.state.conversation_service = conversation_service or _conversation_service(
         settings, referral_reader, document_service
+    )
+    review_repository = SqliteReviewRepository(settings.sqlite_path)
+    # Queue and case reads show the investigator's saved status; review checks the raw batch.
+    app.state.assessment_reader = ReviewStatusOverlay(batch_reader, review_repository)
+    app.state.review_service = ReviewService(
+        lambda case_id: batch_reader.get_case(case_id, settings.live_ai_status()),
+        lambda case_id, assessment_id: (
+            batch_reader.get_assessment(
+                case_id, assessment_id, settings.live_ai_status()
+            ).assessment
+        ),
+        review_repository,
     )
 
     install_error_handlers(app)

@@ -11,6 +11,7 @@ from investigator.config import Settings
 from investigator.conversation import ConversationService
 from investigator.documents import DocumentService
 from investigator.referrals import ReferralReader
+from investigator.review import ReviewService
 
 
 def get_settings(request: Request) -> Settings:
@@ -33,8 +34,13 @@ def get_conversation_service(request: Request) -> ConversationService:
     return cast(ConversationService, request.app.state.conversation_service)
 
 
+def get_review_service(request: Request) -> ReviewService:
+    return cast(ReviewService, request.app.state.review_service)
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 AssessmentReaderDep = Annotated[AssessmentReader, Depends(get_assessment_reader)]
 ReferralReaderDep = Annotated[ReferralReader, Depends(get_referral_reader)]
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
 ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
+ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]

@@ -1,4 +1,4 @@
-# 0010. Answer case questions with checked, read-only tool calls and add reassessments as versions
+# 0011. Answer case questions with checked, read-only tool calls and add reassessments as versions
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

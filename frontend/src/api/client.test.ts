@@ -25,19 +25,38 @@ describe('createApiClient', () => {
     expect(fetch).toHaveBeenCalledWith('/api/cases/C%209002%2Fx', expect.anything())
   })
 
-  it('posts chat questions as JSON in the API field names', async () => {
-    const fetch = vi.fn().mockResolvedValue(jsonResponse({}))
+  it('posts review decisions as JSON naming the assessment on screen', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse(examples.quickClose, { status: 201 }))
+    const request = {
+      expected_assessment_id: 'asm_C9004_v2_d4d4d4d4d4d4',
+      status: 'no_further_siu_work' as const,
+      reason: 'FIXTURE: No strong pattern in the supplied signals.',
+      source: 'quick_review' as const,
+      confirmed: true,
+    }
 
-    await createApiClient({ fetch }).sendChat('C9002', { message: 'Why?', assessmentId: 'a1' })
+    const record = await createApiClient({ fetch }).decideCase('C9004', request)
 
-    const [url, init] = fetch.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('/api/cases/C9002/chat')
-    expect(init.headers).toEqual({ Accept: 'application/json', 'Content-Type': 'application/json' })
-    expect(JSON.parse(init.body as string)).toEqual({
-      message: 'Why?',
-      assessment_id: 'a1',
-      document_ids: [],
+    expect(record).toEqual(examples.quickClose)
+    expect(fetch).toHaveBeenCalledWith('/api/cases/C9004/disposition', {
+      method: 'POST',
+      body: JSON.stringify(request),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     })
+  })
+
+  it('posts a finding verdict to the finding on the case', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse(examples.findingRejected, { status: 201 }))
+    const request = {
+      expected_assessment_id: 'asm_C9002_v1_b2b2b2b2b2b2',
+      verdict: 'rejected' as const,
+      reason: 'Visits match the plan.',
+    }
+
+    const decision = await createApiClient({ fetch }).decideFinding('C9002', 'f1', request)
+
+    expect(decision).toEqual(examples.findingRejected)
+    expect(fetch.mock.calls[0]?.[0]).toBe('/api/cases/C9002/findings/f1/decision')
   })
 
   it('turns an error envelope into a typed error with its request ID', async () => {

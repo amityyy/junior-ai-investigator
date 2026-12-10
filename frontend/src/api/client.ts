@@ -4,6 +4,12 @@ import type {
   CaseDetail,
   CaseDocumentDetail,
   CaseDocumentsRead,
+  CaseNote,
+  CaseReview,
+  DispositionRecord,
+  DispositionRequest,
+  FindingDecision,
+  FindingDecisionRequest,
   ChatThread,
   ChatTurn,
   CitationResolution,
@@ -11,7 +17,11 @@ import type {
   DocumentPage,
   DocumentUploadResult,
   HealthResponse,
+  LaneOverride,
+  LaneOverrideRequest,
   QueueResponse,
+  RecordsRequestDraft,
+  RecordsRequestSave,
   ReassessResult,
   RuntimeInfo,
 } from './types'
@@ -47,6 +57,20 @@ export interface ApiClient {
   ): Promise<DocumentPage>
   /** A same-origin link that downloads the original file. */
   documentFileUrl(caseId: string, documentId: string): string
+  /** Saved decisions, notes and whether closing is allowed, as the backend decides. */
+  getReview(caseId: string, signal?: AbortSignal): Promise<CaseReview>
+  addNote(caseId: string, text: string): Promise<CaseNote>
+  /** Accept or reject one finding of the assessment on screen; rejecting needs a reason. */
+  decideFinding(
+    caseId: string,
+    findingId: string,
+    request: FindingDecisionRequest,
+  ): Promise<FindingDecision>
+  /** Rejects with `stale_assessment` or `review_blocked` (409) when nothing was saved. */
+  decideCase(caseId: string, request: DispositionRequest): Promise<DispositionRecord>
+  moveToVerifyNext(caseId: string, request: LaneOverrideRequest): Promise<LaneOverride>
+  getRecordsRequest(caseId: string, signal?: AbortSignal): Promise<RecordsRequestDraft>
+  saveRecordsRequest(caseId: string, request: RecordsRequestSave): Promise<RecordsRequestDraft>
   /** One saved assessment version, exactly as validated. */
   getAssessment(caseId: string, assessmentId: string, signal?: AbortSignal): Promise<AssessmentDetail>
   /** What an E, D or K citation opens on this case. */
@@ -83,7 +107,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     try {
       response = await fetchImpl(`${baseUrl}${path}`, {
         ...init,
-        headers: { Accept: 'application/json', ...(init.headers as Record<string, string>) },
+        // Merged, so a caller's Content-Type is sent alongside Accept.
+        headers: { Accept: 'application/json', ...init.headers },
       })
     } catch (error) {
       // A cancelled request is not a failure; let the caller ignore it.
@@ -112,11 +137,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     }
   }
 
-  const postJson = <T>(path: string, body: unknown, signal?: AbortSignal) =>
+  const sendJson = <T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> =>
     requestJson<T>(path, {
       method: 'POST',
-      body: JSON.stringify(body),
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
       signal,
     })
 
@@ -150,6 +175,21 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         signal,
       }),
     documentFileUrl: (caseId, documentId) => `${baseUrl}${documentPath(caseId, documentId)}/file`,
+    getReview: (caseId, signal) => requestJson<CaseReview>(`${casePath(caseId)}/review`, { signal }),
+    addNote: (caseId, text) => sendJson<CaseNote>(`${casePath(caseId)}/notes`, { text }),
+    decideFinding: (caseId, findingId, request) =>
+      sendJson<FindingDecision>(
+        `${casePath(caseId)}/findings/${encodeURIComponent(findingId)}/decision`,
+        request,
+      ),
+    decideCase: (caseId, request) =>
+      sendJson<DispositionRecord>(`${casePath(caseId)}/disposition`, request),
+    moveToVerifyNext: (caseId, request) =>
+      sendJson<LaneOverride>(`${casePath(caseId)}/lane-override`, request),
+    getRecordsRequest: (caseId, signal) =>
+      requestJson<RecordsRequestDraft>(`${casePath(caseId)}/records-request`, { signal }),
+    saveRecordsRequest: (caseId, request) =>
+      sendJson<RecordsRequestDraft>(`${casePath(caseId)}/records-request`, request),
     getAssessment: (caseId, assessmentId, signal) =>
       requestJson<AssessmentDetail>(
         `${casePath(caseId)}/assessments/${encodeURIComponent(assessmentId)}`,
@@ -162,7 +202,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       ),
     getChat: (caseId, signal) => requestJson<ChatThread>(`${casePath(caseId)}/chat`, { signal }),
     sendChat: (caseId, input, signal) =>
-      postJson<ChatTurn>(
+      sendJson<ChatTurn>(
         `${casePath(caseId)}/chat`,
         {
           message: input.message,
@@ -172,7 +212,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         signal,
       ),
     reassess: (caseId, expectedAssessmentId, signal) =>
-      postJson<ReassessResult>(
+      sendJson<ReassessResult>(
         `${casePath(caseId)}/reassessments`,
         { expected_assessment_id: expectedAssessmentId },
         signal,

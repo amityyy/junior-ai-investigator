@@ -25,7 +25,11 @@ def test_queue_returns_the_reader_snapshot_with_current_live_ai(
     assert response.status_code == 200
     queue = QueueResponse.model_validate(response.json())
     assert [item.case_id for item in queue.items] == ["C9001", "C9002", "C9003", "C9004"]
-    assert response.json() == load_example("queue.fixture.json")
+    # Review status is human-owned: until an investigator decides, every case is not started.
+    expected = load_example("queue.fixture.json")
+    for item in expected["items"]:
+        item["review_status"] = "not_started"
+    assert response.json() == expected
 
 
 def test_case_detail_is_served_by_case_id(fixture_client: TestClient) -> None:

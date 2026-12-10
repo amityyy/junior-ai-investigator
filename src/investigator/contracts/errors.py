@@ -21,6 +21,7 @@ class ErrorCode(StrEnum):
     PAYLOAD_TOO_LARGE = "payload_too_large"
     UPLOAD_REJECTED = "upload_rejected"
     STALE_ASSESSMENT = "stale_assessment"
+    REVIEW_BLOCKED = "review_blocked"
     ASSESSMENTS_NOT_READY = "assessments_not_ready"
     REFERRALS_UNAVAILABLE = "referrals_unavailable"
     LIVE_AI_UNAVAILABLE = "live_ai_unavailable"
