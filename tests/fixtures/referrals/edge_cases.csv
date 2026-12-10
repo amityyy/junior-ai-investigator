@@ -1,0 +1,20 @@
+﻿case_id,claim_number,claim_date,care_type,claim_amount_usd,state,duplicate_service_billed,weekly_visit_frequency,member_provider_distance_miles,prior_claims_last_12mo,shared_contact_with_provider,weekend_billing_ratio,amount_vs_peer_avg_pct,round_dollar_billing_ratio,recent_policy_change_flag,service_overlap_other_provider
+C9001,CLM-9001,2025-08-03,Adult Day Care,1200.00,TX,0,3,5,1,0,0.05,0,0.10,0,0
+C9002,CLM-9002,2025-08-04,Home Health Aide,4800.50,FL,1,10,10,2,0,0.40,50,0.20,0,0
+C9003,CLM-9003,2025-08-05,Home Health Aide,4800.50,FL,1,10,10,2,0,0.40,49.9,0.20,0,0
+C9004,CLM-9004,2025-08-06,Adult Day Care,900,OH,0,6,5,0,0,0.05,0,0.30,0,0
+C9005,CLM-9005,2025-08-07,Adult Day Care,900,OH,0,3,5,0,0,0.05,25,0.10,0,0
+C9006,CLM-9006,2025-08-08,Assisted Living,6100.00,CA,0,3,500,0,0,0.10,0,0.10,0,0
+C9007,CLM-9007,2025-08-09,In-Home Care,2500.00,NY,0,4,60,0,0,0.10,0,0.10,0,0
+C9008,CLM-9008,2025-08-10,Adult Day Care,1100.00,PA,0,3,5,0,1,0.05,0,0.10,0,0
+C9009,CLM-SHARED-1,2025-08-11,Adult Day Care,1500.00,TX,0,3,5,0,0,0.05,0,0.10,0,0
+C9010,CLM-SHARED-1,2025-08-12,Skilled Nursing,9800.00,TX,1,12,5,3,1,0.55,80,0.60,1,1
+C9011,CLM-9011,2025-08-13,Adult Day Care,1000.00,GA,0,,5,0,0,0.05,0,0.10,0,0
+C9012,CLM-9012,2025-08-14,Adult Day Care,1000.00,GA,2,3,5,0,0,0.05,0,0.10,0,0
+C9013,CLM-9013,2025-08-15,Adult Day Care,1000.00,GA,0,3,5,0,0,1.5,0,0.10,0,0
+C9014,CLM-9014,2025-08-16,Hospice,1000.00,GA,0,3,5,0,0,0.05,0,0.10,0,0
+C9015,CLM-9015,2025-08-17,Adult Day Care,1000.00,GA,0,3,5,0,0,0.05,-100,0.10,0,0
+C9016,CLM-9016,2025-13-40,Adult Day Care,0,Texas,0,3,5,0,0,0.05,0,0.10,0,0
+C9017,CLM-9017,2025-08-19,Adult Day Care,1000.00,IL,0,3,5,9,0,0.05,0,0.10,1,0
+C9018,CLM-9018,2025-08-20,Skilled Nursing,7000.00,WA,0,3,,0,0,0.10,0,0.10,0,0
+C9019,CLM-9019,2025-08-21,Adult Day Care,3000.00,NJ,1,7,200,0,0,0.25,10,0.10,0,1

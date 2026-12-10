@@ -56,9 +56,9 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
 | `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (empty) |
 | `src/investigator/assessments/` | The reader the queue and case routes use; later, batch triage and replay | PR #1, PR #5 | Reader implemented; triage planned |
-| `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Planned |
-| `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Planned |
-| `src/investigator/sources/` | The source registry: which sources exist and whether each is connected | PR #2 | Planned |
+| `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
+| `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Implemented |
+| `src/investigator/sources/` | The source registry: which sources exist and whether each is connected | PR #2 | Implemented |
 | `src/investigator/knowledge/` | `KnowledgeReader`, PostgreSQL schema, bundle loader and hybrid search | PR #3 | Planned |
 | `data/knowledge/` | Versioned public-guidance bundle: sources, passages, cards and embeddings | PR #3 | Planned |
 | `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation and page extraction | PR #4 | Planned |
@@ -66,11 +66,30 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/conversation/` | Case conversation, read-only tools, citation checks and reassessment | PR #7 | Planned |
 | `frontend/src/api/` | Typed `ApiClient` and the generated `schema.gen.ts` (not committed) | PR #1 | Implemented |
 | `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` implemented |
-| `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client | Each PR | Implemented |
-| `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range | Each PR | Planned |
+| `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client; `tests/unit/<feature>/` mirrors a feature package | Each PR | Implemented |
+| `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case | Each PR | Implemented |
+| `tests/builders.py` | Builders for synthetic referral rows and CSV bytes | PR #2 | Implemented |
 | `docs/` | Design plan, PR handoffs, this guide and decision records | Everyone | Implemented |
 
 `data/sample_cases.csv`, the supplied 50-case file, stays out of Git until the repository owner confirms it may be published. Point `INVESTIGATOR_REFERRALS_CSV` at a local copy.
+
+## Referral intake and the rule baseline
+
+```text
+Referral CSV ─ ReferralReader (CsvReferralReader) ─→ ReferralBatch
+  ├─ evidence_items(referral) ─→ EvidenceItem list, one E:{case}:{field} citation per column
+  └─ evaluate_batch(batch) ─→ BaselineReport
+        per case: RuleBaseline (risk band, Watch/elevated markers, reasons, citations)
+                  safety_holds ─→ lane_for(risk, holds) ─→ check_closure(holds)
+```
+
+- **Batch errors stop the load:** a missing, empty or non-UTF-8 file, missing, unknown or repeated headers, a missing or malformed case ID or claim number, or a repeated case ID. `ReferralBatchError` lists every problem at once.
+- **Cell errors stay on the case:** a blank cell is `missing` and a bad cell is `invalid` (its text is kept). Neither becomes 0. If a value the rules need is affected, the band is Uncertain and a `missing_required_input` hold is added.
+- **Repeated claim numbers** link the referrals without merging them. Each gets a `shared_claim_number` hold.
+- **Rules read only supplied referral fields.** Guidance, documents and model output never feed the baseline. State, claim amount, prior claims and policy changes never change risk.
+- **`lane_for` is shared:** PR #5 calls it with the AI's risk level and adds `ai_rules_disagreement`.
+- **`check_closure` blocks "No further SIU work"** while a `shared_claim_number` or `missing_required_input` hold is open.
+- **`default_source_registry()`** lists the referral file as available, investigator uploads as `not_supplied`, and payments, policy and investigation history as `not_connected`. PR #5 registers public guidance.
 
 ## Data stores
 
