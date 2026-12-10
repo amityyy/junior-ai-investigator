@@ -8,6 +8,7 @@ from fastapi import Depends, Request
 
 from investigator.assessments.reader import AssessmentReader
 from investigator.config import Settings
+from investigator.conversation import ConversationService
 from investigator.documents import DocumentService
 from investigator.referrals import ReferralReader
 
@@ -28,7 +29,12 @@ def get_document_service(request: Request) -> DocumentService:
     return cast(DocumentService, request.app.state.document_service)
 
 
+def get_conversation_service(request: Request) -> ConversationService:
+    return cast(ConversationService, request.app.state.conversation_service)
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 AssessmentReaderDep = Annotated[AssessmentReader, Depends(get_assessment_reader)]
 ReferralReaderDep = Annotated[ReferralReader, Depends(get_referral_reader)]
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
+ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]

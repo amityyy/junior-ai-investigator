@@ -25,6 +25,21 @@ describe('createApiClient', () => {
     expect(fetch).toHaveBeenCalledWith('/api/cases/C%209002%2Fx', expect.anything())
   })
 
+  it('posts chat questions as JSON in the API field names', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse({}))
+
+    await createApiClient({ fetch }).sendChat('C9002', { message: 'Why?', assessmentId: 'a1' })
+
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/cases/C9002/chat')
+    expect(init.headers).toEqual({ Accept: 'application/json', 'Content-Type': 'application/json' })
+    expect(JSON.parse(init.body as string)).toEqual({
+      message: 'Why?',
+      assessment_id: 'a1',
+      document_ids: [],
+    })
+  })
+
   it('turns an error envelope into a typed error with its request ID', async () => {
     const fetch = vi
       .fn()

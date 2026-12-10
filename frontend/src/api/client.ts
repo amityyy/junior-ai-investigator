@@ -4,12 +4,15 @@ import type {
   CaseDetail,
   CaseDocumentDetail,
   CaseDocumentsRead,
+  ChatThread,
+  ChatTurn,
   CitationResolution,
   DocumentCategory,
   DocumentPage,
   DocumentUploadResult,
   HealthResponse,
   QueueResponse,
+  ReassessResult,
   RuntimeInfo,
 } from './types'
 
@@ -48,6 +51,19 @@ export interface ApiClient {
   getAssessment(caseId: string, assessmentId: string, signal?: AbortSignal): Promise<AssessmentDetail>
   /** What an E, D or K citation opens on this case. */
   resolveCitation(caseId: string, citationId: string, signal?: AbortSignal): Promise<CitationResolution>
+  /** The case's saved conversation; readable without live AI. */
+  getChat(caseId: string, signal?: AbortSignal): Promise<ChatThread>
+  /** Ask about the assessment on screen. A failed reply saves nothing, so it can be retried. */
+  sendChat(caseId: string, input: ChatInput, signal?: AbortSignal): Promise<ChatTurn>
+  /** A fresh AI assessment as a new version; fails with stale_assessment if one is newer. */
+  reassess(caseId: string, expectedAssessmentId: string, signal?: AbortSignal): Promise<ReassessResult>
+}
+
+export interface ChatInput {
+  message: string
+  /** The assessment on screen; the reply explains this exact version. */
+  assessmentId: string
+  documentIds?: string[]
 }
 
 export interface ApiClientOptions {
@@ -67,7 +83,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     try {
       response = await fetchImpl(`${baseUrl}${path}`, {
         ...init,
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...(init.headers as Record<string, string>) },
       })
     } catch (error) {
       // A cancelled request is not a failure; let the caller ignore it.
@@ -95,6 +111,14 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       })
     }
   }
+
+  const postJson = <T>(path: string, body: unknown, signal?: AbortSignal) =>
+    requestJson<T>(path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+    })
 
   const casePath = (caseId: string) => `/cases/${encodeURIComponent(caseId)}`
   const documentPath = (caseId: string, documentId: string) =>
@@ -135,6 +159,23 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       requestJson<CitationResolution>(
         `${casePath(caseId)}/citations/${encodeURIComponent(citationId)}`,
         { signal },
+      ),
+    getChat: (caseId, signal) => requestJson<ChatThread>(`${casePath(caseId)}/chat`, { signal }),
+    sendChat: (caseId, input, signal) =>
+      postJson<ChatTurn>(
+        `${casePath(caseId)}/chat`,
+        {
+          message: input.message,
+          assessment_id: input.assessmentId,
+          document_ids: input.documentIds ?? [],
+        },
+        signal,
+      ),
+    reassess: (caseId, expectedAssessmentId, signal) =>
+      postJson<ReassessResult>(
+        `${casePath(caseId)}/reassessments`,
+        { expected_assessment_id: expectedAssessmentId },
+        signal,
       ),
   }
 }

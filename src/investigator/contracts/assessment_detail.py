@@ -207,6 +207,8 @@ class AssessmentRecord(ContractModel):
     findings: list[LabeledFinding] = Field(default_factory=list, max_length=3)
     steps: list[LabeledStep] = Field(min_length=1, max_length=6)
     evidence: list[EvidenceItem] = Field(min_length=1)
+    # Uploaded pages a reassessment read; investigator-supplied, never verified.
+    document_pages: list[DocumentPage] = Field(default_factory=list, max_length=20)
     guidance: GuidanceRetrieval
     versions: AssessmentVersions
     model: Annotated[str, StringConstraints(min_length=1, max_length=100)] | None

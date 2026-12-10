@@ -14,10 +14,12 @@ from investigator.api.errors import install_error_handlers
 from investigator.api.frontend import mount_frontend
 from investigator.api.request_context import RequestContextMiddleware
 from investigator.api.routes import discover_routers
+from investigator.assessments.model import OpenAIAssessmentModel
 from investigator.assessments.reader import AssessmentReader
 from investigator.assessments.snapshot import SnapshotAssessmentReader
 from investigator.assessments.store import AssessmentStore
 from investigator.config import Settings
+from investigator.conversation import ChatStore, ConversationService, OpenAIChatModel
 from investigator.documents import (
     DocumentService,
     DocumentSettings,
@@ -26,6 +28,7 @@ from investigator.documents import (
     SqliteDocumentRepository,
     ensure_private,
 )
+from investigator.knowledge.connect import connect_knowledge
 from investigator.logging_config import configure_logging
 from investigator.referrals import CsvReferralReader, ReferralReader, ReferralSettings
 from investigator.storage.sqlite import migrate
@@ -40,12 +43,36 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
+def _conversation_service(
+    settings: Settings, referrals: ReferralReader, documents: DocumentService
+) -> ConversationService:
+    """Live models only when configured; the thread stays readable without them."""
+    api_key, model = settings.openai_api_key(), settings.openai_model
+    chat_model: OpenAIChatModel | None = None
+    assessment_model: OpenAIAssessmentModel | None = None
+    if api_key is not None and model is not None:
+        chat_model = OpenAIChatModel(api_key=api_key, model=model)
+        assessment_model = OpenAIAssessmentModel(api_key=api_key, model=model)
+    knowledge = connect_knowledge(api_key)
+    return ConversationService(
+        chats=ChatStore(settings.sqlite_path),
+        assessments=AssessmentStore(settings.sqlite_path),
+        referrals=referrals,
+        documents=documents,
+        knowledge=knowledge.reader,
+        corpus=knowledge.corpus,
+        chat_model=chat_model,
+        assessment_model=assessment_model,
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     assessment_reader: AssessmentReader | None = None,
     referral_reader: ReferralReader | None = None,
     document_store: DocumentStore | None = None,
+    conversation_service: ConversationService | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     configure_logging(settings.log_level)
@@ -87,6 +114,9 @@ def create_app(
     # The saved batch in SQLite; with none loaded, routes report assessments_not_ready.
     app.state.assessment_reader = assessment_reader or SnapshotAssessmentReader(
         AssessmentStore(settings.sqlite_path), referral_reader, documents=document_service
+    )
+    app.state.conversation_service = conversation_service or _conversation_service(
+        settings, referral_reader, document_service
     )
 
     install_error_handlers(app)

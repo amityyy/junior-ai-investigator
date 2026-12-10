@@ -68,10 +68,22 @@ class DraftRequest:
     signals: tuple[str, ...] = tuple(field.value for field in ReferralField)
 
 
-def build_request(pack: CasePack, guidance: GuidanceRetrieval) -> DraftRequest:
+REASSESS_NOTE = """
+This is a reassessment requested by the investigator. CASE EVIDENCE also lists
+uploaded_documents: pages the investigator uploaded, each with an id like D:<case>:<doc>:p<n>.
+They are investigator-supplied and not verified: cite a page with its D id for what it says,
+never as a verified record, and say what it cannot show (for example whether a payment was
+made when payment records are not connected). Make a fresh call from all the evidence; in the
+takeaway, say whether and why the call changed from the previous version.
+"""
+
+
+def build_request(
+    pack: CasePack, guidance: GuidanceRetrieval, *, extra_instructions: str = ""
+) -> DraftRequest:
     return DraftRequest(
         case_id=pack.case_id,
-        instructions=INSTRUCTIONS,
+        instructions=INSTRUCTIONS + extra_instructions,
         case_evidence=_json(pack.model_input()),
         public_guidance=_json(_guidance_input(guidance)),
         # Only present evidence can support a claim; missing values are named in data_checks.

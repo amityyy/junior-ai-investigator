@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pymupdf
 import pytest
 
 from investigator.cli import build_parser, main
 from investigator.cli.commands.export_openapi import render_openapi
+from tests.builders import csv_bytes, row
 from tests.support import REPO_ROOT
 
 
@@ -67,3 +69,16 @@ def test_committed_contract_matches_the_api() -> None:
     assert committed.replace("\r\n", "\n") == render_openapi(), (
         "contracts/openapi.json is stale. Run: python -m investigator export-openapi"
     )
+
+
+def test_demo_documents_are_marked_synthetic(tmp_path: Path) -> None:
+    referrals = tmp_path / "referrals.csv"
+    referrals.write_bytes(csv_bytes([row(case_id="C1050", claim_number="CLM-SYN-1")]))
+
+    code = main(["demo-documents", "--input", str(referrals), "--output", str(tmp_path)])
+
+    text = pymupdf.open(tmp_path / "C1050-corrected-invoice.pdf")[0].get_text()
+    assert code == 0
+    assert text.startswith("SYNTHETIC DEMO DOCUMENT")
+    assert "CLM-SYN-1" in text
+    assert not (tmp_path / "C1037-attendance-log.pdf").exists()

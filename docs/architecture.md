@@ -54,7 +54,7 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/api/routes/` | One module per feature with `router = APIRouter()`; mounted under `/api` automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/cli/commands/` | One module per command with `register(subparsers)`; discovered automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
-| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0501` assessments) |
+| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0501` assessments, `0701` case conversation) |
 | `src/investigator/assessments/` | Evidence pack, guidance retrieval, prompt, model adapter, draft checks, rules-only fallback, batch triage, SQLite snapshots, replay, golden grading and the snapshot reader the API serves ([ADR 0009](adr/0009-checked-assessment-batch-and-replay.md)) | PR #1, PR #5 | Implemented |
 | `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
 | `src/investigator/rules/` | Cutoff table, rule baseline, safety limits and closure eligibility | PR #2 | Implemented |
@@ -65,10 +65,10 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `data/evaluation/golden_cases.json` | Expected ranges for the design plan's worked cases, graded by `evaluate-assessments`; `report.md` holds the latest results | PR #5 | Implemented |
 | `data/assessments/replay.json` | The replay of 50 validated AI drafts, loaded by `load-replay` | PR #5 | Generated; ignored by Git like the supplied CSV until the owner approves publishing |
 | `src/investigator/review/` | Finding decisions, notes, dispositions and stale-write checks | PR #6 | Planned |
-| `src/investigator/conversation/` | Case conversation, read-only tools, citation checks and reassessment | PR #7 | Planned |
-| `frontend/src/api/` | Typed `ApiClient` (runtime, queue, case, document, assessment and citation calls) and the generated `schema.gen.ts` (not committed) | PR #1, #4, #5 | Implemented |
+| `src/investigator/conversation/` | Case thread store, read-only tools, the bounded OpenAI tool loop, reply checks and versioned reassessment ([ADR 0010](adr/0010-checked-case-conversation-and-versioned-reassessment.md)) | PR #7 | Implemented (review context lands with PR #6) |
+| `frontend/src/api/` | Typed `ApiClient` (runtime, queue, case, document, assessment, citation, chat and reassessment calls) and the generated `schema.gen.ts` (not committed) | PR #1, #4, #5, #7 | Implemented |
 | `frontend/src/test/` | Shared test helpers: contract examples and `stubApiClient` | PR #1, PR #4 | Implemented |
-| `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` implemented |
+| `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` and `conversation/` implemented |
 | `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client; `tests/unit/<feature>/` mirrors a feature package | Each PR | Implemented |
 | `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case; `knowledge/` holds a synthetic bundle with deterministic vectors | Each PR | Implemented |
 | `tests/builders.py` | Builders for synthetic referral rows, CSV bytes, PDFs and images | PR #2, PR #4 | Implemented |
@@ -133,7 +133,27 @@ assess (CLI, needs a key)                          API (no key)
 - **Citations resolve per case.** `E` comes from the referral, `D` from `DocumentService.read_excerpt`, and `K` only from passages retrieved for that case. Anything else is a 404.
 - **For later PRs:**
   - PR #6 reads `GET /api/cases/{case}/assessments/{id}` and `.../citations/{id}`.
-  - PR #7 adds reassessments as version 2+ in the same `assessments` table, reusing `Triage.assess`, `check_draft` and `build_ai_record`.
+  - PR #7 adds reassessments as version 2+ in the same `assessments` table (see [Case conversation and reassessment](#case-conversation-and-reassessment)).
+
+## Case conversation and reassessment
+
+```text
+POST /api/cases/{case}/chat {message, assessment_id, document_ids}
+  → version and documents must belong to the case (else 404)
+  → chat_input: that saved version, recent thread, attached documents, the question
+  → OpenAIChatModel: ≤3 rounds / ≤5 read-only tool calls (ToolBox, bound to the case)
+  → check_reply ─ fail ×2 → 502/504, nothing saved
+  → ChatStore.append(question, reply)            (SQLite 0701)
+POST /api/cases/{case}/reassessments {expected_assessment_id}
+  → stale? 409 → build_pack(+ uploaded pages as D) → check_draft → build_ai_record(v n+1)
+  → AssessmentStore.add_version + thread marker "v1 -> v2"
+```
+
+- **About the version on screen.** A question names an assessment ID, and the reply explains that saved version even when a newer one exists.
+- **Read-only tools.** Each tool is bound to the open case. Payments, policy and investigation history answer `not_connected` with no records, and every source a turn read is listed under the reply.
+- **Checked replies.** Citations must be this case's `E`, `D` or `K`, and either in the saved version or read this turn. An `updated_view` needs case evidence or a page, not guidance alone. Prohibited conclusions are rejected.
+- **Versions, never overwrites.** Reassessment saves version n+1 with `prompt_version` `<batch>+reassess`. Earlier versions, review status and the thread stay; a failure keeps the current version. See [ADR 0010](adr/0010-checked-case-conversation-and-versioned-reassessment.md).
+- **UI.** `frontend/src/features/conversation/ConversationPanel` takes PR #6's `ConversationSlot` props (`caseId`, `assessmentId`, `onOpenCitation`) plus `onAssessmentChanged`.
 
 ## Data stores
 

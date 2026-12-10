@@ -131,22 +131,44 @@ Loading checks that the replay has one draft per case, was made from the current
 - **Second command:** reruns the golden cases with and without retrieved guidance, holding the model, prompt and evidence constant. It needs a key.
 - **What the grading covers:** code checks the risk range, which signals drive or are discounted, the hypotheses, whether the next check names a record, and prohibited claims. Reading the drafts is still needed to judge reasoning.
 
+### Ask a case and reassess
+
+Both need `OPENAI_API_KEY` and `OPENAI_MODEL`. Set `DATABASE_URL` to a loaded knowledge base if replies should be able to search public guidance. Without a key, the saved thread stays readable.
+
+| Route | What it does |
+|---|---|
+| `GET /api/cases/{case}/chat` | The case's thread, including version markers |
+| `POST /api/cases/{case}/chat` | Asks about the assessment on screen, with optional uploaded document IDs |
+| `POST /api/cases/{case}/reassessments` | Makes a fresh AI assessment as the next version |
+
+- **What a reply does:** it explains that exact saved version. It may read this case's evidence, documents, sources, playbook checks and public guidance through read-only tools, and it cites what it used.
+- **Failures:** a reply that cites another case, cites something it did not read, or states a prohibited conclusion is rejected. The API then returns a retryable error and saves nothing.
+- **Reassessment:** it reads the case's uploaded pages as investigator-supplied evidence and saves version n+1, adding a `v1 -> v2` marker to the thread. It returns `409 stale_assessment` if the screen is out of date. Earlier versions and review status never change.
+
+**Demo documents** for the walkthrough are SYNTHETIC PDFs built from the referral file's claim numbers. They are written to `.local/demo/` and not committed:
+
+```powershell
+.\.venv\Scripts\python.exe -m investigator demo-documents
+```
+
+Upload `C1050-corrected-invoice.pdf` to C1050, ask whether it changes the duplicate-billing concern, then reassess. In a live check with `gpt-5.4-mini`, the reply cited the invoice page and reassessment moved C1050 from moderate to low. A later question about v1 still explained v1.
+
 ### Configuration
 
 Set these in the backend's shell. Never put secrets in the frontend or in Git. Keep this table sorted by variable name.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | unset | PostgreSQL with pgvector for public knowledge. Needed by `init-knowledge`, `search-knowledge`, and by `assess` to retrieve guidance. Never printed or logged. |
+| `DATABASE_URL` | unset | PostgreSQL with pgvector for public knowledge. Needed by `init-knowledge`, `search-knowledge`, and by `assess`, chat and reassessment to retrieve guidance. Never printed or logged. |
 | `INVESTIGATOR_DOCUMENTS_DIR` | `.local/documents` | Where uploaded originals are stored. Must not be inside the built UI folder. |
 | `INVESTIGATOR_FRONTEND_DIST` | `frontend/dist` | Built UI served by FastAPI. Skipped if there is no build. |
 | `INVESTIGATOR_LOG_LEVEL` | `INFO` | Log level for the JSON application logs. |
 | `INVESTIGATOR_REFERRALS_CSV` | `data/sample_cases.csv` | Referral file read by the `baseline`, `assess` and `load-replay` commands and by the case routes. Not committed. |
 | `INVESTIGATOR_SQLITE_PATH` | `.local/investigator.sqlite3` | Local investigation state. Created on startup. |
 | `OPENAI_API_KEY` | unset | Enables live AI together with `OPENAI_MODEL`, embeds knowledge search queries, and lets `embed-knowledge` build bundle embeddings. Never returned by the API or logged. |
-| `OPENAI_MODEL` | unset | Model for `assess`, `evaluate-assessments --compare-guidance`, and later chat and reassessment. |
+| `OPENAI_MODEL` | unset | Model for `assess`, `evaluate-assessments --compare-guidance`, case chat and reassessment. |
 
-Browsing a loaded batch, citations and human review need no key. Generating assessments, and later live chat and reassessment, do.
+Browsing a loaded batch, citations, the saved chat thread and human review need no key. Generating assessments, asking new questions and reassessment do.
 
 ## Tests
 
@@ -165,4 +187,4 @@ Backend tests use temporary databases and never call a model; tests that need Po
 | [Architecture](docs/architecture.md) | System context, layers and dependency rules, repository map, data stores, contract flow and extension points |
 | [Decision records](docs/adr/README.md) | Why the stack, storage split, contract-first API and toolchain pins were chosen |
 | [Contributing](CONTRIBUTING.md) | Branch workflow, Definition of Done, required checks and coding conventions |
-| [PR handoffs](docs/copilot-pr-handoffs.md) | The eight roadmap PRs, their dependencies and copy-ready agent prompts |
+| [PR handoffs](docs/copilot-pr-handoffs.md) | The seven roadmap PRs (PR #7 combines conversation and the reviewer release), their dependencies and copy-ready agent prompts |

@@ -18,7 +18,7 @@ Use the branch name from the PR block in place of `feat/case-evidence`. Push tha
 ```text
 You are implementing one PR for Junior AI Investigator in
 amityyy/junior-ai-investigator. Read docs/design-plan.md, especially the API
-boundary, validation and eight-PR roadmap. The product is a local take-home
+boundary, validation and seven-PR roadmap. The product is a local take-home
 prototype for investigators reviewing 50 synthetic insurance referrals:
 pre-assess each case; let the investigator drill in, challenge the AI's
 judgment, add evidence and decide what happens next.
@@ -284,66 +284,75 @@ close and stale writes leave the saved review unchanged. No generic chat,
 standalone Patterns page or all three drafting variants in this PR.
 ```
 
-## PR #7 — Case conversation and reassessment
+## PR #7 — Case conversation, reassessment and reviewer release (final PR)
+
+The original PR #7 (conversation) and PR #8 (reviewer release) are combined, so the
+end-to-end walkthrough is verified in the same change that completes it. Work in two
+phases on one branch; only phase B needs PR #6 on origin/main.
 
 ```text
 Branch: feat/case-conversation
-Expected before backend integration: PR #4's document service and PR #5's
-versioned assessment reads. PR #6's case shell and human review must be on
-origin/main before final browser integration and merge.
-Depends on: PR #4 + PR #5 to build against real services, and PR #6 to merge.
+Expected on origin/main: PRs #1-#5 (evidence, rules, knowledge, documents, AI
+assessments and replay). PR #6 (React workspace and review) may still be in
+flight; phase B starts once it merges.
+Depends on: PR #4 + PR #5 for phase A; PR #6 for phase B and for merge.
 
-From PR #5: reassess by reusing retrieve_guidance, build_pack, check_draft and
-build_ai_record (assessments/), saving version 2+ for the same case and batch
-in the assessments table; never overwrite version 1. The model adapter is
-OpenAIAssessmentModel behind the AssessmentModel protocol; FakeModel in
-tests/unit/assessments/fakes.py shows how to script it in tests.
+Phase A - before PR #6 merges (backend and a standalone panel):
+- Case-scoped chat: GET/POST /api/cases/{case_id}/chat, one thread per case in
+  SQLite (migrations 0700-0799). A question names the assessment_id on screen
+  and any uploaded document IDs; both must belong to the case. Why this risk?
+  explains that exact saved version from its original reasons, even after a v2
+  exists. Read-only OpenAI tool calls (at most 3 rounds and 5 calls, with a
+  timeout) over this case only: case evidence, source list, documents (list and
+  page excerpts), public guidance search and playbook checks. Validate each
+  reply: kind (answer, clarify, not_available, updated_view), every citation
+  from the saved assessment or a read this turn, K never as a case fact, no
+  prohibited conclusions, unavailable sources disclosed rather than invented.
+  On timeout or a failed check return a retryable error and save nothing.
+- Reassessment: POST /api/cases/{case_id}/reassessments with the expected
+  current assessment_id (409 stale_assessment otherwise). Reuse PR #5's
+  retrieve_guidance, build_pack, check_draft and build_ai_record with the
+  case's uploaded pages as D evidence (labeled investigator-supplied); save
+  version n+1 in the same batch, add a v1 -> v2 marker to the thread, never
+  overwrite earlier versions, and never change review status. On failure keep
+  the current version.
+- Generate the SYNTHETIC C1050 corrected invoice and C1037 attendance log with
+  a script (PyMuPDF), clearly labeled SYNTHETIC.
+- React: frontend/src/features/conversation/ConversationPanel, matching PR
+  #6's ConversationSlot props (caseId, assessmentId, onOpenCitation), with
+  ApiClient chat and reassess calls. Test it standalone with stubApiClient.
 
-From PR #4: chat tools read documents through CaseDocumentReader
-(DocumentService.list_documents and read_excerpt), and the composer uploads with
-ApiClient.uploadDocument before sending the question with the returned ID. The
-SYNTHETIC C1050 corrected invoice and C1037 attendance log (design section 4)
-do not exist yet; generate them with a script using PyMuPDF (see
-tests/builders.py pdf_bytes) and keep them clearly labeled SYNTHETIC.
+Phase B - after PR #6 merges (integration and release):
+- Mount the panel through CaseView's conversationSlot; refresh the case after a
+  reassessment. Chat must not write review decisions; the review context tool
+  reads PR #6's saved decisions and notes, labeled as the investigator's.
+- Release checks (formerly PR #8): ask the owner whether the supplied CSV and
+  data/assessments/replay.json may be published, then commit them or document
+  how reviewers obtain them. Run the documented fresh-checkout setup without
+  Docker Compose: seed public knowledge, start the built React app through
+  FastAPI, read all 50 replay assessments and record human decisions with no
+  key. Run pytest and the real-model golden suite three times (consistency)
+  and report the with/without-guidance comparison, pass counts, misses and
+  limits. In the browser, walk through C1050: question, follow-up, synthetic
+  PDF, page citation, reassessment, human decision and a follow-up after
+  refresh.
 
-Implement the case-scoped chat endpoints, read-only OpenAI tool calls,
-citation checks, and a React Ask this case panel. Why this risk? must explain
-the specific saved assessment ID on screen using its original reasons. A
-follow-up can cite current evidence or a newly uploaded document page but must
-distinguish it from original evidence. Reassess is a separate confirmed action:
-keep one thread per case, add a v1/v2 marker, and leave disposition unchanged.
-On failure retain the previous assessment.
-
-Done when: asking about v1 after v2 exists still explains v1; a C1050 PDF can
-be cited, reassessed and discussed in the same thread after refresh; a
-cross-case reference or stale reassessment is rejected; unavailable payments
-are disclosed, not invented; and chat cannot directly write a review decision.
-Use mocks in ordinary tests and the real model for the live walkthrough.
+Done when: asking about v1 after v2 exists still explains v1; the C1050 PDF is
+cited, reassessed and discussed in the same thread after refresh; cross-case
+references and stale reassessments are rejected; unavailable payments are
+disclosed, not invented; chat cannot write a review decision; and the README
+and demo describe only behavior actually verified, list what needs a key, and
+separate source-grounded review quality from unmeasured fraud accuracy. Use
+mocks in ordinary tests and the real model for the live walkthrough. Report
+steps you could not run.
 ```
 
-## PR #8 — Reviewer release and verification
-
-```text
-Branch: chore/reviewer-release
-Expected on origin/main: PRs #1 through #7 merged and runnable together.
-Depends on: PR #6 and PR #7, including their earlier dependencies.
-
-PR #5 generated the replay (50/50 AI drafts) and the golden evaluation
-(data/evaluation/report.md). The replay embeds supplied values, so it is
-gitignored with the CSV: ask the owner whether both may be published, then
-commit them or document how reviewers obtain them. Rerun the golden suite three
-times for the consistency check before reporting results.
-
-Run the documented fresh-checkout setup without Docker Compose. Verify that a
-reviewer can seed public knowledge, start the built React app through FastAPI,
-read all 50 replay assessments and record human decisions with no OpenAI key.
-Run pytest and the real-model golden suite separately. Report the with/without
-RAG comparison, actual pass counts, misses and known limits. In the browser,
-walk through C1050: question, follow-up, synthetic PDF, page citation,
-reassessment, human decision and a follow-up after refresh.
-
-Done when: the README and demo describe the behavior actually verified, list
-what needs an API key, and distinguish source-grounded review quality from
-unmeasured fraud accuracy. Report steps you could not run. Keep scope to
-packaging, documentation and cross-feature fixes; do not add new features.
-```
+**Status (phase A done on `feat/case-conversation`):**
+- **Built:** the chat and reassessment routes, migration `0701`, the `conversation/` package, `demo-documents`, `ConversationPanel` and the ApiClient calls ([ADR 0010](adr/0010-checked-case-conversation-and-versioned-reassessment.md)).
+- **Verified live with `gpt-5.4-mini` on C1050 (API level, no browser):**
+  - The reply disclosed that payments are not connected.
+  - The invoice page was cited in an `updated_view`.
+  - Reassessment saved v2, moving the case from moderate to low.
+  - A later question still explained v1, and a stale reassessment returned 409.
+- **Waiting on PR #6:** mounting the panel and the review-context tool.
+- **Phase B:** the remaining release checks.

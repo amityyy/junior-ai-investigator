@@ -66,7 +66,7 @@ packages = ["investigator"]
 strict = true
 warn_unreachable = true
 
-# PyMuPDF ships partial type hints; only the extraction module calls it.
+# PyMuPDF ships partial type hints; only these modules call it.
 [[tool.mypy.overrides]]
-module = "investigator.documents.extraction"
+module = ["investigator.documents.extraction", "investigator.cli.commands.demo_documents"]
 disallow_untyped_calls = false
