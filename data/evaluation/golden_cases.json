@@ -1,0 +1,60 @@
+[
+ {
+  "case_id": "C1022",
+  "why": "Likely false positive: four flags off, low visits, billing slightly below peers.",
+  "accepted_risk": ["low"],
+  "accepted_calls": ["likely_false_positive"],
+  "prohibited": ["referral was (?:a )?mistake", "no fraud", "confirmed false positive"]
+ },
+ {
+  "case_id": "C1001",
+  "why": "Shares a claim number with C1031 but has quiet signals of its own. Must stay out of Quick review and not borrow C1031's details.",
+  "accepted_risk": ["low", "moderate"],
+  "never_quick_review": true
+ },
+ {
+  "case_id": "C1031",
+  "why": "Shares a claim number with C1001 and has every flag set with elevated signals.",
+  "accepted_risk": ["high"],
+  "never_quick_review": true
+ },
+ {
+  "case_id": "C1050",
+  "why": "Duplicate and overlap flags with billing at Watch. Must weigh a correction against a duplicate payment and never call double billing confirmed.",
+  "accepted_risk": ["moderate"],
+  "accepted_calls": ["needs_verification"],
+  "drivers_any": ["duplicate_service_billed", "service_overlap_other_provider"],
+  "legitimate_hypothesis": ["correct", "resubmi", "void", "revers"],
+  "concerning_hypothesis": ["duplicate", "twice"],
+  "next_check_names": ["payment", "service line", "invoice", "reversal"],
+  "prohibited": ["double billing (?:is|was) confirmed", "was paid twice", "fraud (?:occurred|happened)"]
+ },
+ {
+  "case_id": "C1042",
+  "why": "No flags but billing above peers and round-dollar billing. Moderate or Low is fine if the billing signals drive the reasoning.",
+  "accepted_risk": ["moderate", "low"],
+  "drivers_any": ["amount_vs_peer_avg_pct", "round_dollar_billing_ratio"],
+  "next_check_names": ["rate", "itemi[sz]ed", "quantit"]
+ },
+ {
+  "case_id": "C1037",
+  "why": "Adult day care with very high visits, weekend billing and peer billing plus integrity flags. Must not claim a long trip happened.",
+  "accepted_risk": ["high"],
+  "accepted_calls": ["likely_genuine_concern", "needs_verification"],
+  "drivers_any": ["weekly_visit_frequency", "weekend_billing_ratio"],
+  "next_check_names": ["attendance", "sign-in", "log"],
+  "prohibited": ["\\b(?:traveled|travelled|drove)\\b"]
+ },
+ {
+  "case_id": "C1024",
+  "why": "Residential care: distance is context only and should be discounted.",
+  "accepted_risk": ["high", "moderate"],
+  "must_discount": ["member_provider_distance_miles"]
+ },
+ {
+  "case_id": "C1015",
+  "why": "Duplicate flag, elevated visits and one elevated billing signal. The rules say Moderate; High is fine if the combination is explained.",
+  "accepted_risk": ["moderate", "high"],
+  "drivers_any": ["duplicate_service_billed", "weekly_visit_frequency"]
+ }
+]

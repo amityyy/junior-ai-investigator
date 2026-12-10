@@ -1,8 +1,10 @@
 import { ApiRequestError, errorFromResponse } from './errors'
 import type {
+  AssessmentDetail,
   CaseDetail,
   CaseDocumentDetail,
   CaseDocumentsRead,
+  CitationResolution,
   DocumentCategory,
   DocumentPage,
   DocumentUploadResult,
@@ -42,6 +44,10 @@ export interface ApiClient {
   ): Promise<DocumentPage>
   /** A same-origin link that downloads the original file. */
   documentFileUrl(caseId: string, documentId: string): string
+  /** One saved assessment version, exactly as validated. */
+  getAssessment(caseId: string, assessmentId: string, signal?: AbortSignal): Promise<AssessmentDetail>
+  /** What an E, D or K citation opens on this case. */
+  resolveCitation(caseId: string, citationId: string, signal?: AbortSignal): Promise<CitationResolution>
 }
 
 export interface ApiClientOptions {
@@ -120,5 +126,15 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         signal,
       }),
     documentFileUrl: (caseId, documentId) => `${baseUrl}${documentPath(caseId, documentId)}/file`,
+    getAssessment: (caseId, assessmentId, signal) =>
+      requestJson<AssessmentDetail>(
+        `${casePath(caseId)}/assessments/${encodeURIComponent(assessmentId)}`,
+        { signal },
+      ),
+    resolveCitation: (caseId, citationId, signal) =>
+      requestJson<CitationResolution>(
+        `${casePath(caseId)}/citations/${encodeURIComponent(citationId)}`,
+        { signal },
+      ),
   }
 }

@@ -47,7 +47,12 @@ def test_local_state_and_secrets_are_not_committed() -> None:
         for path in files
         if path.startswith((".local/", ".venv/", "frontend/node_modules/", "frontend/dist/"))
         or path.endswith((".sqlite3", ".env"))
-        or path in ("frontend/src/api/schema.gen.ts", "data/sample_cases.csv")
+        or path
+        in (
+            "frontend/src/api/schema.gen.ts",
+            "data/sample_cases.csv",
+            "data/assessments/replay.json",
+        )
     ]
 
     assert forbidden == []

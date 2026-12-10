@@ -1,0 +1,414 @@
+{
+  "assessment": {
+    "draft": {
+      "case_against": {
+        "evidence_ids": [
+          "E:C9002:duplicate_service_billed"
+        ],
+        "text": "A corrected resubmission could explain the duplicate flag."
+      },
+      "case_for": {
+        "evidence_ids": [
+          "E:C9002:duplicate_service_billed",
+          "E:C9002:weekly_visit_frequency"
+        ],
+        "text": "A duplicate flag alongside heavy visits."
+      },
+      "confidence": "medium",
+      "confidence_reason": "The signals point the same way, but no service records are connected.",
+      "findings": [
+        {
+          "evidence_ids": [
+            "E:C9002:duplicate_service_billed",
+            "E:C9002:weekly_visit_frequency"
+          ],
+          "text": "The duplicate flag with 10 weekly visits warrants reconciling the lines."
+        }
+      ],
+      "guidance_not_used_reason": "The passage informs the next step rather than the risk level.",
+      "hypotheses": [
+        {
+          "deciding_record": "Payment history for both lines",
+          "evidence_against": [],
+          "evidence_for": [
+            "E:C9002:duplicate_service_billed"
+          ],
+          "explanation": "The same service may have been billed twice.",
+          "guidance_ids": [
+            "K:test-compare-lines"
+          ],
+          "kind": "concerning"
+        },
+        {
+          "deciding_record": "Original and corrected service lines",
+          "evidence_against": [
+            "E:C9002:weekly_visit_frequency"
+          ],
+          "evidence_for": [],
+          "explanation": "A corrected resubmission replaced the original line.",
+          "guidance_ids": [],
+          "kind": "legitimate"
+        }
+      ],
+      "recommended_action": {
+        "action_type": "request_records",
+        "steps": [
+          {
+            "evidence_ids": [
+              "E:C9002:duplicate_service_billed"
+            ],
+            "guidance_ids": [
+              "K:test-compare-lines"
+            ],
+            "playbook_check_id": "reconcile_billed_lines",
+            "text": "Compare the original and corrected service lines with payment history."
+          }
+        ]
+      },
+      "risk_level": "high",
+      "signal_weighting": [
+        {
+          "evidence_ids": [
+            "E:C9002:duplicate_service_billed"
+          ],
+          "reason": "A reported duplicate service needs the billed lines checked.",
+          "signal": "duplicate_service_billed",
+          "weight": "drives_call"
+        },
+        {
+          "evidence_ids": [
+            "E:C9002:weekly_visit_frequency"
+          ],
+          "reason": "Heavy weekly visits for in-home care.",
+          "signal": "weekly_visit_frequency",
+          "weight": "supports"
+        }
+      ],
+      "takeaway": "FIXTURE: needs verification of the billed lines before any conclusion.",
+      "triage_call": "needs_verification",
+      "verification_guidance": [],
+      "what_would_change_my_mind": "One net payment after a reversal would lower the concern."
+    },
+    "evidence": [
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:case_id",
+          "kind": "E",
+          "label": "Case ID"
+        },
+        "label": "Case ID",
+        "value": "C9002",
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:claim_number",
+          "kind": "E",
+          "label": "Claim number"
+        },
+        "label": "Claim number",
+        "value": "CLM-9002",
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:claim_date",
+          "kind": "E",
+          "label": "Claim date"
+        },
+        "label": "Claim date",
+        "value": "2025-08-04",
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:care_type",
+          "kind": "E",
+          "label": "Care type"
+        },
+        "label": "Care type",
+        "value": "Home Health Aide",
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:claim_amount_usd",
+          "kind": "E",
+          "label": "Claim amount (USD)"
+        },
+        "label": "Claim amount (USD)",
+        "value": "4800.50",
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:state",
+          "kind": "E",
+          "label": "State"
+        },
+        "label": "State",
+        "value": "FL",
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:duplicate_service_billed",
+          "kind": "E",
+          "label": "Duplicate service billed"
+        },
+        "label": "Duplicate service billed",
+        "value": true,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:weekly_visit_frequency",
+          "kind": "E",
+          "label": "Weekly visit frequency"
+        },
+        "label": "Weekly visit frequency",
+        "value": 10,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:member_provider_distance_miles",
+          "kind": "E",
+          "label": "Member-provider distance (miles)"
+        },
+        "label": "Member-provider distance (miles)",
+        "value": 10.0,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:prior_claims_last_12mo",
+          "kind": "E",
+          "label": "Prior claims in last 12 months"
+        },
+        "label": "Prior claims in last 12 months",
+        "value": 2,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:shared_contact_with_provider",
+          "kind": "E",
+          "label": "Shared contact with provider"
+        },
+        "label": "Shared contact with provider",
+        "value": false,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:weekend_billing_ratio",
+          "kind": "E",
+          "label": "Weekend billing ratio"
+        },
+        "label": "Weekend billing ratio",
+        "value": 0.4,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:amount_vs_peer_avg_pct",
+          "kind": "E",
+          "label": "Billing vs. peer average (%)"
+        },
+        "label": "Billing vs. peer average (%)",
+        "value": 50.0,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:round_dollar_billing_ratio",
+          "kind": "E",
+          "label": "Round-dollar billing ratio"
+        },
+        "label": "Round-dollar billing ratio",
+        "value": 0.2,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:recent_policy_change_flag",
+          "kind": "E",
+          "label": "Recent policy change"
+        },
+        "label": "Recent policy change",
+        "value": false,
+        "value_status": "present"
+      },
+      {
+        "citation": {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:service_overlap_other_provider",
+          "kind": "E",
+          "label": "Service overlap with another provider"
+        },
+        "label": "Service overlap with another provider",
+        "value": false,
+        "value_status": "present"
+      }
+    ],
+    "findings": [
+      {
+        "evidence": [
+          {
+            "case_id": "C9002",
+            "citation_id": "E:C9002:duplicate_service_billed",
+            "kind": "E",
+            "label": "Duplicate service billed: yes"
+          },
+          {
+            "case_id": "C9002",
+            "citation_id": "E:C9002:weekly_visit_frequency",
+            "kind": "E",
+            "label": "Weekly visit frequency: 10"
+          }
+        ],
+        "finding_id": "f1",
+        "label": "from_the_data",
+        "text": "The duplicate flag with 10 weekly visits warrants reconciling the lines."
+      }
+    ],
+    "generated_at": "2026-01-15T09:30:00Z",
+    "guidance": {
+      "bundle_version": "test-bundle",
+      "mode": "keyword_only",
+      "passages": [
+        {
+          "care_settings": [],
+          "citation_id": "K:test-compare-lines",
+          "heading": null,
+          "locator": "Section 1",
+          "passage_id": "test-compare-lines",
+          "source": {
+            "content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "publisher": "Test publisher",
+            "retrieved_on": "2026-01-01",
+            "scope": "Synthetic test passage, not real guidance.",
+            "source_id": "test_source",
+            "title": "Synthetic guidance",
+            "url": "https://example.org/guidance"
+          },
+          "text": "Compare the service lines and payment records before treating a duplicate as paid.",
+          "topics": [
+            "duplicate_billing"
+          ]
+        }
+      ],
+      "queries": [
+        "duplicate claim same service billed twice compare service lines payments",
+        "corrected claim void reversal resubmission",
+        "visit frequency services billed not provided attendance records",
+        "weekend billing adult day services attendance"
+      ],
+      "reason_code": "embedding_not_configured",
+      "status": "available"
+    },
+    "holds": [],
+    "lane": "priority_review",
+    "model": "fixture-not-a-model",
+    "rule_comparison": {
+      "agrees": true,
+      "assessed_risk": "high",
+      "baseline_reasons": [
+        "Billing integrity flag: Duplicate service billed (yes).",
+        "Elevated visit frequency: Weekly visit frequency (10).",
+        "Elevated billing patterns: Weekend billing ratio (0.4), Billing vs. peer average (%) (50)."
+      ],
+      "baseline_risk": "high"
+    },
+    "steps": [
+      {
+        "evidence": [
+          {
+            "case_id": "C9002",
+            "citation_id": "E:C9002:duplicate_service_billed",
+            "kind": "E",
+            "label": "Duplicate service billed: yes"
+          },
+          {
+            "case_id": null,
+            "citation_id": "K:test-compare-lines",
+            "kind": "K",
+            "label": "Test publisher: Section 1"
+          }
+        ],
+        "label": "source_backed",
+        "playbook_check_id": "reconcile_billed_lines",
+        "required_by_hold": false,
+        "text": "Compare the original and corrected service lines with payment history."
+      }
+    ],
+    "summary": {
+      "citations": [
+        {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:duplicate_service_billed",
+          "kind": "E",
+          "label": "Duplicate service billed: yes"
+        },
+        {
+          "case_id": "C9002",
+          "citation_id": "E:C9002:weekly_visit_frequency",
+          "kind": "E",
+          "label": "Weekly visit frequency: 10"
+        }
+      ],
+      "confidence": "medium",
+      "fallback_reason": null,
+      "first_step": "Compare the original and corrected service lines with payment history.",
+      "ref": {
+        "assessment_id": "asm_C9002_v1_83752112c231",
+        "case_id": "C9002",
+        "created_at": "2026-01-15T09:30:00Z",
+        "digest": "83752112c2319af9ff4579be86fccb66de236faec275c954c368bf18e3953bd2",
+        "kind": "ai_draft",
+        "version": 1
+      },
+      "risk_level": "high",
+      "takeaway": "FIXTURE: needs verification of the billed lines before any conclusion.",
+      "triage_call": "needs_verification"
+    },
+    "versions": {
+      "draft_schema_version": "b7da8f80e3ab",
+      "knowledge_bundle_version": null,
+      "knowledge_corpus_sha256": null,
+      "playbook_version": "2026-12-09.1",
+      "prompt_version": "2026-12-09.1",
+      "referral_fingerprint": "82e19f5de5a491d73a7e9070eb3dd1d350d9cc790e7f7edf3bc143852d3b36fc"
+    }
+  },
+  "batch": {
+    "ai_draft_count": 1,
+    "batch_id": "fixture_assessments",
+    "case_count": 1,
+    "generated_at": "2026-01-15T09:30:00Z",
+    "model": null,
+    "provenance": "fixture",
+    "rules_only_fallback_count": 0
+  },
+  "live_ai": {
+    "enabled": false,
+    "model": null,
+    "reason_code": "missing_api_key"
+  }
+}
