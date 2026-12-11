@@ -499,7 +499,7 @@ describe('QuickReview', () => {
     expect(await screen.findByRole('heading', { name: /C9004/ })).toBeInTheDocument()
     expect(screen.queryByText('C9002')).not.toBeInTheDocument()
     const reason = screen.getByRole('textbox', { name: 'Closure reason' })
-    const close = screen.getByRole('button', { name: 'Confirm: no further SIU work' })
+    const close = screen.getByRole('button', { name: 'Agree: close, no further SIU work' })
     expect(reason).toHaveValue('')
     expect(close).toBeDisabled()
     fireEvent.change(reason, { target: { value: '  a  ' } })
@@ -553,11 +553,11 @@ describe('QuickReview', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: 'Closure reason' }), {
       target: { value: 'Checked the billed lines.' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm: no further SIU work' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Agree: close, no further SIU work' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh the case' }))
 
     expect(await screen.findByText('No cases are waiting in Quick review.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirm: no further SIU work' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agree: close, no further SIU work' })).not.toBeInTheDocument()
   })
 
   it('fills the closure reason from a suggestion that names what was checked', async () => {
@@ -574,16 +574,15 @@ describe('QuickReview', () => {
 
     const reason = await screen.findByRole('textbox', { name: 'Closure reason' })
     const suggestions = within(screen.getByRole('group', { name: 'Suggested reasons' }))
-    // The first suggestion names this case's own values and where they sit in its setting.
-    const checked = suggestions.getByRole('button', { name: /^Checked / })
-    expect(checked).toHaveTextContent(/cases\)/)
-    const flags = 'No duplicate or overlap flag is set, and there is no safety hold.'
+    // Each suggestion says plainly that the investigator agrees; the first names this case's values.
+    const checked = suggestions.getAllByRole('button', { name: /^I agree with the AI: low risk\./ })[0]!
+    const flags = 'I agree with the AI: low risk. No duplicate or overlapping billing, no safety hold.'
     fireEvent.click(checked)
     fireEvent.click(suggestions.getByRole('button', { name: flags }))
     expect(reason).toHaveValue(`${checked.textContent} ${flags}`)
     // A picked reason is not added twice, and the box stays editable.
     expect(checked).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Confirm: no further SIU work' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Agree: close, no further SIU work' })).toBeEnabled()
   })
 
   it('moves a case to Verify next only with a reason', async () => {
@@ -600,14 +599,14 @@ describe('QuickReview', () => {
       />,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Not low risk: move to the queue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Disagree: move to the queue' }))
     const move = screen.getByRole('button', { name: 'Move it' })
     expect(move).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Records are needed before this can be closed.' }))
-    expect(screen.getByLabelText('Why does it need a closer look?')).toHaveValue(
-      'Records are needed before this can be closed.',
+    fireEvent.click(screen.getByRole('button', { name: 'I disagree with the AI: I need records before closing this.' }))
+    expect(screen.getByLabelText('Why do you disagree with the low-risk call?')).toHaveValue(
+      'I disagree with the AI: I need records before closing this.',
     )
-    fireEvent.change(screen.getByLabelText('Why does it need a closer look?'), {
+    fireEvent.change(screen.getByLabelText('Why do you disagree with the low-risk call?'), {
       target: { value: 'Billing looks unusual.' },
     })
     fireEvent.click(move)

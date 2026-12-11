@@ -138,7 +138,7 @@ function QuickReviewCase({
         />
       )}
 
-      <h4>The case against closing</h4>
+      <h4>Why it might not be safe to close</h4>
       <CaseAgainstClosing record={record} />
       {/* The supplied file never says why a case was referred, so this is always true. */}
       <p>We do not know why the original system flagged this case.</p>
@@ -148,7 +148,7 @@ function QuickReviewCase({
         <textarea
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          placeholder="What did you verify, and why is no further work needed?"
+          placeholder="Why can this case be closed? Pick a reason below or write your own."
           rows={2}
           required
           minLength={3}
@@ -162,10 +162,10 @@ function QuickReviewCase({
           disabled={saving || !review.quick_review_eligible || closureReason.length < 3}
           aria-describedby={closureReason.length < 3 ? 'closure-hint' : undefined}
         >
-          Confirm: no further SIU work
+          Agree: close, no further SIU work
         </button>
         <button type="button" onClick={() => setMoving(true)} disabled={saving}>
-          Not low risk: move to the queue
+          Disagree: move to the queue
         </button>
         <button type="button" onClick={onSkip} disabled={saving}>
           Skip
@@ -179,7 +179,7 @@ function QuickReviewCase({
       {moving && (
         <div className="move-form">
           <label className="field">
-            Why does it need a closer look?
+            Why do you disagree with the low-risk call?
             <textarea
               value={moveReason}
               onChange={(event) => setMoveReason(event.target.value)}
