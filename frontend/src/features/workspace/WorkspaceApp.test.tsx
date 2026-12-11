@@ -194,7 +194,9 @@ describe('CaseView', () => {
     expect(visits).toHaveTextContent('Higher than 2 of 3 other in-home cases · median 7 a week')
     // Signals the AI did not rely on start folded away; no cutoff is ever shown.
     expect(screen.queryByText('Prior claims, 12 months')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show 6 quieter signals' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show 6 more signals (discounted or not weighed)' }),
+    )
     expect(screen.getByText('Prior claims, 12 months').closest('summary')).toHaveTextContent(
       'Discounted',
     )
@@ -277,25 +279,25 @@ describe('CaseView', () => {
     expect(within(alert).getByRole('button', { name: 'Refresh the case' })).toBeInTheDocument()
   })
 
-  it('shows the case for and against on the reasoning tab', async () => {
+  it('merges the case for and against into the competing hypotheses', async () => {
     go('#/cases/C9002/reasoning')
     render(<WorkspaceApp client={caseClient()} />)
 
-    const why = await screen.findByRole('region', { name: 'Competing explanations' })
+    const why = await screen.findByRole('region', { name: 'Competing hypotheses' })
     const { draft } = examples.assessmentDetailFixture.assessment
-    expect(within(why).getByRole('region', { name: 'Case for a concern' })).toHaveTextContent(
-      draft!.case_for.text,
-    )
-    expect(within(why).getByRole('region', { name: 'Case against' })).toHaveTextContent(
-      draft!.case_against.text,
-    )
+    const items = within(why).getAllByRole('listitem')
+    const concerning = items.find((li) => li.textContent?.startsWith('Concerning'))!
+    const legitimate = items.find((li) => li.textContent?.startsWith('Legitimate'))!
+    expect(concerning).toHaveTextContent(`Case for a concern: ${draft!.case_for.text}`)
+    expect(legitimate).toHaveTextContent(`Case against a concern: ${draft!.case_against.text}`)
+    expect(why).toHaveTextContent('None is verified')
   })
 
   it('shows the deciding record for each explanation and how guidance was retrieved', async () => {
     go('#/cases/C9002/reasoning')
     render(<WorkspaceApp client={caseClient()} />)
     const { draft } = examples.assessmentDetailFixture.assessment
-    expect(await screen.findByRole('region', { name: 'Competing explanations' })).toHaveTextContent(
+    expect(await screen.findByRole('region', { name: 'Competing hypotheses' })).toHaveTextContent(
       `The record that would decide it: ${draft!.hypotheses[0]!.deciding_record}`,
     )
     expect(screen.getByRole('region', { name: 'Public guidance used' })).toHaveTextContent(

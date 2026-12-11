@@ -806,37 +806,6 @@ button:disabled {
   color: var(--danger);
 }
 
-.for-against {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.9rem;
-}
-
-.for-against > section {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.2rem 1rem 0.75rem;
-  background: var(--surface-muted);
-}
-
-.for-against > section:first-child {
-  border-top: 3px solid var(--danger);
-}
-
-.for-against > section:last-child {
-  border-top: 3px solid var(--positive);
-}
-
-.for-against h3 {
-  margin-top: 0.75rem;
-}
-
-@media (max-width: 40rem) {
-  .for-against {
-    grid-template-columns: 1fr;
-  }
-}
-
 .finding {
   list-style: none;
   padding: 0.75rem 0.9rem;
@@ -1039,27 +1008,6 @@ button:disabled {
 .evidence-table td.cell-action {
   width: 5rem;
   text-align: right;
-}
-
-.source-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.88rem;
-}
-
-.source-list li {
-  padding: 0.45rem 0.7rem;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--neutral);
-  border-radius: var(--radius-sm);
-}
-
-.source-list li.source-available {
-  border-left-color: var(--positive);
 }
 
 .finding-list {
@@ -1585,14 +1533,6 @@ button:disabled {
   min-width: 12rem;
 }
 
-.source-list li.source-not-connected {
-  border-left-color: var(--warning);
-}
-
-.source-list li.source-not-supplied {
-  border-left-color: #b7c0ce;
-}
-
 /* History tab. */
 .version-list {
   display: flex;
@@ -1907,6 +1847,10 @@ button.signal-tile {
   margin: 0;
 }
 
+.hypothesis-argument {
+  margin-top: 0.3rem;
+}
+
 .hypothesis-evidence {
   display: flex;
   flex-wrap: wrap;
@@ -1955,6 +1899,22 @@ button.signal-tile {
   cursor: pointer;
   color: var(--primary);
   font-size: 0.85rem;
+}
+
+.inline-details > summary > h2 {
+  display: inline;
+}
+
+.source-table tr.source-not-connected th {
+  border-left: 3px solid var(--warning);
+}
+
+.source-table tr.source-not-supplied th {
+  border-left: 3px solid #b7c0ce;
+}
+
+.source-table tr.source-available th {
+  border-left: 3px solid var(--positive);
 }
 
 .inline-details ul {

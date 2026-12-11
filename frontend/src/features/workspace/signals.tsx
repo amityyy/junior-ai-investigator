@@ -106,8 +106,15 @@ export function SignalGrid({
  *  fold away behind one toggle. */
 const notable = (signal: CaseSignal) => relied(signal) || signal.value_status !== 'present'
 
+const USE_ORDER: Record<CaseSignal['ai_use'], number> = {
+  drives_call: 0,
+  supports: 1,
+  discounted: 2,
+  not_weighed: 3,
+}
+
 /** The case's signals: the value, where it sits among same-setting cases, and how the AI used
- *  it. A row opens the AI's reason and the source. */
+ *  it, strongest use first. A row opens the AI's reason and the source. */
 export function SignalRows({
   signals,
   weighting,
@@ -119,7 +126,8 @@ export function SignalRows({
 }) {
   const [showAll, setShowAll] = useState(false)
   const weights = new Map(weighting.map((w) => [w.signal, w]))
-  const shown = showAll ? signals : signals.filter(notable)
+  const ordered = [...signals].sort((a, b) => USE_ORDER[a.ai_use] - USE_ORDER[b.ai_use])
+  const shown = showAll ? ordered : ordered.filter(notable)
   const hidden = signals.length - shown.length
 
   return (
@@ -180,7 +188,7 @@ export function SignalRows({
       </ul>
       {hidden > 0 && (
         <button type="button" className="link-button small" onClick={() => setShowAll(true)}>
-          Show {hidden} quieter signal{hidden === 1 ? '' : 's'}
+          Show {hidden} more signal{hidden === 1 ? '' : 's'} (discounted or not weighed)
         </button>
       )}
     </div>

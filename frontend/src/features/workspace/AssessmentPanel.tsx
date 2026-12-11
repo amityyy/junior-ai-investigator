@@ -266,7 +266,6 @@ function unknownSource(source: SourceAvailability): string {
 /** What was checked before the investigator saw the draft, and what nobody has checked yet. */
 function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseDetail }) {
   const { draft, summary, guidance, versions } = record
-  const alternative = draft?.hypotheses.find((h) => h.kind === 'legitimate')
   const unchecked = detail.sources.filter((source) => source.status !== 'available')
   const guidanceNote =
     guidance.status === 'available'
@@ -278,32 +277,15 @@ function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseD
   return (
     <section className="panel trust" aria-labelledby="trust-title">
       <h2 id="trust-title">Trust and limits</h2>
+      {/* Warnings and the confidence stay visible; how the draft was checked folds away. */}
       <ul className="trust-list">
-        {draft ? (
-          <li className="trust-ok">
-            <strong>Checked in code before you saw it.</strong> Every finding, step, signal
-            weight and concern thread cites this case's own data, every number matches the
-            referral file, the risk level follows the strongest thread, every set duplicate or
-            overlap flag is read in a thread, and nothing states fraud, intent or a claim denial. A
-            draft that fails is retried once with the problems listed, then replaced by the
-            rules-only fallback.
-          </li>
-        ) : (
+        {!draft && (
           <li className="trust-warn">
             <strong>
               AI draft unavailable ({reasonText(summary.fallback_reason ?? 'unknown')}).
             </strong>{' '}
             This is the labeled rules-only fallback: a simple counting rule's band and fixed first
             steps, with no AI reasoning.
-          </li>
-        )}
-        {draft && (
-          <li>
-            <strong>No fixed cutoffs.</strong> The AI judged each value by where it sits among
-            referred cases of the same care setting, and read every case with the same{' '}
-            <a href={signalGuideHref()}>signal guide</a>
-            {versions.signal_guide_id ? ` (${versions.signal_guide_id})` : ''}, which it wrote
-            from this queue's facts before assessing any case.
           </li>
         )}
         {summary.confidence && (
@@ -315,18 +297,6 @@ function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseD
             fraud. {draft && <span className="muted">{draft.confidence_reason}</span>}
           </li>
         )}
-        {summary.triage_call && (
-          <li>
-            <strong>{CALL_LABELS[summary.triage_call]}:</strong>{' '}
-            {CALL_MEANING[summary.triage_call]}
-          </li>
-        )}
-        {alternative && (
-          <li>
-            <strong>Best innocent explanation:</strong> {alternative.explanation}{' '}
-            <span className="muted">Settled by: {alternative.deciding_record}</span>
-          </li>
-        )}
         {unchecked.length > 0 && (
           <li className="trust-warn">
             <strong>Not checked, so unknown rather than clean:</strong>{' '}
@@ -334,10 +304,40 @@ function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseD
           </li>
         )}
       </ul>
-      <p className="muted small meta-line">
-        {record.model ? `Drafted by ${record.model}` : 'Rules-only fallback'},{' '}
-        {formatUtc(record.generated_at)} · prompt {versions.prompt_version} · {guidanceNote}
-      </p>
+      <details className="inline-details">
+        <summary>How this assessment was made and checked</summary>
+        <ul className="trust-list">
+          {summary.triage_call && (
+            <li>
+              <strong>{CALL_LABELS[summary.triage_call]}:</strong>{' '}
+              {CALL_MEANING[summary.triage_call]}
+            </li>
+          )}
+          {draft && (
+            <li className="trust-ok">
+              <strong>Checked in code before you saw it.</strong> Every finding, step, signal
+              weight and concern thread cites this case's own data, every number matches the
+              referral file, the risk level follows the strongest thread, every set duplicate or
+              overlap flag is read in a thread, and nothing states fraud, intent or a claim denial.
+              A draft that fails is retried once with the problems listed, then replaced by the
+              rules-only fallback.
+            </li>
+          )}
+          {draft && (
+            <li>
+              <strong>No fixed cutoffs.</strong> The AI judged each value by where it sits among
+              referred cases of the same care setting, and read every case with the same{' '}
+              <a href={signalGuideHref()}>signal guide</a>
+              {versions.signal_guide_id ? ` (${versions.signal_guide_id})` : ''}, which it wrote
+              from this queue's facts before assessing any case.
+            </li>
+          )}
+        </ul>
+        <p className="muted small meta-line">
+          {record.model ? `Drafted by ${record.model}` : 'Rules-only fallback'},{' '}
+          {formatUtc(record.generated_at)} · prompt {versions.prompt_version} · {guidanceNote}
+        </p>
+      </details>
     </section>
   )
 }
@@ -417,20 +417,18 @@ export function OverviewTab({
         <VersionChange versions={versions} current={summary} />
         <p className="lead">{summary.takeaway}</p>
         {draft && <ConcernThreads record={record} labels={labels} onOpen={onOpenCitation} />}
-        <details className="signal-details" open={!draft}>
-          <summary>
-            <h3>Each signal</h3>
-            <span className="muted small">
-              {' '}
-              Value, where it sits among same-setting cases, and how the AI used it
-            </span>
-          </summary>
+        <section className="signal-details" aria-labelledby="key-signals-title">
+          <h3 id="key-signals-title">Key signals</h3>
+          <p className="muted small">
+            The signals the AI relied on, with each value and where it sits among same-setting
+            cases. Open a row for the AI's reason.
+          </p>
           <SignalRows
             signals={detail.signals}
             weighting={draft?.signal_weighting ?? []}
             onOpen={onOpenCitation}
           />
-        </details>
+        </section>
       </section>
 
       <FindingsSection
@@ -473,29 +471,15 @@ export function OverviewTab({
   )
 }
 
-function CaseForAgainst({
-  draft,
-  labels,
-  onOpen,
-}: {
-  draft: Draft
-  labels: Map<string, string>
-  onOpen: OpenCitation
-}) {
-  return (
-    <div className="for-against">
-      <section aria-labelledby="case-for-title">
-        <h3 id="case-for-title">Case for a concern</h3>
-        <p>{draft.case_for.text}</p>
-        <Cites ids={draft.case_for.evidence_ids} labels={labels} onOpen={onOpen} />
-      </section>
-      <section aria-labelledby="case-against-title">
-        <h3 id="case-against-title">Case against</h3>
-        <p>{draft.case_against.text}</p>
-        <Cites ids={draft.case_against.evidence_ids} labels={labels} onOpen={onOpen} />
-      </section>
-    </div>
-  )
+/** The draft's overall case for and against a concern, shown under the best-ranked hypothesis
+ *  of the matching kind, so each argument sits next to the explanation it supports. */
+function caseArgument(draft: Draft, index: number) {
+  const hypothesis = draft.hypotheses[index]!
+  const firstOfKind = draft.hypotheses.findIndex((h) => h.kind === hypothesis.kind) === index
+  if (!firstOfKind) return null
+  return hypothesis.kind === 'legitimate'
+    ? { label: 'Case against a concern', ...draft.case_against }
+    : { label: 'Case for a concern', ...draft.case_for }
 }
 
 /** Reasoning: the AI's full argument for anyone checking its work, and the raw supplied data. */
@@ -514,54 +498,65 @@ export function ReasoningTab({
   return (
     <>
       <section className="panel" aria-labelledby="explanations-title">
-        <h2 id="explanations-title">Competing explanations</h2>
+        <h2 id="explanations-title">Competing hypotheses</h2>
         {draft ? (
           <>
-            <CaseForAgainst draft={draft} labels={labels} onOpen={onOpenCitation} />
-            <h3>Ranked, best fit first</h3>
+            <p className="muted small">
+              Possible explanations the AI raised, best fit first. None is verified; the record
+              under each one would decide it.
+            </p>
             <ol className="hypotheses">
-              {draft.hypotheses.map((hypothesis, index) => (
-                <li key={index}>
-                  <span className={`badge hypothesis-${hypothesis.kind}`}>
-                    {hypothesis.kind === 'legitimate' ? 'Legitimate' : 'Concerning'}
-                  </span>{' '}
-                  {hypothesis.explanation}
-                  <div className="muted small">
-                    The record that would decide it: {hypothesis.deciding_record}
-                  </div>
-                  {hypothesis.evidence_for.length + hypothesis.evidence_against.length > 0 && (
-                    <div className="small hypothesis-evidence">
-                      {hypothesis.evidence_for.length > 0 && (
-                        <span>
-                          For:{' '}
-                          <Cites
-                            ids={hypothesis.evidence_for}
-                            labels={labels}
-                            onOpen={onOpenCitation}
-                          />
-                        </span>
-                      )}
-                      {hypothesis.evidence_against.length > 0 && (
-                        <span>
-                          Against:{' '}
-                          <Cites
-                            ids={hypothesis.evidence_against}
-                            labels={labels}
-                            onOpen={onOpenCitation}
-                          />
-                        </span>
-                      )}
+              {draft.hypotheses.map((hypothesis, index) => {
+                const argument = caseArgument(draft, index)
+                return (
+                  <li key={index}>
+                    <span className={`badge hypothesis-${hypothesis.kind}`}>
+                      {hypothesis.kind === 'legitimate' ? 'Legitimate' : 'Concerning'}
+                    </span>{' '}
+                    {hypothesis.explanation}
+                    {argument && (
+                      <div className="small hypothesis-argument">
+                        <span className="muted">{argument.label}: </span>
+                        {argument.text}{' '}
+                        <Cites ids={argument.evidence_ids} labels={labels} onOpen={onOpenCitation} />
+                      </div>
+                    )}
+                    <div className="muted small">
+                      The record that would decide it: {hypothesis.deciding_record}
                     </div>
-                  )}
-                </li>
-              ))}
+                    {hypothesis.evidence_for.length + hypothesis.evidence_against.length > 0 && (
+                      <div className="small hypothesis-evidence">
+                        {hypothesis.evidence_for.length > 0 && (
+                          <span>
+                            For:{' '}
+                            <Cites
+                              ids={hypothesis.evidence_for}
+                              labels={labels}
+                              onOpen={onOpenCitation}
+                            />
+                          </span>
+                        )}
+                        {hypothesis.evidence_against.length > 0 && (
+                          <span>
+                            Against:{' '}
+                            <Cites
+                              ids={hypothesis.evidence_against}
+                              labels={labels}
+                              onOpen={onOpenCitation}
+                            />
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
             </ol>
           </>
         ) : (
           <p className="notice tone-warning">
             AI draft unavailable ({reasonText(record.summary.fallback_reason ?? 'unknown')}). This
-            is the labeled rules-only fallback: there is no case for and against or ranked
-            explanation.
+            is the labeled rules-only fallback: there are no competing hypotheses.
           </p>
         )}
       </section>
