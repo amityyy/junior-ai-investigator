@@ -502,8 +502,8 @@ export function ReasoningTab({
         {draft ? (
           <>
             <p className="muted small">
-              Possible explanations the AI raised, best fit first. None is verified; the record
-              under each one would decide it.
+              Possible explanations the AI raised, ordered by how well each fits the observations so
+              far, not by a probability of fraud. None is verified.
             </p>
             <ol className="hypotheses">
               {draft.hypotheses.map((hypothesis, index) => {
@@ -521,33 +521,12 @@ export function ReasoningTab({
                         <Cites ids={argument.evidence_ids} labels={labels} onOpen={onOpenCitation} />
                       </div>
                     )}
+                    {/* The draft's per-hypothesis for/against citations are not shown: a binary
+                        split pushed context (a policy change, a shared contact) into
+                        "against". Citations stay on the concern threads and findings. */}
                     <div className="muted small">
-                      The record that would decide it: {hypothesis.deciding_record}
+                      Evidence needed to test this hypothesis: {hypothesis.deciding_record}
                     </div>
-                    {hypothesis.evidence_for.length + hypothesis.evidence_against.length > 0 && (
-                      <div className="small hypothesis-evidence">
-                        {hypothesis.evidence_for.length > 0 && (
-                          <span>
-                            For:{' '}
-                            <Cites
-                              ids={hypothesis.evidence_for}
-                              labels={labels}
-                              onOpen={onOpenCitation}
-                            />
-                          </span>
-                        )}
-                        {hypothesis.evidence_against.length > 0 && (
-                          <span>
-                            Against:{' '}
-                            <Cites
-                              ids={hypothesis.evidence_against}
-                              labels={labels}
-                              onOpen={onOpenCitation}
-                            />
-                          </span>
-                        )}
-                      </div>
-                    )}
                   </li>
                 )
               })}
