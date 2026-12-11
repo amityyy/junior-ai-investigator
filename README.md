@@ -94,7 +94,7 @@ Give this repository to your coding agent (GitHub Copilot, Cursor, Claude Code, 
 ## Five-minute walkthrough
 
 1. **Morning briefing.** See the AI's calls by lane, the calls to read before trusting them, and the data to check, such as the claim number shared by C1001 and C1031. Each count opens the filtered queue. Open **Signal guide** to see how the AI decided which signals matter for this queue.
-2. **Open C1050** from the queue. On **Overview**, read how the AI combined the signals into concern threads (a duplicate and overlap that a correction could explain), read **Key signals** to see where each value sits in its care setting and the AI's reason, and click a citation: `E` is a supplied value, `K` (on **Reasoning**) is public guidance. **Trust and limits** says how far to rely on the call and what nobody has checked yet; what code checked is folded below it.
+2. **Open C1050** from the queue. On **Overview**, read **Why the AI flagged this** (a duplicate and overlap that a correction could explain), open **All signals** to see where each value sits among similar cases and the AI's reason, and click a citation: `E` is a supplied value, `K` (on **Reasoning**) is public guidance. **Trust and limits** says how far to rely on the call and what nobody has checked yet; what code checked is folded below it.
 3. **Review it.** Accept or reject a finding (rejecting needs a reason), add a note, then choose **Record decision**.
 4. **Try a safety limit.** Open C1001 and try to close it as **No further SIU work**. The app refuses because the claim number is shared with another case.
 5. **With live AI:**

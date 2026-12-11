@@ -112,7 +112,10 @@ function Editor({
           />
         </label>
       ) : (
-        <Preview markdown={text} />
+        <details className="records-preview" id="records-request-preview">
+          <summary>{previewSummary(text)}</summary>
+          <Preview markdown={text} />
+        </details>
       )}
       <div className="actions">
         <button type="button" onClick={() => setEditing((value) => !value)}>
@@ -128,6 +131,15 @@ function Editor({
       {error && <WriteError error={error} onRefresh={onRefresh} />}
     </>
   )
+}
+
+/** One line that says what the request asks for, so the full text can stay folded. */
+function previewSummary(markdown: string): string {
+  const section = markdown.split(/^#+\s*Records to request\s*$/m)[1]?.split(/^#+\s/m)[0] ?? ''
+  const count = (section.match(/^\s*[-*] \[[ xX]\]/gm) ?? []).length
+  return count > 0
+    ? `Show the request: ${count} record${count === 1 ? '' : 's'} to ask for, the checks and the evidence`
+    : 'Show the request'
 }
 
 /** One editable records request per case, versioned on save. */

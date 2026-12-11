@@ -135,7 +135,7 @@ export function SignalRows({
       <div className="signal-row-head" aria-hidden="true">
         <span>Signal</span>
         <span>Value</span>
-        <span>Among same-setting cases</span>
+        <span>Compared with similar cases</span>
         <span>AI used it as</span>
       </div>
       {shown.length === 0 && (

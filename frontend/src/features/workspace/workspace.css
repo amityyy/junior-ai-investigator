@@ -1920,3 +1920,49 @@ button.signal-tile {
 .inline-details .evidence-table {
   margin-top: 0.5rem;
 }
+
+/* Who wrote a block: the AI drafts, the investigator decides. */
+.origin {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.origin-ai {
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+.origin-you {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.signal-details {
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+
+.signal-details > summary,
+.records-preview > summary {
+  cursor: pointer;
+  color: var(--primary);
+}
+
+.signal-details > summary > h3 {
+  display: inline;
+  margin: 0;
+}
+
+.records-preview {
+  margin: 0.5rem 0;
+}

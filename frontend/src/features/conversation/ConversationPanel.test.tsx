@@ -89,6 +89,21 @@ describe('ConversationPanel', () => {
     )
 
     expect(onOpenCitation).toHaveBeenCalledWith('E:C9002:duplicate_service_billed')
+    // The question is not about payments, so the payments gap is not repeated here.
+    expect(screen.queryByText(/Payments \(not connected\)/)).not.toBeInTheDocument()
+  })
+
+  it('names an unconnected source the question depends on and hides raw citation IDs', async () => {
+    renderPanel({
+      getChat: vi.fn().mockResolvedValue(
+        thread([
+          { ...question, text: 'Were the payments checked?' },
+          { ...answer, text: 'The duplicate flag is set (E:C9002:duplicate_service_billed).' },
+        ]),
+      ),
+    })
+
+    expect(await screen.findByText('The duplicate flag is set.')).toBeInTheDocument()
     expect(screen.getByText(/Payments \(not connected\)/)).toBeInTheDocument()
   })
 
