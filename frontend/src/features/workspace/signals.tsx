@@ -3,37 +3,35 @@ import { useState } from 'react'
 import type { AssessmentRecord } from '../../api/types'
 import {
   type CaseSignal,
-  cutoffText,
+  cellClass,
   fieldName,
-  levelLabel,
+  positionText,
   SIGNAL_HEADS,
   signalValue,
-  WEIGHT_LABELS,
+  USE_LABELS,
 } from './labels'
 
 type Weighting = NonNullable<AssessmentRecord['draft']>['signal_weighting'][number]
 
-const describe = (signal: CaseSignal) => {
-  const cutoff = cutoffText(signal)
-  return `${fieldName(signal.field)}: ${signalValue(signal)} (${levelLabel(signal)}${cutoff ? `; ${cutoff}` : ''})`
-}
+const describe = (signal: CaseSignal) =>
+  `${fieldName(signal.field)}: ${signalValue(signal)} (${USE_LABELS[signal.ai_use]}; ${positionText(signal)})`
 
 /** What each cell color means, shown once above the signal columns. */
 export function SignalLegend() {
   return (
     <p className="signal-legend small muted">
-      Checklist reading:
+      How the AI used each signal:
       <span>
-        <i className="cell level-elevated" aria-hidden="true" /> Elevated or flag set
+        <i className="cell level-elevated" aria-hidden="true" /> Drives the call
       </span>
       <span>
-        <i className="cell level-watch" aria-hidden="true" /> Watch
+        <i className="cell level-watch" aria-hidden="true" /> Supports
       </span>
       <span>
-        <i className="cell level-normal" aria-hidden="true" /> Below watch
+        <i className="cell level-context_only" aria-hidden="true" /> Discounted
       </span>
       <span>
-        <i className="cell level-context_only" aria-hidden="true" /> Context only
+        <i className="cell level-normal" aria-hidden="true" /> Not weighed
       </span>
       <span>
         <i className="cell level-unknown" aria-hidden="true" /> Missing or invalid
@@ -53,20 +51,18 @@ export function SignalHeads({ signals }: { signals: CaseSignal[] }) {
   )
 }
 
+const relied = (s: CaseSignal) => s.ai_use === 'drives_call' || s.ai_use === 'supports'
+
 /** One queue row's signals as colored cells, so cases compare side by side at a glance. */
 export function SignalStrip({ signals }: { signals: CaseSignal[] }) {
-  const flagged = signals.filter((s) => s.level === 'elevated' || s.level === 'watch')
-  const summary = flagged.length
-    ? flagged.map((s) => `${fieldName(s.field)} ${signalValue(s)} (${levelLabel(s)})`).join(', ')
-    : 'No signal at Watch or above'
+  const used = signals.filter(relied)
+  const summary = used.length
+    ? used.map((s) => `${fieldName(s.field)} ${signalValue(s)} (${USE_LABELS[s.ai_use]})`).join(', ')
+    : 'The AI relied on no signal as a concern'
   return (
     <span className="signal-strip" role="img" aria-label={summary}>
       {signals.map((signal) => (
-        <span
-          key={signal.field}
-          className={`cell level-${signal.level}`}
-          title={describe(signal)}
-        />
+        <span key={signal.field} className={`cell ${cellClass(signal)}`} title={describe(signal)} />
       ))}
     </span>
   )
@@ -89,14 +85,14 @@ export function SignalGrid({
         <li key={signal.field}>
           <button
             type="button"
-            className={`signal-tile level-${signal.level}${cited.has(signal.citation_id) ? ' cited' : ''}`}
-            title={signal.citation_id}
+            className={`signal-tile ${cellClass(signal)}${cited.has(signal.citation_id) ? ' cited' : ''}`}
+            title={`${signal.citation_id} · ${positionText(signal)}`}
             onClick={() => onOpen(signal.citation_id)}
           >
             <span className="signal-tile-name">{fieldName(signal.field)}</span>
             <strong>{signalValue(signal)}</strong>
             <span className="signal-tile-level">
-              {levelLabel(signal)}
+              {USE_LABELS[signal.ai_use]}
               {cited.has(signal.citation_id) && ' · cited'}
             </span>
           </button>
@@ -106,20 +102,12 @@ export function SignalGrid({
   )
 }
 
-/** A signal is worth a row by default if the checklist flags it, it is missing, or the AI
- *  leaned on it. Quiet signals fold away behind one toggle. */
-function notable(signal: CaseSignal, weight: Weighting | undefined) {
-  return (
-    signal.level === 'elevated' ||
-    signal.level === 'watch' ||
-    signal.level === 'unknown' ||
-    weight?.weight === 'drives_call' ||
-    weight?.weight === 'supports'
-  )
-}
+/** A signal gets a row by default if the AI relied on it or its value is missing. Quiet signals
+ *  fold away behind one toggle. */
+const notable = (signal: CaseSignal) => relied(signal) || signal.value_status !== 'present'
 
-/** The case's signals beside the AI's weighting of each: what the data says, what the checklist
- *  makes of it, and how the AI used it. A row opens the AI's reason and the source. */
+/** The case's signals: the value, where it sits among same-setting cases, and how the AI used
+ *  it. A row opens the AI's reason and the source. */
 export function SignalRows({
   signals,
   weighting,
@@ -131,7 +119,7 @@ export function SignalRows({
 }) {
   const [showAll, setShowAll] = useState(false)
   const weights = new Map(weighting.map((w) => [w.signal, w]))
-  const shown = showAll ? signals : signals.filter((s) => notable(s, weights.get(s.field)))
+  const shown = showAll ? signals : signals.filter(notable)
   const hidden = signals.length - shown.length
 
   return (
@@ -139,36 +127,29 @@ export function SignalRows({
       <div className="signal-row-head" aria-hidden="true">
         <span>Signal</span>
         <span>Value</span>
-        <span>Checklist</span>
-        <span>AI weighed it as</span>
+        <span>Among same-setting cases</span>
+        <span>AI used it as</span>
       </div>
       {shown.length === 0 && (
-        <p className="muted small">
-          No signal reaches a checklist cutoff, and the AI did not rely on any as a concern.
-        </p>
+        <p className="muted small">The AI relied on no signal as a concern.</p>
       )}
       <ul>
         {shown.map((signal) => {
           const weight = weights.get(signal.field)
-          const cutoff = cutoffText(signal)
           return (
-            <li key={signal.field} className={`signal-row level-${signal.level}`}>
+            <li key={signal.field} className={`signal-row ${cellClass(signal)}`}>
               <details>
                 <summary>
                   <span className="signal-name">
-                    <i className={`cell level-${signal.level}`} aria-hidden="true" />
+                    <i className={`cell ${cellClass(signal)}`} aria-hidden="true" />
                     {fieldName(signal.field)}
                   </span>
                   <span className="signal-value">{signalValue(signal)}</span>
-                  <span className="signal-level">{levelLabel(signal)}</span>
+                  <span className="signal-level">{positionText(signal)}</span>
                   <span>
-                    {weight ? (
-                      <span className={`badge weight-${weight.weight}`}>
-                        {WEIGHT_LABELS[weight.weight]}
-                      </span>
-                    ) : (
-                      <span className="muted small">Not weighed</span>
-                    )}
+                    <span className={`badge weight-${signal.ai_use}`}>
+                      {USE_LABELS[signal.ai_use]}
+                    </span>
                   </span>
                 </summary>
                 <div className="signal-why">
@@ -181,11 +162,8 @@ export function SignalRows({
                     <p className="muted">The AI did not weigh this signal.</p>
                   )}
                   <p className="muted small">
-                    {cutoff ? `Checklist cutoffs for this care setting: ${cutoff}.` : null}
-                    {signal.level === 'context_only' &&
-                      'The checklist shows this for context and never scores it here.'}
-                    {signal.level === 'unknown' &&
-                      'The checklist cannot use this value; a missing value is never read as 0.'}{' '}
+                    {signal.value_status !== 'present' &&
+                      'A missing or invalid value is never read as 0. '}
                     <button
                       type="button"
                       className="link-button"

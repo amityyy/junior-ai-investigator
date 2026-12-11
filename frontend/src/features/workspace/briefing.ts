@@ -1,5 +1,5 @@
 import type { Lane, QueueResponse, ReviewStatus, TriageCall } from '../../api/types'
-import { aiDisagreesWithRules, LANE_ORDER } from './labels'
+import { LANE_ORDER, needsJudgment } from './labels'
 
 export interface DataProblem {
   caseIds: string[]
@@ -13,7 +13,8 @@ export interface Briefing {
   calls: Record<TriageCall, number>
   fallbacks: number
   lanes: Record<Lane, number>
-  disagreements: string[]
+  /** Low calls held for a billing flag, and calls made with low confidence. */
+  judgment: string[]
   dataProblems: DataProblem[]
   progress: Record<ReviewStatus, number>
 }
@@ -41,8 +42,8 @@ export function computeBriefing(queue: QueueResponse): Briefing {
     else if (item.assessment.triage_call) calls[item.assessment.triage_call] += 1
     progress[item.review_status] += 1
     for (const hold of item.holds) {
-      // Disagreements have their own section, so they are not repeated as data problems.
-      if (hold.code === 'ai_rules_disagreement') continue
+      // Held Low calls have their own section, so they are not repeated as data problems.
+      if (hold.code === 'low_call_with_billing_flag') continue
       // Linked cases share one problem, so a repeated claim number is listed once. Its message
       // names every case in the group, so it reads the same whichever case it came from.
       const caseIds = [item.case_id, ...hold.related_case_ids].sort()
@@ -57,7 +58,7 @@ export function computeBriefing(queue: QueueResponse): Briefing {
     calls,
     fallbacks,
     lanes,
-    disagreements: queue.items.filter(aiDisagreesWithRules).map((item) => item.case_id),
+    judgment: queue.items.filter(needsJudgment).map((item) => item.case_id),
     dataProblems: [...problems.values()],
     progress,
   }

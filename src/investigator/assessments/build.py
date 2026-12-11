@@ -47,20 +47,18 @@ _MAX_CITATIONS = 20
 _MAX_STEP_CITATIONS = 8
 
 
-def disagreement_hold(case: CaseBaseline, assessed: RiskLevel) -> CaseHold | None:
-    """Design plan section 2, limit 3: a Low call where the rules rated the case higher keeps it
-    out of Quick review, so the disagreement is decided on the full case page. It never blocks a
-    closure there. Rating a case higher than the rules is always allowed."""
-    baseline = case.risk
-    if assessed is not RiskLevel.LOW or baseline is RiskLevel.LOW:
+def low_call_hold(case: CaseBaseline, assessed: RiskLevel) -> CaseHold | None:
+    """Design plan section 2, limit 3: a Low call on a case whose referral sets a duplicate or
+    overlap flag stays out of Quick review, so a person reads why on the full case page. It
+    rests on facts in the file, not on any cutoff, and it never blocks a closure there."""
+    if assessed is not RiskLevel.LOW or not case.baseline.integrity_flags:
         return None
-    if baseline is RiskLevel.MODERATE and case.baseline.integrity_flags:
-        reason = "the rules rated it Moderate because of a billing integrity flag"
-    else:
-        reason = f"the rules rated it {baseline.value.capitalize()}"
     return CaseHold(
-        code=HoldCode.AI_RULES_DISAGREEMENT,
-        message=f"The AI rated this case Low, but {reason}. Review the disagreement first.",
+        code=HoldCode.LOW_CALL_WITH_BILLING_FLAG,
+        message=(
+            "The AI rated this case Low although duplicate billing or a service overlap is "
+            "flagged. Read why on the case page before closing it."
+        ),
     )
 
 
@@ -75,8 +73,8 @@ def build_ai_record(
     version: int = 1,
 ) -> AssessmentRecord:
     refs = _Refs(pack, guidance)
-    disagreement = disagreement_hold(pack.case, draft.risk_level)
-    holds = [*pack.case.holds, *([disagreement] if disagreement else [])]
+    hold = low_call_hold(pack.case, draft.risk_level)
+    holds = [*pack.case.holds, *([hold] if hold else [])]
     steps = [
         *_hold_steps(pack, refs),
         *(
@@ -102,6 +100,7 @@ def build_ai_record(
         for index, finding in enumerate(draft.findings, start=1)
     ]
     cited = [
+        *(citation_id for thread in draft.concern_threads for citation_id in thread.evidence_ids),
         *draft.case_for.evidence_ids,
         *draft.case_against.evidence_ids,
         *(

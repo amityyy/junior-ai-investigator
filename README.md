@@ -2,10 +2,11 @@
 
 A local prototype that prepares flagged long-term care referrals for an insurance fraud investigator. Before anyone opens a case, the AI drafts an assessment with evidence and citations. The investigator then reviews that evidence, questions the AI and decides what happens next.
 
-- **Morning briefing and queue:** the 50 supplied referrals, sorted into lanes, with an AI call, risk, claim amount and each case's screening signals side by side. The [evaluation](data/evaluation/report.md) covers 50 code-checked AI drafts from `gpt-5.4-mini-2026-03-17`, 11 golden cases and a three-run consistency check.
+- **Morning briefing and queue:** the 50 supplied referrals, sorted into lanes, with an AI call, risk, claim amount and each case's screening signals side by side. The [evaluation](data/evaluation/report.md) covers 50 code-checked AI drafts from `gpt-5.4-mini-2026-03-17`, 11 golden cases, a three-run consistency check and counterfactual changes to real cases.
 - **Case workspace:**
-  - Each signal's value, the rule checklist's reading of it and how the AI weighed it, with every claim cited to the case data.
-  - Safety holds, a cross-check against the fixed rule checklist, and what was checked in code and what nobody has checked yet.
+  - How the AI combined the signals into concern threads, and each signal's value, where it sits among cases of the same care setting and how the AI used it, with every claim cited to the case data.
+  - Safety holds, and what was checked in code and what nobody has checked yet.
+- **Signal guide:** before assessing any case, the AI reads facts about the queue and decides which signals matter, which overlap and what innocently explains each. Code checks it, every case reads it, and investigators can add notes for the next one. There are no fixed cutoffs ([ADR 0012](docs/adr/0012-ai-signal-guide-and-concern-threads.md)).
 - **Human in control:**
   - Accept or reject each finding, add notes and record a decision.
   - Ask the case questions, attach documents and reassess. These three need an OpenAI key.
@@ -79,8 +80,8 @@ Give this repository to your coding agent (GitHub Copilot, Cursor, Claude Code, 
 
 ## Five-minute walkthrough
 
-1. **Morning briefing.** See the AI's calls by lane, where the AI disagrees with the rule checklist, and the data to check, such as the claim number shared by C1001 and C1031. Each count opens the filtered queue.
-2. **Open C1050** from the queue. On **Overview**, read the signals beside the AI's weighting, open one to see the AI's reason, and click a citation: `E` is a supplied value, `K` (on **Reasoning**) is public guidance. **Trust and limits** says what code checked and what nobody has checked yet.
+1. **Morning briefing.** See the AI's calls by lane, the calls to read before trusting them, and the data to check, such as the claim number shared by C1001 and C1031. Each count opens the filtered queue. Open **Signal guide** to see how the AI decided which signals matter for this queue.
+2. **Open C1050** from the queue. On **Overview**, read how the AI combined the signals into concern threads (a duplicate and overlap that a correction could explain), open **Each signal** to see where each value sits in its care setting and the AI's reason, and click a citation: `E` is a supplied value, `K` (on **Reasoning**) is public guidance. **Trust and limits** says what code checked and what nobody has checked yet.
 3. **Review it.** Accept or reject a finding (rejecting needs a reason), add a note, then choose **Record decision**.
 4. **Try a safety limit.** Open C1001 and try to close it as **No further SIU work**. The app refuses because the claim number is shared with another case.
 5. **With live AI:**
@@ -118,7 +119,7 @@ FastAPI serves both the built UI and `/api` from one process. The interactive AP
 
 The [feature and command reference](docs/reference.md) covers the rest:
 - Development mode with Vite.
-- The rule baseline and document uploads.
+- The counting rule (fallback and evaluation baseline) and document uploads.
 - Every review feature, the knowledge base, generating and grading assessments.
 - Chat and reassessment routes, and the event log.
 
@@ -150,7 +151,7 @@ Install the test and lint tools once, then run both suites:
 npm --prefix .\frontend test
 ```
 
-The tests cover the product's guarantees (input validation, rule baseline and safety holds, draft checks with retry and fallback, citations, chat, human review, the event log and the launcher). They use temporary databases and fake models, so they never need PostgreSQL, a key or the network. The checks on the supplied 50-case CSV skip with a reason if the file is missing. The full set of checks a PR must pass is in [CONTRIBUTING.md](CONTRIBUTING.md#checks).
+The tests cover the product's guarantees (input validation, signal facts, the signal guide checks, the counting rule and safety holds, draft checks with retry and fallback, citations, chat, human review, the event log and the launcher). They use temporary databases and fake models, so they never need PostgreSQL, a key or the network. The checks on the supplied 50-case CSV skip with a reason if the file is missing. The full set of checks a PR must pass is in [CONTRIBUTING.md](CONTRIBUTING.md#checks).
 
 ## Documentation
 

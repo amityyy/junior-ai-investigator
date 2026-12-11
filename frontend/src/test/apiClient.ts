@@ -31,6 +31,8 @@ export function stubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     getChat: unexpected('getChat'),
     sendChat: unexpected('sendChat'),
     reassess: unexpected('reassess'),
+    getSignalGuide: unexpected('getSignalGuide'),
+    addSignalGuideNote: unexpected('addSignalGuideNote'),
     ...overrides,
   }
 }

@@ -64,9 +64,13 @@ describe('WorkspaceApp', () => {
 
     const briefing = await screen.findByRole('region', { name: 'Morning briefing' })
     expect(within(briefing).getByText(/Test fixtures — not AI output/)).toBeInTheDocument()
-    expect(within(briefing).getByRole('link', { name: /where the AI and the rule checklist disagree/ })).toHaveAttribute(
+    expect(within(briefing).getByRole('link', { name: /to read before trusting the call/ })).toHaveAttribute(
       'href',
-      '#/queue?filter=disagreements',
+      '#/queue?filter=judgment',
+    )
+    expect(within(briefing).getByRole('link', { name: 'signal guide' })).toHaveAttribute(
+      'href',
+      '#/signal-guide',
     )
     const problems = within(briefing).getAllByText(/Data to check/)
     expect(problems.map((item) => item.textContent)).toContainEqual(
@@ -88,8 +92,8 @@ describe('WorkspaceApp', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No assessments loaded yet')
   })
 
-  it('filters the queue to AI vs. rules cases and shows holds and status', async () => {
-    go('#/queue?filter=disagreements')
+  it('filters the queue to calls to read first and shows holds, status and how the AI used signals', async () => {
+    go('#/queue?filter=judgment')
     render(<WorkspaceApp client={stubApiClient({ getQueue: vi.fn().mockResolvedValue(examples.queueFixture) })} />)
 
     const table = await screen.findByRole('table')
@@ -97,12 +101,12 @@ describe('WorkspaceApp', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('C9002')
     expect(rows[0]).toHaveTextContent('$14,500.00')
-    expect(rows[0]).toHaveTextContent('Checklist says Uncertain')
+    expect(rows[0]).toHaveTextContent('Low confidence')
     expect(rows[0]).toHaveTextContent('Hold: Shared claim number')
     expect(rows[0]).toHaveTextContent('Awaiting evidence')
-    // The signal cells summarize what the checklist flags, side by side with other cases.
+    // The signal cells say which signals the AI relied on, side by side with other cases.
     expect(within(rows[0]!).getByRole('img')).toHaveAccessibleName(
-      'Duplicate billing Yes (Flag set), Visits per week 9 a week (Watch), Weekend billing 32% (Watch)',
+      'Duplicate billing Yes (Drives the call), Visits per week 9 a week (Supports), Weekend billing 32% (Supports)',
     )
   })
 
@@ -165,27 +169,36 @@ describe('CaseView', () => {
     expect(trust).toHaveTextContent('Not checked, so unknown rather than clean')
     // The call and confidence say what they mean, so the label can be checked against it.
     expect(trust).toHaveTextContent('Needs verification: A record decides between an innocent')
-    expect(trust).toHaveTextContent('one specific record could move the risk level by one step')
+    expect(trust).toHaveTextContent('the signals conflict, the call rests on one signal')
     expect(trust).toHaveTextContent('Payment records (not connected)')
     expect(trust).toHaveTextContent('Investigator uploads (nothing supplied yet)')
   })
 
-  it('shows each signal beside the checklist reading and the AI weight, quiet ones folded', async () => {
+  it('leads with the concern threads, then each signal with its position and the AI use', async () => {
     go('#/cases/C9002')
     render(<WorkspaceApp client={caseClient()} />)
 
-    const duplicate = (await screen.findByText('Duplicate billing')).closest('summary')!
-    expect(duplicate).toHaveTextContent('Yes')
-    expect(duplicate).toHaveTextContent('Flag set')
-    expect(duplicate).toHaveTextContent('Drives the call')
     const { draft } = examples.assessmentDetailFixture.assessment
+    const thread = draft!.concern_threads[0]!
+    const threads = await screen.findByRole('region', { name: 'How the AI combined the signals' })
+    expect(threads).toHaveTextContent(`Strong ${thread.title}`)
+    expect(threads).toHaveTextContent(thread.innocent_explanation)
+    expect(screen.getByText(`Strongest concern: ${thread.title} (strong)`)).toBeInTheDocument()
+
+    const duplicate = screen.getByText('Duplicate billing', { selector: '.signal-name' }).closest('summary')!
+    expect(duplicate).toHaveTextContent('Yes')
+    expect(duplicate).toHaveTextContent('Set on 2 of 4 in-home cases')
+    expect(duplicate).toHaveTextContent('Drives the call')
     expect(duplicate.closest('details')).toHaveTextContent(draft!.signal_weighting[0]!.reason)
-    // Below-watch and context-only signals the AI did not rely on start folded away.
+    const visits = screen.getByText('Visits per week', { selector: '.signal-name' }).closest('summary')!
+    expect(visits).toHaveTextContent('Higher than 2 of 3 other in-home cases · median 7 a week')
+    // Signals the AI did not rely on start folded away; no cutoff is ever shown.
     expect(screen.queryByText('Prior claims, 12 months')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show 6 quieter signals' }))
     expect(screen.getByText('Prior claims, 12 months').closest('summary')).toHaveTextContent(
-      'Context only',
+      'Discounted',
     )
+    expect(document.body).not.toHaveTextContent(/checklist|Watch|Elevated/i)
   })
 
   it('opens a citation beside the case and labels public guidance as not evidence', async () => {
@@ -454,9 +467,11 @@ describe('QuickReview', () => {
     )
 
     // The signal the AI's case against closing rests on is marked as cited.
-    const tile = await screen.findByTitle(citationId)
-    expect(tile).toHaveTextContent('Duplicate billingNoNot set · cited')
-    expect(screen.getByTitle('E:C9004:amount_vs_peer_avg_pct')).toHaveTextContent('7% below')
+    const tile = await screen.findByTitle(new RegExp(`^${citationId} · `))
+    expect(tile).toHaveTextContent('Duplicate billingNoNot weighed · cited')
+    // Each tile says where its value sits among same-setting cases, never a cutoff.
+    expect(tile).toHaveAttribute('title', expect.stringMatching(/Set on \d+ of \d+/))
+    expect(screen.getByTitle(/^E:C9004:amount_vs_peer_avg_pct/)).toHaveTextContent('7% below')
     fireEvent.click(tile)
 
     const panel = screen.getByRole('complementary', { name: `Source ${citationId}` })
@@ -556,13 +571,16 @@ describe('QuickReview', () => {
     )
 
     const reason = await screen.findByRole('textbox', { name: 'Closure reason' })
-    const checked = 'Checked the supplied values: no flag set and no signal at Watch or above.'
-    const agree = 'The AI and the rule checklist both rate it Low, with no safety hold.'
-    fireEvent.click(screen.getByRole('button', { name: checked }))
-    fireEvent.click(screen.getByRole('button', { name: agree }))
-    expect(reason).toHaveValue(`${checked} ${agree}`)
+    const suggestions = within(screen.getByRole('group', { name: 'Suggested reasons' }))
+    // The first suggestion names this case's own values and where they sit in its setting.
+    const checked = suggestions.getByRole('button', { name: /^Checked / })
+    expect(checked).toHaveTextContent(/cases\)/)
+    const flags = 'No duplicate or overlap flag is set, and there is no safety hold.'
+    fireEvent.click(checked)
+    fireEvent.click(suggestions.getByRole('button', { name: flags }))
+    expect(reason).toHaveValue(`${checked.textContent} ${flags}`)
     // A picked reason is not added twice, and the box stays editable.
-    expect(screen.getByRole('button', { name: checked })).toBeDisabled()
+    expect(checked).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Confirm: no further SIU work' })).toBeEnabled()
   })
 

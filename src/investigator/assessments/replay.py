@@ -12,11 +12,13 @@ from pydantic import ValidationError
 from investigator.assessments.build import DRAFT_SCHEMA_VERSION
 from investigator.assessments.playbook import PLAYBOOK_VERSION
 from investigator.assessments.prompt import PROMPT_VERSION
+from investigator.assessments.signal_guide import GUIDE_PROMPT_VERSION
 from investigator.assessments.store import AssessmentStore
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.assessments import AssessmentBatchInfo, AssessmentKind, BatchProvenance
 from investigator.contracts.citations import CitationKind, CitationRef
 from investigator.contracts.common import ContractModel
+from investigator.contracts.signal_guide import SignalGuide
 from investigator.knowledge.bundle import CorpusFingerprint
 from investigator.referrals.models import ReferralBatch
 
@@ -28,8 +30,10 @@ REGENERATE_HINT = (
 
 
 class ReplayFile(ContractModel):
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     batch: AssessmentBatchInfo
+    signal_guide: SignalGuide
+    """The guide every draft in the batch read before it was written."""
     records: list[AssessmentRecord]
 
 
@@ -39,9 +43,13 @@ class ReplayError(ValueError):
         self.issues = issues
 
 
-def write_replay(path: Path, info: AssessmentBatchInfo, records: list[AssessmentRecord]) -> Path:
+def write_replay(
+    path: Path, info: AssessmentBatchInfo, records: list[AssessmentRecord], guide: SignalGuide
+) -> Path:
     replay = ReplayFile(
-        batch=info.model_copy(update={"provenance": BatchProvenance.REPLAY}), records=records
+        batch=info.model_copy(update={"provenance": BatchProvenance.REPLAY}),
+        signal_guide=guide,
+        records=records,
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(replay.model_dump_json(indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -101,6 +109,10 @@ def check_replay(
         ]
         if stale:
             issues.append(f"the replay is out of date: {', '.join(stale)} changed")
+        if v.signal_guide_id != replay.signal_guide.guide_id:
+            issues.append("a draft was made with a different signal guide than the replay's")
+    if replay.signal_guide.prompt_version != GUIDE_PROMPT_VERSION:
+        issues.append("the replay is out of date: signal guide prompt changed")
     for record in replay.records:
         issues += _unresolved(record, referrals)
     return issues
@@ -117,7 +129,12 @@ def load_replay(
     issues = check_replay(replay, referrals, corpus)
     if issues:
         raise ReplayError([*issues, REGENERATE_HINT])
-    store.save_batch(replay.batch, replay.records, referral_fingerprint=referrals.fingerprint)
+    store.save_batch(
+        replay.batch,
+        replay.records,
+        referral_fingerprint=referrals.fingerprint,
+        guide=replay.signal_guide,
+    )
     return replay.batch
 
 

@@ -16,7 +16,7 @@ from investigator.assessments.prompt import (
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.conversation import ChatMessage, MessageRole
 
-CHAT_PROMPT_VERSION = "2026-12-10.6"
+CHAT_PROMPT_VERSION = "2026-12-11.2"
 # Four completed exchanges keep context without resending the whole thread.
 RECENT_EXCHANGES = 4
 
@@ -25,9 +25,11 @@ You help an insurance special investigations unit investigator discuss one flagg
 care case. You explain and reason; the investigator decides. You cannot change the case status,
 record a decision, draft documents, or read any other case.
 
-Inputs: the SAVED ASSESSMENT the investigator is looking at (one exact version), recent
-conversation turns, documents attached this turn, and the question. Use tools to read the case
-evidence, sources, uploaded document pages, public guidance and playbook checks.
+Inputs: the SAVED ASSESSMENT the investigator is looking at (one exact version, with its
+concern threads), recent conversation turns, documents attached this turn, and the question. Use
+tools to read the case evidence (with where each value sits among same-setting cases and the
+batch's signal guide), sources, uploaded document pages, public guidance and playbook checks.
+There are no fixed cutoffs: explain a signal by its value, its care setting and its position.
 
 Rules:
 - If asked why the assessment made its call, explain that saved version from its own reasons
@@ -70,7 +72,6 @@ def chat_input(
         "triage_call": record.summary.triage_call,
         "confidence": record.summary.confidence,
         "takeaway": record.summary.takeaway,
-        "rule_baseline": record.rule_comparison.model_dump(mode="json"),
         "holds": [hold.message for hold in record.holds],
         "draft": record.draft.model_dump(mode="json") if record.draft else None,
         "steps": [step.model_dump(mode="json") for step in record.steps],

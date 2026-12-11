@@ -1,10 +1,11 @@
 """Retrieve public guidance before the model judges a case. Queries are generic words built from
-which signals are notable, so no case ID, claim number or value ever leaves the app."""
+which signals stand out, so no case ID, claim number or value ever leaves the app."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from investigator.assessments.signal_context import BatchSignals
 from investigator.contracts.assessment_detail import GuidanceRetrieval
 from investigator.contracts.common import KnownReasonCode, SourceStatus
 from investigator.contracts.knowledge import (
@@ -83,31 +84,38 @@ _QUIET = SignalQueries(
 )
 
 
-def notable_signals(case: CaseBaseline) -> list[ReferralField]:
-    """Set flags and scored numbers at Watch or above, strongest first: the first integrity
-    flag, then elevated numbers, then a second integrity flag, then Watch and shared contact."""
-    markers = {marker.field: marker for marker in case.baseline.markers}
-    ranked: list[tuple[int, int, ReferralField]] = []
+def notable_signals(case: CaseBaseline, signals: BatchSignals) -> list[ReferralField]:
+    """What to look up, strongest first: the first set integrity flag, the numbers that sit
+    highest among same-setting cases, a second integrity flag, then the shared-contact flag.
+    This only chooses guidance to retrieve; the AI judges what any value means."""
+    ranked: list[tuple[int, float, int, ReferralField]] = []
     integrity_seen = False
     for order, name in enumerate(SIGNAL_QUERIES):
-        marker = markers.get(name)
         if name in BILLING_INTEGRITY_FLAGS and case.referral.flag(name) is True:
-            rank = 2 if integrity_seen else 0
+            ranked.append((2 if integrity_seen else 0, 0.0, order, name))
             integrity_seen = True
-        elif marker is not None and marker.elevated:
-            rank = 1
-        elif (marker is not None and marker.at_least_watch) or (
-            marker is None and case.referral.flag(name) is True
-        ):
-            rank = 3
-        else:
             continue
-        ranked.append((rank, order, name))
-    return [name for _, _, name in sorted(ranked)]
+        if case.referral.flag(name) is True:
+            ranked.append((3, 0.0, order, name))
+            continue
+        context = signals.context(case.referral, name)
+        if context is None or context.kind != "number" or context.compared_cases < 2:
+            continue
+        # Share of other same-setting cases with a lower value: 1.0 is the highest in the setting.
+        share = (context.cases_lower or 0) / (context.compared_cases - 1)
+        if share >= _HIGH_SHARE:
+            ranked.append((1, -share, order, name))
+    return [name for *_, name in sorted(ranked)]
 
 
-def search_request(case: CaseBaseline) -> KnowledgeSearchRequest:
-    pairs = [SIGNAL_QUERIES[name] for name in notable_signals(case)][:MAX_SIGNALS] or [_QUIET]
+# A number is worth a lookup when at least three quarters of same-setting cases sit below it.
+_HIGH_SHARE = 0.75
+
+
+def search_request(case: CaseBaseline, signals: BatchSignals) -> KnowledgeSearchRequest:
+    pairs = [SIGNAL_QUERIES[name] for name in notable_signals(case, signals)][:MAX_SIGNALS] or [
+        _QUIET
+    ]
     # The strongest signal asks about a concern and a legitimate alternative; the next two
     # add their concern, which keeps the request within four generic queries.
     queries = [pairs[0].concern, pairs[0].alternative, *(pair.concern for pair in pairs[1:])]
@@ -119,8 +127,10 @@ def search_request(case: CaseBaseline) -> KnowledgeSearchRequest:
     )
 
 
-def retrieve_guidance(case: CaseBaseline, reader: KnowledgeReader | None) -> GuidanceRetrieval:
-    request = search_request(case)
+def retrieve_guidance(
+    case: CaseBaseline, reader: KnowledgeReader | None, signals: BatchSignals
+) -> GuidanceRetrieval:
+    request = search_request(case, signals)
     if reader is None:
         return GuidanceRetrieval(
             status=SourceStatus.UNAVAILABLE,

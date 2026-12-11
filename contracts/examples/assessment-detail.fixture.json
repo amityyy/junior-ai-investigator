@@ -15,8 +15,25 @@
         ],
         "text": "A duplicate flag alongside heavy visits."
       },
-      "confidence": "medium",
-      "confidence_reason": "The signals point the same way, but no service records are connected.",
+      "concern_threads": [
+        {
+          "deciding_record": "Original and corrected service lines with payment history",
+          "evidence_ids": [
+            "E:C9002:duplicate_service_billed",
+            "E:C9002:weekly_visit_frequency"
+          ],
+          "innocent_explanation": "A corrected resubmission replaced the original line.",
+          "reading": "A duplicate flag alongside heavy visits points to billed lines to check.",
+          "signals": [
+            "duplicate_service_billed",
+            "weekly_visit_frequency"
+          ],
+          "strength": "strong",
+          "title": "Possible repeat billing"
+        }
+      ],
+      "confidence": "low",
+      "confidence_reason": "FIXTURE: a value the call needs is missing.",
       "findings": [
         {
           "evidence_ids": [
@@ -374,7 +391,7 @@
           "label": "Weekly visit frequency: 10"
         }
       ],
-      "confidence": "medium",
+      "confidence": "low",
       "fallback_reason": null,
       "first_step": "Compare the original and corrected service lines with payment history.",
       "ref": {
@@ -395,7 +412,8 @@
       "knowledge_corpus_sha256": null,
       "playbook_version": "2026-12-09.1",
       "prompt_version": "2026-12-09.1",
-      "referral_fingerprint": "82e19f5de5a491d73a7e9070eb3dd1d350d9cc790e7f7edf3bc143852d3b36fc"
+      "referral_fingerprint": "82e19f5de5a491d73a7e9070eb3dd1d350d9cc790e7f7edf3bc143852d3b36fc",
+      "signal_guide_id": null
     }
   },
   "batch": {

@@ -12,6 +12,7 @@ from investigator.contracts.assessments import AssessmentBatchInfo, AssessmentSu
 from investigator.contracts.citations import CitationId, CitationKind, CitationRef
 from investigator.contracts.common import CaseId, ContractModel, SourceAvailability
 from investigator.contracts.runtime import LiveAIStatus
+from investigator.contracts.signal_guide import SignalContext
 
 ShortText = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
@@ -32,11 +33,12 @@ class ReviewStatus(StrEnum):
 
 
 class HoldCode(StrEnum):
-    """Safety limits that keep a case out of Quick review whatever the AI says."""
+    """Safety limits that keep a case out of Quick review whatever the AI says. Each rests on a
+    fact in the referral file, never on a cutoff."""
 
     SHARED_CLAIM_NUMBER = "shared_claim_number"
     MISSING_REQUIRED_INPUT = "missing_required_input"
-    AI_RULES_DISAGREEMENT = "ai_rules_disagreement"
+    LOW_CALL_WITH_BILLING_FLAG = "low_call_with_billing_flag"
 
 
 class CaseHold(ContractModel):
@@ -54,42 +56,36 @@ class EvidenceValueStatus(StrEnum):
 Supplied = str | int | float | bool | None
 
 
-class ChecklistLevel(StrEnum):
-    """How the rule checklist reads one signal. A set integrity or shared-contact flag counts
-    like an elevated number: either alone makes the checklist at least Moderate."""
+class SignalUse(StrEnum):
+    """How the current AI assessment used one signal. ``not_weighed`` means the draft did not
+    weigh it (or the assessment is a rules-only fallback)."""
 
-    ELEVATED = "elevated"
-    WATCH = "watch"
-    NORMAL = "normal"
-    CONTEXT_ONLY = "context_only"
-    UNKNOWN = "unknown"
+    DRIVES_CALL = "drives_call"
+    SUPPORTS = "supports"
+    DISCOUNTED = "discounted"
+    NOT_WEIGHED = "not_weighed"
 
 
 class CaseSignal(ContractModel):
-    """One screening signal with its supplied value and the checklist's reading. The same ten
-    signals, in the same order, on every case, so cases can be compared side by side."""
+    """One screening signal with its supplied value, where it sits among same-setting cases, and
+    how the AI used it. The same ten signals, in the same order, on every case, so cases can be
+    compared side by side."""
 
     field: ShortText
     label: ShortText
     value: Supplied
     value_status: EvidenceValueStatus
-    level: ChecklistLevel
-    watch_at: float | None
-    elevated_at: float | None
-    """This care setting's cutoffs for a scored number; None for flags and context."""
+    context: SignalContext | None
+    """None when the value is missing or invalid."""
+    ai_use: SignalUse
     citation_id: CitationId
 
     @model_validator(mode="after")
     def _value_matches_status(self) -> Self:
         if self.value_status is EvidenceValueStatus.MISSING and self.value is not None:
             raise ValueError("a missing value must be null, never a placeholder such as 0")
-        if self.value_status is not EvidenceValueStatus.PRESENT and self.level not in (
-            ChecklistLevel.UNKNOWN,
-            ChecklistLevel.CONTEXT_ONLY,
-        ):
-            raise ValueError("the checklist cannot score a missing or invalid value")
-        if (self.watch_at is None) != (self.elevated_at is None):
-            raise ValueError("a scored signal has both cutoffs")
+        if self.value_status is not EvidenceValueStatus.PRESENT and self.context is not None:
+            raise ValueError("a missing or invalid value has no position among other cases")
         return self
 
 
@@ -101,6 +97,7 @@ class QueueItem(ContractModel):
     lane: Lane
     review_status: ReviewStatus
     rule_baseline_risk: RiskLevel
+    """A simple counting rule's band, kept for evaluation; it never sets the lane."""
     assessment: AssessmentSummary
     holds: list[CaseHold] = Field(default_factory=list, max_length=10)
     signals: list[CaseSignal] = Field(max_length=16)
@@ -168,6 +165,7 @@ class CaseDetail(ContractModel):
     lane: Lane
     review_status: ReviewStatus
     rule_baseline_risk: RiskLevel
+    """A simple counting rule's band, kept for evaluation; it never sets the lane."""
     current_assessment: AssessmentSummary
     holds: list[CaseHold] = Field(default_factory=list, max_length=10)
     signals: list[CaseSignal] = Field(max_length=16)

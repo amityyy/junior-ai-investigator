@@ -11,17 +11,20 @@ from investigator.assessments.reader import (
     CaseNotFoundError,
     CitationNotFoundError,
 )
+from investigator.assessments.signal_context import BatchSignals
+from investigator.assessments.signal_rows import case_signals
 from investigator.assessments.store import AssessmentStore, StoredBatch
 from investigator.assessments.triage import guidance_source
 from investigator.contracts.assessment_detail import (
     AssessmentDetail,
     AssessmentRecord,
     CitationResolution,
+    SignalWeight,
+    ThreadStrength,
 )
-from investigator.contracts.assessments import AssessmentKind, RiskLevel
+from investigator.contracts.assessments import RiskLevel
 from investigator.contracts.cases import (
     CaseDetail,
-    ChecklistLevel,
     Lane,
     LaneCount,
     QueueItem,
@@ -51,7 +54,6 @@ from investigator.referrals import (
     ReferralReader,
     evidence_items,
 )
-from investigator.rules.signals import case_signals
 from investigator.sources.registry import (
     INVESTIGATOR_UPLOAD_SOURCE_ID,
     SourceRegistry,
@@ -61,10 +63,11 @@ from investigator.sources.registry import (
 SOURCE_ID = "assessment_batch"
 STALE_BATCH = "stale_batch"
 
-# Most urgent first. Within a risk level, AI-vs-rules disagreements come first (the design's
-# "look first where they disagree"), then cases where the checklist flags more signals, so the
-# fullest patterns lead. Confidence is not used: it barely separates cases (see the report).
+# Most urgent first. Within a risk level, the case with the stronger concern thread leads, then
+# the one whose call rests on more signals, so the fullest patterns come first. Confidence is not
+# used: it barely separates cases (see the report). Every ordering input is the AI's own reading.
 _RISK_ORDER = {RiskLevel.HIGH: 0, RiskLevel.MODERATE: 1, RiskLevel.UNCERTAIN: 2, RiskLevel.LOW: 3}
+_THREAD_ORDER = {ThreadStrength.STRONG: 0, ThreadStrength.MODERATE: 1, ThreadStrength.WEAK: 2}
 
 
 class SnapshotAssessmentReader:
@@ -103,17 +106,19 @@ class SnapshotAssessmentReader:
 
     def get_queue(self, live_ai: LiveAIStatus) -> QueueResponse:
         stored, referrals = self._current()
-        records = self._store.current_records(stored.info.batch_id)
+        records = {
+            r.summary.ref.case_id: r for r in self._store.current_records(stored.info.batch_id)
+        }
+        signals = BatchSignals(referrals)
         items = sorted(
             (
-                self._queue_item(record, referrals.get(record.summary.ref.case_id))
-                for record in records
+                self._queue_item(record, referrals.get(case_id), signals)
+                for case_id, record in records.items()
             ),
             key=lambda item: (
                 _RISK_ORDER[item.assessment.risk_level],
-                not _disagrees_with_rules(item),
-                -_flagged(item, ChecklistLevel.ELEVATED),
-                -_flagged(item, ChecklistLevel.WATCH),
+                _strongest_thread(records[item.case_id]),
+                -_relied_on(records[item.case_id]),
                 item.case_id,
             ),
         )
@@ -140,7 +145,7 @@ class SnapshotAssessmentReader:
             rule_baseline_risk=record.rule_comparison.baseline_risk,
             current_assessment=record.summary,
             holds=record.holds,
-            signals=case_signals(referral),
+            signals=case_signals(referral, record, BatchSignals(referrals)),
             evidence=evidence_items(referral),
             sources=self._sources(case_id, record),
             batch=stored.info,
@@ -207,7 +212,9 @@ class SnapshotAssessmentReader:
             raise CaseNotFoundError(case_id)
         return records[-1]
 
-    def _queue_item(self, record: AssessmentRecord, referral: Referral) -> QueueItem:
+    def _queue_item(
+        self, record: AssessmentRecord, referral: Referral, signals: BatchSignals
+    ) -> QueueItem:
         return QueueItem(
             case_id=referral.case_id,
             care_type=_care_type(referral),
@@ -217,7 +224,7 @@ class SnapshotAssessmentReader:
             rule_baseline_risk=record.rule_comparison.baseline_risk,
             assessment=record.summary,
             holds=record.holds,
-            signals=case_signals(referral),
+            signals=case_signals(referral, record, signals),
         )
 
     def _sources(self, case_id: str, record: AssessmentRecord) -> list[SourceAvailability]:
@@ -260,16 +267,14 @@ def _unavailable(reason: str) -> AssessmentBatchRead:
     )
 
 
-def _flagged(item: QueueItem, level: ChecklistLevel) -> int:
-    return sum(signal.level is level for signal in item.signals)
+def _strongest_thread(record: AssessmentRecord) -> int:
+    threads = record.draft.concern_threads if record.draft else []
+    return min((_THREAD_ORDER[t.strength] for t in threads), default=len(_THREAD_ORDER))
 
 
-def _disagrees_with_rules(item: QueueItem) -> bool:
-    # Matches the briefing: a rules-only fallback carries the rule band, so it never disagrees.
-    return (
-        item.assessment.ref.kind is AssessmentKind.AI_DRAFT
-        and item.assessment.risk_level is not item.rule_baseline_risk
-    )
+def _relied_on(record: AssessmentRecord) -> int:
+    weights = record.draft.signal_weighting if record.draft else []
+    return sum(w.weight is not SignalWeight.DISCOUNTED for w in weights)
 
 
 def _guidance_citation(passage: KnowledgePassage) -> CitationResolution:

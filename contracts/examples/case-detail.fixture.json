@@ -26,7 +26,7 @@
         "label": "CMS: Duplicate claims, description"
       }
     ],
-    "confidence": "medium",
+    "confidence": "low",
     "fallback_reason": null,
     "first_step": "FIXTURE: Verify why claim number LTC-9000001 appears on two referrals.",
     "ref": {
@@ -80,7 +80,9 @@
     {
       "code": "shared_claim_number",
       "message": "Claim number LTC-9000001 appears on C9002 and C9003. Check why before closing either one; each is assessed on its own data.",
-      "related_case_ids": ["C9003"]
+      "related_case_ids": [
+        "C9003"
+      ]
     },
     {
       "code": "missing_required_input",
@@ -97,16 +99,186 @@
   "review_status": "awaiting_evidence",
   "rule_baseline_risk": "uncertain",
   "signals": [
-    { "citation_id": "E:C9002:duplicate_service_billed", "elevated_at": null, "field": "duplicate_service_billed", "label": "Duplicate service billed", "level": "elevated", "value": true, "value_status": "present", "watch_at": null },
-    { "citation_id": "E:C9002:service_overlap_other_provider", "elevated_at": null, "field": "service_overlap_other_provider", "label": "Service overlap with another provider", "level": "normal", "value": false, "value_status": "present", "watch_at": null },
-    { "citation_id": "E:C9002:weekly_visit_frequency", "elevated_at": 10, "field": "weekly_visit_frequency", "label": "Weekly visit frequency", "level": "watch", "value": 9, "value_status": "present", "watch_at": 8 },
-    { "citation_id": "E:C9002:member_provider_distance_miles", "elevated_at": 60, "field": "member_provider_distance_miles", "label": "Member-provider distance (miles)", "level": "normal", "value": 18.0, "value_status": "present", "watch_at": 30 },
-    { "citation_id": "E:C9002:weekend_billing_ratio", "elevated_at": 0.4, "field": "weekend_billing_ratio", "label": "Weekend billing ratio", "level": "watch", "value": 0.32, "value_status": "present", "watch_at": 0.3 },
-    { "citation_id": "E:C9002:amount_vs_peer_avg_pct", "elevated_at": 50, "field": "amount_vs_peer_avg_pct", "label": "Billing vs. peer average", "level": "unknown", "value": null, "value_status": "missing", "watch_at": 25 },
-    { "citation_id": "E:C9002:round_dollar_billing_ratio", "elevated_at": 0.5, "field": "round_dollar_billing_ratio", "label": "Round-dollar billing ratio", "level": "normal", "value": 0.2, "value_status": "present", "watch_at": 0.3 },
-    { "citation_id": "E:C9002:shared_contact_with_provider", "elevated_at": null, "field": "shared_contact_with_provider", "label": "Shared contact with provider", "level": "normal", "value": false, "value_status": "present", "watch_at": null },
-    { "citation_id": "E:C9002:recent_policy_change_flag", "elevated_at": null, "field": "recent_policy_change_flag", "label": "Recent policy change", "level": "context_only", "value": false, "value_status": "present", "watch_at": null },
-    { "citation_id": "E:C9002:prior_claims_last_12mo", "elevated_at": null, "field": "prior_claims_last_12mo", "label": "Prior claims in last 12 months", "level": "context_only", "value": 2, "value_status": "present", "watch_at": null }
+    {
+      "ai_use": "drives_call",
+      "citation_id": "E:C9002:duplicate_service_billed",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": null,
+        "cases_lower": null,
+        "compared_cases": 4,
+        "kind": "flag",
+        "lower_quartile": null,
+        "median": null,
+        "set_cases": 2,
+        "upper_quartile": null
+      },
+      "field": "duplicate_service_billed",
+      "label": "Duplicate service billed",
+      "value": true,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "not_weighed",
+      "citation_id": "E:C9002:service_overlap_other_provider",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": null,
+        "cases_lower": null,
+        "compared_cases": 4,
+        "kind": "flag",
+        "lower_quartile": null,
+        "median": null,
+        "set_cases": 1,
+        "upper_quartile": null
+      },
+      "field": "service_overlap_other_provider",
+      "label": "Service overlap with another provider",
+      "value": false,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "supports",
+      "citation_id": "E:C9002:weekly_visit_frequency",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": 1,
+        "cases_lower": 2,
+        "compared_cases": 4,
+        "kind": "number",
+        "lower_quartile": 4.5,
+        "median": 7.0,
+        "set_cases": null,
+        "upper_quartile": 10.25
+      },
+      "field": "weekly_visit_frequency",
+      "label": "Weekly visit frequency",
+      "value": 9,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "not_weighed",
+      "citation_id": "E:C9002:member_provider_distance_miles",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": 1,
+        "cases_lower": 2,
+        "compared_cases": 4,
+        "kind": "number",
+        "lower_quartile": 11.0,
+        "median": 15.0,
+        "set_cases": null,
+        "upper_quartile": 31.0
+      },
+      "field": "member_provider_distance_miles",
+      "label": "Member-provider distance (miles)",
+      "value": 18.0,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "supports",
+      "citation_id": "E:C9002:weekend_billing_ratio",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": 1,
+        "cases_lower": 2,
+        "compared_cases": 4,
+        "kind": "number",
+        "lower_quartile": 0.09,
+        "median": 0.21,
+        "set_cases": null,
+        "upper_quartile": 0.35
+      },
+      "field": "weekend_billing_ratio",
+      "label": "Weekend billing ratio",
+      "value": 0.32,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "not_weighed",
+      "citation_id": "E:C9002:amount_vs_peer_avg_pct",
+      "context": null,
+      "field": "amount_vs_peer_avg_pct",
+      "label": "Billing vs. peer average",
+      "value": null,
+      "value_status": "missing"
+    },
+    {
+      "ai_use": "not_weighed",
+      "citation_id": "E:C9002:round_dollar_billing_ratio",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": 1,
+        "cases_lower": 2,
+        "compared_cases": 4,
+        "kind": "number",
+        "lower_quartile": 0.11,
+        "median": 0.16,
+        "set_cases": null,
+        "upper_quartile": 0.29
+      },
+      "field": "round_dollar_billing_ratio",
+      "label": "Round-dollar billing ratio",
+      "value": 0.2,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "not_weighed",
+      "citation_id": "E:C9002:shared_contact_with_provider",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": null,
+        "cases_lower": null,
+        "compared_cases": 4,
+        "kind": "flag",
+        "lower_quartile": null,
+        "median": null,
+        "set_cases": 1,
+        "upper_quartile": null
+      },
+      "field": "shared_contact_with_provider",
+      "label": "Shared contact with provider",
+      "value": false,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "discounted",
+      "citation_id": "E:C9002:recent_policy_change_flag",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": null,
+        "cases_lower": null,
+        "compared_cases": 4,
+        "kind": "flag",
+        "lower_quartile": null,
+        "median": null,
+        "set_cases": 2,
+        "upper_quartile": null
+      },
+      "field": "recent_policy_change_flag",
+      "label": "Recent policy change",
+      "value": false,
+      "value_status": "present"
+    },
+    {
+      "ai_use": "discounted",
+      "citation_id": "E:C9002:prior_claims_last_12mo",
+      "context": {
+        "care_setting": "in_home",
+        "cases_higher": 2,
+        "cases_lower": 1,
+        "compared_cases": 4,
+        "kind": "number",
+        "lower_quartile": 1.75,
+        "median": 3.0,
+        "set_cases": null,
+        "upper_quartile": 4.5
+      },
+      "field": "prior_claims_last_12mo",
+      "label": "Prior claims in last 12 months",
+      "value": 2,
+      "value_status": "present"
+    }
   ],
   "sources": [
     {

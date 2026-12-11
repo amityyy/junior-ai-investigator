@@ -21,7 +21,8 @@ describe('computeBriefing', () => {
       awaiting_evidence: 1,
       no_further_siu_work: 1,
     })
-    expect(briefing.disagreements).toEqual(['C9002'])
+    // C9002's call was made with low confidence, so it is read before its call is trusted.
+    expect(briefing.judgment).toEqual(['C9002'])
     const shared = briefing.dataProblems.filter((problem) => problem.message.includes('Claim'))
     expect(shared.map((problem) => problem.caseIds)).toEqual([['C9002', 'C9003']])
   })
@@ -34,7 +35,8 @@ describe('routing', () => {
       { view: 'quick-review' as const },
       { view: 'case' as const, caseId: 'C9002', tab: 'overview' as const },
       { view: 'case' as const, caseId: 'C9002', tab: 'decision' as const },
-      { view: 'queue' as const, filter: { lane: 'verify_next' as const, disagreements: true } },
+      { view: 'queue' as const, filter: { lane: 'verify_next' as const, judgment: true } },
+      { view: 'signal-guide' as const },
     ]) {
       expect(parseRoute(routeHref(route))).toEqual(route)
     }

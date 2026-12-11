@@ -25,6 +25,7 @@ from investigator.assessments.reader import (
     CaseNotFoundError,
 )
 from investigator.assessments.retrieval import retrieve_guidance
+from investigator.assessments.signal_context import BatchSignals
 from investigator.assessments.snapshot import case_sources
 from investigator.assessments.store import AssessmentStore, AssessmentVersionConflict, StoredBatch
 from investigator.assessments.validation import DraftRejectedError, check_draft
@@ -42,6 +43,7 @@ from investigator.contracts.conversation import (
 )
 from investigator.contracts.documents import DocumentPage
 from investigator.contracts.runtime import LiveAIStatus
+from investigator.contracts.signal_guide import SignalGuide
 from investigator.conversation.model import ChatModel
 from investigator.conversation.prompt import CHAT_INSTRUCTIONS, chat_input, with_reply_feedback
 from investigator.conversation.review_context import review_brief
@@ -152,9 +154,11 @@ class ConversationService:
         started = time.perf_counter()
         attempt = 0
         turn_items = input_items
+        signals = BatchSignals(referrals)
+        guide = self._assessments.signal_guide(stored.info.batch_id)
         for attempt in range(1, MAX_ATTEMPTS + 1):
             tools = ToolBox(
-                pack=build_pack(case, tuple(sources)),
+                pack=build_pack(case, tuple(sources), signals=signals, guide=guide),
                 sources=sources,
                 documents=self._documents,
                 knowledge=self._knowledge,
@@ -233,9 +237,14 @@ class ConversationService:
             raise LiveAIUnavailableError
         started = time.perf_counter()
         case = evaluate_case(referrals, case_id)
-        guidance = retrieve_guidance(case, self._knowledge)
+        signals = BatchSignals(referrals)
+        # The batch's guide, so a reassessment reads the signals the same way the batch did.
+        guide = self._assessments.signal_guide(stored.info.batch_id)
+        guidance = retrieve_guidance(case, self._knowledge, signals)
         sources = case_sources(self._registry, self._documents, case_id, current)
-        pack = build_pack(case, tuple(sources), self._uploaded_pages(case_id))
+        pack = build_pack(
+            case, tuple(sources), self._uploaded_pages(case_id), signals=signals, guide=guide
+        )
         previous = (
             f"\nPrevious version v{current.summary.ref.version}: risk "
             f"{current.summary.risk_level.value}; takeaway: {current.summary.takeaway}\n"
@@ -281,7 +290,7 @@ class ConversationService:
                 guidance,
                 draft,
                 model=self._assessment_model.name,
-                versions=self._versions(referrals),
+                versions=self._versions(referrals, guide),
                 generated_at=self._clock(),
                 version=current.summary.ref.version + 1,
             )
@@ -351,7 +360,7 @@ class ConversationService:
                     pages.append(page)
         return tuple(pages[-MAX_DOCUMENT_PAGES:])
 
-    def _versions(self, referrals: ReferralBatch) -> AssessmentVersions:
+    def _versions(self, referrals: ReferralBatch, guide: SignalGuide | None) -> AssessmentVersions:
         return AssessmentVersions(
             # Marked so a reassessment is never mistaken for a replayable batch draft.
             prompt_version=f"{PROMPT_VERSION}+reassess",
@@ -360,6 +369,7 @@ class ConversationService:
             referral_fingerprint=referrals.fingerprint,
             knowledge_bundle_version=self._corpus.bundle_version if self._corpus else None,
             knowledge_corpus_sha256=self._corpus.corpus_sha256 if self._corpus else None,
+            signal_guide_id=guide.guide_id if guide else None,
         )
 
     def _save_turn(

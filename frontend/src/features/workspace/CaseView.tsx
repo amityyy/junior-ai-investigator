@@ -18,7 +18,6 @@ import { CitationPanel } from './CitationPanel'
 import { documentPageCitation } from './citations'
 import { ErrorNotice } from './ErrorNotice'
 import {
-  aiDisagreesWithRules,
   CALL_MEANING,
   callLabel,
   claimAmountCents,
@@ -30,6 +29,7 @@ import {
   reasonText,
   RISK_LABELS,
   STATUS_LABELS,
+  strongestThread,
   SUGGESTED_STATUS,
 } from './labels'
 import { RecordsRequestEditor } from './RecordsRequestEditor'
@@ -472,14 +472,9 @@ function CaseBody({
   const current = review !== null && review.current_assessment_id === assessmentId
   const status = review?.review_status ?? detail.review_status
   const versions = historyResource.status === 'ready' ? historyResource.data.versions : [summary]
-  const disagree = aiDisagreesWithRules({
-    assessment: summary,
-    rule_baseline_risk: detail.rule_baseline_risk,
-    holds: detail.holds,
-  })
+  const strongest = strongestThread(assessment)
   const action = assessment.draft?.recommended_action.action_type
-  // The disagreement hold is explained by the cross-check line, so only other holds are listed.
-  const holds = detail.holds.filter((hold) => hold.code !== 'ai_rules_disagreement')
+  const holds = detail.holds
   const amountCents = claimAmountCents(
     detail.evidence.find((item) => item.citation.citation_id.endsWith(':claim_amount_usd')),
   )
@@ -552,11 +547,11 @@ function CaseBody({
               {summary.confidence} triage confidence
             </span>
           )}
-          <span className={`crosscheck ${disagree ? 'crosscheck-differs' : ''}`}>
-            {disagree
-              ? `Rule checklist says ${RISK_LABELS[detail.rule_baseline_risk]}`
-              : 'Rule checklist: same band'}
-          </span>
+          {strongest && (
+            <span className={`crosscheck thread-${strongest.strength}`}>
+              Strongest concern: {strongest.title} ({strongest.strength})
+            </span>
+          )}
         </div>
         {/* A held case's first step is the hold itself, which the holds box below already says. */}
         {summary.first_step && !holds.some((hold) => hold.message === summary.first_step) && (

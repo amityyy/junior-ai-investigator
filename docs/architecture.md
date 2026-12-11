@@ -54,21 +54,21 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 | `src/investigator/api/routes/` | One module per feature with `router = APIRouter()`; mounted under `/api` automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/cli/commands/` | One module per command with `register(subparsers)`; discovered automatically | PR #1; each PR adds a module | Implemented |
 | `src/investigator/storage/` | SQLite connection and the checksummed migration runner | PR #1 | Implemented |
-| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0501` assessments, `0601` human review, `0602` finding verdicts, `0701` case conversation, `0702` chat citation snapshots) |
-| `src/investigator/assessments/` | Evidence pack, guidance retrieval, prompt, model adapter, draft checks, rules-only fallback, batch triage, run events (`events.py`), SQLite snapshots, replay, golden grading and the snapshot reader the API serves ([ADR 0009](adr/0009-checked-assessment-batch-and-replay.md)) | PR #1, PR #5 | Implemented |
+| `src/investigator/storage/migrations/` | One SQL file per schema change, in the [version range](../src/investigator/storage/migrations/README.md) of its PR | Each PR | Implemented (`0401` case documents, `0501` assessments, `0601` human review, `0602` finding verdicts, `0701` case conversation, `0702` chat citation snapshots, `0801` signal guides and notes) |
+| `src/investigator/assessments/` | Signal facts (`signal_context.py`), the AI-written signal guide and its checks (`signal_guide.py`, `guide_writer.py`, `guide_service.py`), evidence pack, guidance retrieval, prompt, model adapter, draft checks, rules-only fallback, batch triage, run events (`events.py`), SQLite snapshots, replay, golden grading, counterfactuals, the queue's signal rows (`signal_rows.py`) and the snapshot reader the API serves ([ADR 0009](adr/0009-checked-assessment-batch-and-replay.md), [ADR 0012](adr/0012-ai-signal-guide-and-concern-threads.md)) | PR #1, PR #5, follow-up | Implemented |
 | `src/investigator/referrals/` | `ReferralReader`, the CSV adapter, validation and the evidence pack | PR #2 | Implemented |
-| `src/investigator/rules/` | Cutoff table, rule baseline, the per-case signal readings shown in the queue and on the case page, safety limits and closure eligibility | PR #2 | Implemented |
+| `src/investigator/rules/` | The counting rule (prototype cutoff table and risk band, used only as the rules-only fallback and an evaluation baseline), safety limits and closure eligibility | PR #2 | Implemented |
 | `src/investigator/sources/` | The source registry: which sources exist and whether each is connected | PR #2 | Implemented |
 | `src/investigator/knowledge/` | `KnowledgeReader`, PostgreSQL DDL (`schema.sql`), bundle loader and fingerprint, hybrid search with rank fusion, query embedder protocol and OpenAI adapter, retrieval evaluation and calibration ([ADR 0008](adr/0008-knowledge-bundle-and-visible-degradation.md)) | PR #3 | Implemented |
 | `data/knowledge/` | Versioned public-guidance bundle: 8 federal sources, 35 passages, 10 signal and 5 scheme cards. `text-embedding-3-small` embeddings and keyword and cosine cutoffs calibrated on the tuning queries; `evaluation/` holds 37 tuning and held-out queries and the latest report | PR #3 | Implemented |
 | `src/investigator/documents/` | `DocumentStore`, the local adapter, upload validation, page extraction and case-scoped reads | PR #4 | Implemented |
-| `data/evaluation/golden_cases.json` | Expected ranges for the design plan's worked cases, graded by `evaluate-assessments`; `report.md` holds the latest results | PR #5 | Implemented |
+| `data/evaluation/golden_cases.json`, `counterfactuals.json` | Expected ranges for the design plan's worked cases, and input changes with the direction the call should move, graded by `evaluate-assessments`; `report.md` holds the latest results | PR #5, follow-up | Implemented |
 | `data/assessments/replay.json` | The replay of 50 validated AI drafts, loaded by `load-replay` | PR #5 | Committed (the assignment's data is synthetic) |
 | `src/investigator/review/` | Finding verdicts, notes, case decisions, Quick review lane moves and the records-request template in append-only SQLite records; stale-write and safety-limit checks at save time; the status overlay on queue and case reads ([ADR 0010](adr/0010-human-review-records-and-save-time-safety.md)) | PR #6 | Implemented |
 | `src/investigator/conversation/` | Case thread store, read-only tools, the bounded OpenAI tool loop, reply checks and versioned reassessment ([ADR 0011](adr/0011-checked-case-conversation-and-versioned-reassessment.md)) | PR #7 | Implemented |
 | `frontend/src/api/` | Typed `ApiClient` (runtime, queue, case, document, assessment, citation, chat and reassessment calls) and the generated `schema.gen.ts` (not committed) | PR #1, #4, #5, #7 | Implemented |
 | `frontend/src/test/` | Shared test helpers: contract examples and `stubApiClient` | PR #1, PR #4 | Implemented |
-| `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` and `workspace/` (briefing, queue, case shell with a conversation slot, citation panel, review forms, Quick review, records request) and `conversation/` (Ask this case, mounted in the case shell) implemented |
+| `frontend/src/features/` | One folder per UI feature ([ownership](../frontend/src/features/README.md)) | PR #1, #6, #7 | `runtime/` and `workspace/` (briefing, queue, case shell with a conversation slot, citation panel, review forms, Quick review, records request, signal guide) and `conversation/` (Ask this case, mounted in the case shell) implemented |
 | `tests/unit/`, `tests/api/` | Unit tests and HTTP tests through FastAPI's test client; `tests/unit/<feature>/` mirrors a feature package | Each PR | Implemented |
 | `tests/fixtures/` | Synthetic test inputs; case IDs in the `C9xxx` range. `referrals/edge_cases.csv` has one row per rule edge case; `knowledge/` holds a synthetic bundle with deterministic vectors | Each PR | Implemented |
 | `tests/builders.py` | Builders for synthetic referral rows, CSV bytes, PDFs and images | PR #2, PR #4 | Implemented |
@@ -77,23 +77,23 @@ Status is **Implemented** (on `main`) or **Planned** (the roadmap PR that adds i
 
 `data/sample_cases.csv`, the supplied 50-case file, is committed: the assignment states it is synthetic. `data/demo/` holds the SYNTHETIC walkthrough PDFs from `demo-documents`.
 
-## Referral intake and the rule baseline
+## Referral intake and the counting rule
 
 ```text
 Referral CSV ─ ReferralReader (CsvReferralReader) ─→ ReferralBatch
   ├─ evidence_items(referral) ─→ EvidenceItem list, one E:{case}:{field} citation per column
-  ├─ case_signals(referral) ─→ the ten screening signals, same order on every queue row and case
-  │                            (value, checklist level, this care setting's cutoffs, E citation)
+  ├─ BatchSignals(batch) ─→ facts: per care setting spread and flag rates, correlations,
+  │                         and each case's position (median, quartiles, cases lower/higher)
   └─ evaluate_batch(batch) ─→ BaselineReport
-        per case: RuleBaseline (risk band, Watch/elevated markers, reasons, citations)
+        per case: RuleBaseline (counting-rule band for the fallback and evaluation only)
                   safety_holds ─→ lane_for(risk, holds) ─→ check_closure(holds)
 ```
 
 - **Batch errors stop the load:** a missing, empty or non-UTF-8 file, missing, unknown or repeated headers, a missing or malformed case ID or claim number, or a repeated case ID. `ReferralBatchError` lists every problem at once.
 - **Cell errors stay on the case:** a blank cell is `missing` and a bad cell is `invalid` (its text is kept). Neither becomes 0. If a value the rules need is affected, the band is Uncertain and a `missing_required_input` hold is added.
 - **Repeated claim numbers** link the referrals without merging them. Each gets a `shared_claim_number` hold, worded for the whole group so every case and the briefing say the same thing.
-- **Rules read only supplied referral fields.** Guidance, documents and model output never feed the baseline. State, claim amount, prior claims and policy changes never change risk.
-- **`lane_for` is shared:** PR #5 calls it with the AI's risk level and adds `ai_rules_disagreement` (see [AI assessments](#ai-assessments)).
+- **Rules read only supplied referral fields.** Guidance, documents and model output never feed the counting rule, and the AI never sees it. State, claim amount, prior claims and policy changes never change its band.
+- **`lane_for` is shared:** triage calls it with the AI's risk level and adds `low_call_with_billing_flag` (see [AI assessments](#ai-assessments)).
 - **`check_closure` blocks "No further SIU work"** while a `shared_claim_number` or `missing_required_input` hold is open.
 - **`default_source_registry()`** lists the referral file as available, investigator uploads as `not_supplied`, and payments, policy and investigation history as `not_connected`. Public guidance is added per case with what that case's search returned.
 
@@ -117,22 +117,23 @@ GET .../documents/{doc}/pages/{n} → DocumentPage with citation D:{case}:{doc}:
 
 ```text
 assess (CLI, needs a key)                          API (no key)
+  once: BatchSignals.facts → model.guide → check_guide  GET /api/signal-guide (+ notes, SQLite 0801)
   per case: retrieve_guidance(generic terms)          SnapshotAssessmentReader
-         → build_pack (evidence, no risk band)          ← AssessmentStore (SQLite 0501)
+         → build_pack (values, positions, guide)        ← AssessmentStore (SQLite 0501)
          → model.draft (structured outputs)             ← load-replay (data/assessments/replay.json)
          → check_draft ─ fail ×2 → rules-only fallback
          → build_ai_record: holds, lane_for, labels, digest
   → AssessmentStore.save_batch (+ --export replay)
 ```
 
-- **Retrieve, then assess.** Guidance is searched before the model call, and goes in as a separate input from the case evidence. The model never sees the rule baseline's risk band.
-- **Code checks every draft.** It checks citation ownership, that every `K` was retrieved, that guidance never proves a case fact, the High and Low rules, the hold-blocked actions, invented numbers, the direction of the peer comparison, raw field names in place of words, that the triage call follows from the risk level and the best-fit hypothesis, and prohibited conclusions. A failed draft is retried once with the failed checks listed, then becomes a labeled rules-only fallback that is counted separately.
+- **Guide, retrieve, then assess.** The batch's signal guide is written and checked first; each case's guidance is searched before its model call. Case evidence, the guide and public guidance are separate inputs. The model never sees a cutoff, a checklist level or the counting rule's band.
+- **Code checks every draft.** It checks citation ownership, that every `K` was retrieved, that guidance never proves a case fact, the High and Low rules, that the risk level follows the strongest concern thread and every driver and set billing flag is in a thread, the hold-blocked actions, invented numbers, the direction of the peer comparison, raw field names in place of words, that the triage call follows from the risk level and the best-fit hypothesis, and prohibited conclusions. A failed draft is retried once with the failed checks listed, then becomes a labeled rules-only fallback that is counted separately.
 - **The output schema is built per case.** Citation and signal fields are enums of that case's real IDs, so the model cannot invent an ID; the code checks still run afterwards.
-- **Analysis before the call.** Strict output is written in schema order, so the schema puts signal weighting, findings, hypotheses and the case for and against before risk, triage call and confidence. The request sets a reasoning effort (GPT-5.4 models default to none).
+- **Analysis before the call.** Strict output is written in schema order, so the schema puts signal weighting, concern threads, findings, hypotheses and the case for and against before risk, triage call and confidence. The request sets a reasoning effort (GPT-5.4 models default to none).
 - **The app attaches what the model cannot.**
   - Source labels: a step is source-backed only with a validated `K`.
   - The required first steps for a shared claim number or an unknown input.
-  - The `ai_rules_disagreement` hold, and the final lane from `lane_for(ai_risk, holds)`.
+  - The `low_call_with_billing_flag` hold, and the final lane from `lane_for(ai_risk, holds)`.
 - **Saved, versioned, replayable.** Each record keeps its evidence snapshot, its retrieved passages, a digest, and every version fingerprint. The API refuses a batch whose referral fingerprint no longer matches the CSV.
 - **Citations resolve per case.** `E` comes from the referral, `D` from `DocumentService.read_excerpt`, and `K` from an assessment or saved chat reply on that case. Anything else is a 404.
 - **For later PRs:**

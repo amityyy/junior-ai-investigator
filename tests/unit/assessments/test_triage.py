@@ -4,15 +4,29 @@ import json
 
 import pytest
 
-from investigator.assessments.build import disagreement_hold
+from investigator.assessments.build import low_call_hold
+from investigator.assessments.guide_writer import GuideFailedError
 from investigator.assessments.model import FallbackReason, ModelCallError
-from investigator.contracts.assessment_detail import DraftSignalWeighting, SignalWeight, SourceLabel
+from investigator.contracts.assessment_detail import (
+    DraftConcernThread,
+    DraftSignalWeighting,
+    SignalWeight,
+    SourceLabel,
+    ThreadStrength,
+)
 from investigator.contracts.assessments import AssessmentKind, RiskLevel, TriageCall
 from investigator.contracts.cases import HoldCode, Lane
 from investigator.rules import BaselineReport, lane_for
 from tests.support import EventLog
 from tests.unit.assessments.conftest import make_triage
-from tests.unit.assessments.fakes import PASSAGE, FakeKnowledge, FakeModel, draft_for, model_error
+from tests.unit.assessments.fakes import (
+    PASSAGE,
+    FakeKnowledge,
+    FakeModel,
+    draft_for,
+    guide_draft,
+    model_error,
+)
 
 INVALID = draft_for("C9002", takeaway="Fraud occurred on this claim.")
 
@@ -27,17 +41,22 @@ def test_retrieves_guidance_first_and_keeps_it_separate_from_case_evidence(
 
     make_triage(model, knowledge).run(report, case_ids=["C9002"])
 
-    assert events == ["search", "model"]
+    # The batch's signal guide comes first, then each case's search, then its draft.
+    assert events == ["guide", "search", "model"]
     request = model.requests[0]
-    # Batch triage reads flags the same way reassessment and chat do.
-    assert "count them as one billing-integrity" in request.instructions
-    assert "This applies to those two flags only." in request.instructions
+    assert "There are no fixed cutoffs." in request.instructions
     evidence = json.loads(request.case_evidence)
     assert PASSAGE.citation_id in request.public_guidance
     assert PASSAGE.citation_id not in request.case_evidence
-    # The model never sees the rule baseline's risk band or its reasons.
+    # The model never sees the rule baseline's band, its reasons, levels or cutoffs.
     assert not any("risk" in key or "baseline" in key for key in evidence)
     assert "Billing integrity flag" not in request.case_evidence
+    for word in ("cutoff", "elevated", "watch", "signal_markers"):
+        assert word not in request.case_evidence.lower()
+    # Instead it sees where each value sits among same-setting cases, and the guide.
+    visits = next(s for s in evidence["signal_context"] if s["signal"] == "weekly_visit_frequency")
+    assert {"median", "cases_lower", "cases_higher", "compared_cases"} <= set(visits)
+    assert json.loads(request.signal_guide)["signals"][0]["role"] == "primary"
     # Only generic words go to the search service: no case ID, claim number or value.
     assert all(
         "C9002" not in query and "9002" not in query for query in knowledge.requests[0].queries
@@ -76,59 +95,101 @@ def test_a_valid_draft_is_saved_with_app_attached_labels_and_lane(
     assert log_events.one("assessment.batch_completed")["ai_draft_count"] == 1
 
 
-def test_ai_low_against_rules_high_adds_a_disagreement_hold(report: BaselineReport) -> None:
-    # A Low call must discount every elevated signal and integrity flag explicitly.
-    discounted = [
-        DraftSignalWeighting(
-            signal=name,
-            weight=SignalWeight.DISCOUNTED,
-            reason="Weak on its own for this care setting.",
-            evidence_ids=[f"E:C9002:{name}"],
-        )
-        for name in (
-            "duplicate_service_billed",
-            "weekly_visit_frequency",
-            "weekend_billing_ratio",
-            "amount_vs_peer_avg_pct",
-        )
-    ]
+def test_a_low_call_with_a_set_duplicate_flag_stays_out_of_quick_review(
+    report: BaselineReport,
+) -> None:
+    # A Low call must discount the set flag and read it in a weak thread.
     low = draft_for(
         "C9002",
         risk_level=RiskLevel.LOW,
         triage_call=TriageCall.LIKELY_FALSE_POSITIVE,
-        signal_weighting=discounted,
+        signal_weighting=[
+            DraftSignalWeighting(
+                signal="duplicate_service_billed",
+                weight=SignalWeight.DISCOUNTED,
+                reason="A corrected line explains it in this file.",
+                evidence_ids=["E:C9002:duplicate_service_billed"],
+            )
+        ],
+        concern_threads=[
+            DraftConcernThread(
+                title="Possible repeat billing",
+                signals=["duplicate_service_billed"],
+                reading="One flagged line, likely a correction.",
+                innocent_explanation="A corrected resubmission replaced the original line.",
+                deciding_record="Original and corrected service lines",
+                strength=ThreadStrength.WEAK,
+                evidence_ids=["E:C9002:duplicate_service_billed"],
+            )
+        ],
     )
 
     record = make_triage(FakeModel(low), FakeKnowledge()).run(report, case_ids=["C9002"]).records[0]
 
     assert record.summary.risk_level is RiskLevel.LOW
-    assert [hold.code for hold in record.holds] == [HoldCode.AI_RULES_DISAGREEMENT]
+    assert [hold.code for hold in record.holds] == [HoldCode.LOW_CALL_WITH_BILLING_FLAG]
     assert record.lane is Lane.VERIFY_NEXT
-    assert not record.rule_comparison.agrees
 
 
 @pytest.mark.parametrize(
     ("case_id", "assessed", "held"),
     [
-        # Rules Moderate on Watch-level signals only, with no integrity flag: still held.
-        ("C9004", RiskLevel.LOW, True),
-        ("C9004", RiskLevel.MODERATE, False),
+        # The hold rests on the file's flags, never on a cutoff: C9004 has Watch-level numbers
+        # but no flag, so a Low call there may go to Quick review.
+        ("C9004", RiskLevel.LOW, False),
+        ("C9003", RiskLevel.LOW, True),
+        ("C9003", RiskLevel.MODERATE, False),
         ("C9001", RiskLevel.LOW, False),
-        # Rating a case higher than the rules is always allowed.
-        ("C9001", RiskLevel.MODERATE, False),
     ],
 )
-def test_a_low_call_below_the_rules_keeps_the_case_out_of_quick_review(
+def test_only_a_low_call_on_a_set_billing_flag_is_held(
     report: BaselineReport, case_id: str, assessed: RiskLevel, held: bool
 ) -> None:
-    case = next(item for item in report.cases if item.referral.case_id == case_id)
-
-    hold = disagreement_hold(case, assessed)
+    hold = low_call_hold(report.get(case_id), assessed)
 
     assert (hold is not None) is held
     if hold:
-        assert "the rules rated it Moderate" in hold.message
         assert lane_for(assessed, [hold]) is Lane.VERIFY_NEXT
+
+
+def test_the_signal_guide_is_written_once_and_every_case_reads_it(
+    report: BaselineReport, log_events: EventLog
+) -> None:
+    model = FakeModel(draft_for("C9002"), draft_for("C9003"))
+
+    batch = make_triage(model).run(report, case_ids=["C9002", "C9003"], concurrency=1)
+
+    assert len(model.guide_requests) == 1
+    facts = json.loads(model.guide_requests[0].facts)
+    assert facts["case_count"] == len(report.cases)
+    assert batch.guide.guide_id.startswith("guide_")
+    assert {r.versions.signal_guide_id for r in batch.records} == {batch.guide.guide_id}
+    assert all(batch.guide.guide_id in request.signal_guide for request in model.requests)
+    assert log_events.one("assessment.guide_completed")["guide_id"] == batch.guide.guide_id
+
+
+def test_a_given_signal_guide_is_reused_without_asking_the_model(report: BaselineReport) -> None:
+    first = make_triage(FakeModel(draft_for("C9002"))).run(report, case_ids=["C9002"])
+    model = FakeModel(draft_for("C9002"))
+
+    again = make_triage(model).run(report, case_ids=["C9002"], guide=first.guide)
+
+    assert model.guide_requests == []
+    assert again.guide == first.guide
+
+
+def test_a_guide_that_fails_its_checks_twice_stops_the_run(report: BaselineReport) -> None:
+    bad = guide_draft(overview="FIXTURE: more than 37 visits a week is concerning.")
+    model = FakeModel(draft_for("C9002"), guides=(bad, bad))
+
+    with pytest.raises(GuideFailedError) as failed:
+        make_triage(model).run(report, case_ids=["C9002"])
+
+    assert len(model.guide_requests) == 2
+    # The retry is told which check failed, and no case was assessed on an unchecked guide.
+    assert any("37" in problem for problem in model.guide_requests[1].feedback)
+    assert any("37" in problem for problem in failed.value.problems)
+    assert model.requests == []
 
 
 def test_an_invalid_draft_is_retried_once_with_the_failed_checks(report: BaselineReport) -> None:

@@ -13,6 +13,7 @@ from pathlib import Path
 from investigator.assessments.reader import AssessmentsNotReadyError
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.assessments import AssessmentBatchInfo
+from investigator.contracts.signal_guide import SignalGuide, SignalGuideNote
 from investigator.storage.sqlite import connect
 
 
@@ -38,9 +39,11 @@ class AssessmentStore:
         records: Sequence[AssessmentRecord],
         *,
         referral_fingerprint: str,
+        guide: SignalGuide | None = None,
     ) -> None:
         loaded_at = datetime.now(UTC).isoformat(timespec="microseconds")
         with self._transaction() as conn:
+            # The guide and every saved version go with the batch row (ON DELETE CASCADE).
             conn.execute("DELETE FROM assessment_batches WHERE batch_id = ?", (info.batch_id,))
             conn.execute(
                 "INSERT INTO assessment_batches"
@@ -71,6 +74,56 @@ class AssessmentStore:
                     for record in records
                 ],
             )
+            if guide is not None:
+                conn.execute(
+                    "INSERT INTO signal_guides (batch_id, guide_id, guide_json) VALUES (?, ?, ?)",
+                    (info.batch_id, guide.guide_id, guide.model_dump_json()),
+                )
+
+    def signal_guide(self, batch_id: str) -> SignalGuide | None:
+        with closing(connect(self._path)) as conn:
+            row = conn.execute(
+                "SELECT guide_json FROM signal_guides WHERE batch_id = ?", (batch_id,)
+            ).fetchone()
+        return SignalGuide.model_validate_json(row["guide_json"]) if row else None
+
+    def guide_notes(self) -> list[SignalGuideNote]:
+        """Every note on any guide, oldest first."""
+        with closing(connect(self._path)) as conn:
+            rows = conn.execute("SELECT * FROM signal_guide_notes ORDER BY note_number").fetchall()
+        return [
+            SignalGuideNote(
+                note_number=row["note_number"],
+                guide_id=row["guide_id"],
+                signal=row["signal"],
+                text=row["body"],
+                author=row["author"],
+                created_at=datetime.fromisoformat(row["created_at"]),
+            )
+            for row in rows
+        ]
+
+    def add_guide_note(
+        self, *, guide_id: str, signal: str | None, text: str, author: str, created_at: datetime
+    ) -> SignalGuideNote:
+        with self._transaction() as conn:
+            number = conn.execute(
+                "SELECT COALESCE(MAX(note_number), 0) + 1 FROM signal_guide_notes"
+            ).fetchone()[0]
+            conn.execute(
+                "INSERT INTO signal_guide_notes"
+                " (note_number, guide_id, signal, body, author, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (number, guide_id, signal, text, author, created_at.isoformat()),
+            )
+        return SignalGuideNote(
+            note_number=number,
+            guide_id=guide_id,
+            signal=signal,
+            text=text,
+            author=author,
+            created_at=created_at,
+        )
 
     @contextmanager
     def write_version(

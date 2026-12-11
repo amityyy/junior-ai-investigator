@@ -19,10 +19,14 @@ import {
   callLabel,
   CONFIDENCE_MEANING,
   evidenceValue,
+  fieldName,
   reasonText,
   RISK_LABELS,
   SOURCE_LABELS,
+  STRENGTH_LABELS,
+  threadsByStrength,
 } from './labels'
+import { signalGuideHref } from './routing'
 import { SignalRows } from './signals'
 import { toApiRequestError } from './useResource'
 import { WriteError } from './WriteError'
@@ -221,7 +225,7 @@ function FindingsSection({
         <p className="muted">
           {record.draft
             ? 'This assessment has no findings to confirm.'
-            : 'The rules-only fallback makes no findings; it only applies the checklist.'}
+            : 'The rules-only fallback makes no findings; it only applies a counting rule.'}
         </p>
       ) : (
         <>
@@ -261,7 +265,7 @@ function unknownSource(source: SourceAvailability): string {
 
 /** What was checked before the investigator saw the draft, and what nobody has checked yet. */
 function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseDetail }) {
-  const { draft, summary, rule_comparison: rules, guidance, versions } = record
+  const { draft, summary, guidance, versions } = record
   const alternative = draft?.hypotheses.find((h) => h.kind === 'legitimate')
   const unchecked = detail.sources.filter((source) => source.status !== 'available')
   const guidanceNote =
@@ -277,9 +281,10 @@ function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseD
       <ul className="trust-list">
         {draft ? (
           <li className="trust-ok">
-            <strong>Checked in code before you saw it.</strong> Every finding, step and signal
-            weight cites this case's own data, every number matches the referral file, the peer
-            comparison reads the right way, and nothing states fraud, intent or a claim denial. A
+            <strong>Checked in code before you saw it.</strong> Every finding, step, signal
+            weight and concern thread cites this case's own data, every number matches the
+            referral file, the risk level follows the strongest thread, every set duplicate or
+            overlap flag is read in a thread, and nothing states fraud, intent or a claim denial. A
             draft that fails is retried once with the problems listed, then replaced by the
             rules-only fallback.
           </li>
@@ -288,28 +293,19 @@ function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseD
             <strong>
               AI draft unavailable ({reasonText(summary.fallback_reason ?? 'unknown')}).
             </strong>{' '}
-            This is the labeled rules-only fallback: the checklist's band and fixed first steps,
-            with no AI reasoning.
+            This is the labeled rules-only fallback: a simple counting rule's band and fixed first
+            steps, with no AI reasoning.
           </li>
         )}
-        <li className={rules.agrees ? 'trust-ok' : 'trust-warn'}>
-          <strong>
-            {rules.agrees
-              ? `The rule checklist agrees: ${RISK_LABELS[rules.baseline_risk]}.`
-              : `The rule checklist says ${RISK_LABELS[rules.baseline_risk]}; the AI says ${RISK_LABELS[rules.assessed_risk]}.`}
-          </strong>{' '}
-          {rules.agrees
-            ? 'Fixed cutoffs scored the same data. Agreement is a consistency check, not proof.'
-            : "Read the AI's signal weighting and reasons before deciding."}
-          <details className="inline-details">
-            <summary>Checklist reasons</summary>
-            <ul>
-              {rules.baseline_reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          </details>
-        </li>
+        {draft && (
+          <li>
+            <strong>No fixed cutoffs.</strong> The AI judged each value by where it sits among
+            referred cases of the same care setting, and read every case with the same{' '}
+            <a href={signalGuideHref()}>signal guide</a>
+            {versions.signal_guide_id ? ` (${versions.signal_guide_id})` : ''}, which it wrote
+            from this queue's facts before assessing any case.
+          </li>
+        )}
         {summary.confidence && (
           <li>
             <strong>
@@ -342,6 +338,46 @@ function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseD
         {record.model ? `Drafted by ${record.model}` : 'Rules-only fallback'},{' '}
         {formatUtc(record.generated_at)} · prompt {versions.prompt_version} · {guidanceNote}
       </p>
+    </section>
+  )
+}
+
+/** How the AI combined the signals: each thread is a group read together as one possible
+ *  concern, with its innocent explanation and the record that settles it. The risk level
+ *  follows the strongest thread. */
+function ConcernThreads({
+  record,
+  labels,
+  onOpen,
+}: {
+  record: AssessmentRecord
+  labels: Map<string, string>
+  onOpen: OpenCitation
+}) {
+  return (
+    <section className="threads" aria-labelledby="threads-title">
+      <h3 id="threads-title">How the AI combined the signals</h3>
+      <ul>
+        {threadsByStrength(record).map((thread) => (
+          <li key={thread.title} className={`thread thread-${thread.strength}`}>
+            <p className="thread-head">
+              <span className={`badge thread-badge thread-${thread.strength}`}>
+                {STRENGTH_LABELS[thread.strength]}
+              </span>{' '}
+              <strong>{thread.title}</strong>
+              <span className="muted small"> · {thread.signals.map(fieldName).join(' + ')}</span>
+            </p>
+            <p>{thread.reading}</p>
+            <p className="small">
+              <span className="muted">Innocent explanation:</span> {thread.innocent_explanation}
+            </p>
+            <p className="small">
+              <span className="muted">Settled by:</span> {thread.deciding_record}
+            </p>
+            <Cites ids={thread.evidence_ids} labels={labels} onOpen={onOpen} />
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -380,12 +416,21 @@ export function OverviewTab({
         </h2>
         <VersionChange versions={versions} current={summary} />
         <p className="lead">{summary.takeaway}</p>
-        <h3>Signals</h3>
-        <SignalRows
-          signals={detail.signals}
-          weighting={draft?.signal_weighting ?? []}
-          onOpen={onOpenCitation}
-        />
+        {draft && <ConcernThreads record={record} labels={labels} onOpen={onOpenCitation} />}
+        <details className="signal-details" open={!draft}>
+          <summary>
+            <h3>Each signal</h3>
+            <span className="muted small">
+              {' '}
+              Value, where it sits among same-setting cases, and how the AI used it
+            </span>
+          </summary>
+          <SignalRows
+            signals={detail.signals}
+            weighting={draft?.signal_weighting ?? []}
+            onOpen={onOpenCitation}
+          />
+        </details>
       </section>
 
       <FindingsSection
