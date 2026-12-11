@@ -538,9 +538,9 @@ export function ReasoningTab({
                         <Cites ids={argument.evidence_ids} labels={labels} onOpen={onOpenCitation} />
                       </div>
                     )}
-                    {/* The draft's per-hypothesis for/against citations are not shown: a binary
-                        split pushed context (a policy change, a shared contact) into
-                        "against". Citations stay on the concern threads and findings. */}
+                    {/* Per-hypothesis for/against citations stay in the data; the card shows the
+                        explanation and the evidence needed to test it. Citations are on the
+                        concern threads and findings. */}
                     <div className="muted small">
                       Evidence needed to test this hypothesis: {hypothesis.deciding_record}
                     </div>
