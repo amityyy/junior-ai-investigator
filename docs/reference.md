@@ -158,6 +158,8 @@ Both need `OPENAI_API_KEY` and `OPENAI_MODEL`. Set `DATABASE_URL` to a loaded kn
 .\.venv\Scripts\python.exe -m investigator demo-documents
 ```
 
+`C1006-payment-history.pdf` (SYNTHETIC, added by hand, not by `demo-documents`) shows claim LTC-2035578 submitted twice and paid once, the second submission voided. Uploaded to C1006 as a payment record and reassessed with `gpt-5.4-mini`, C1006 moved from high to moderate while the overlap and billing-pattern concerns stayed open.
+
 Upload `C1050-corrected-invoice.pdf` to C1050, ask whether it changes the duplicate-billing concern, then reassess. In a live check with `gpt-5.4-mini`, the reply cited the invoice page and reassessment moved C1050 from moderate to low. A later question about v1 still explained v1.
 
 ## Read the event log
