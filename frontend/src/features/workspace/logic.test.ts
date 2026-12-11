@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { examples } from '../../test/examples'
 import { computeBriefing } from './briefing'
-import { parseCitation } from './citations'
+import { citationLabels, parseCitation } from './citations'
 import { parseRoute, routeHref } from './routing'
 
 describe('computeBriefing', () => {
@@ -24,7 +24,6 @@ describe('computeBriefing', () => {
     expect(briefing.disagreements).toEqual(['C9002'])
     const shared = briefing.dataProblems.filter((problem) => problem.message.includes('Claim'))
     expect(shared.map((problem) => problem.caseIds)).toEqual([['C9002', 'C9003']])
-    expect(briefing.patterns).toEqual([{ tag: 'All four flags', caseIds: ['C9001'] }])
   })
 })
 
@@ -34,12 +33,22 @@ describe('routing', () => {
       { view: 'briefing' as const },
       { view: 'quick-review' as const },
       { view: 'case' as const, caseId: 'C9002', tab: 'overview' as const },
-      { view: 'case' as const, caseId: 'C9002', tab: 'history' as const },
+      { view: 'case' as const, caseId: 'C9002', tab: 'decision' as const },
       { view: 'queue' as const, filter: { lane: 'verify_next' as const, disagreements: true } },
     ]) {
       expect(parseRoute(routeHref(route))).toEqual(route)
     }
     expect(parseRoute('#/cases/..%2Fsecret').view).toBe('briefing')
+  })
+
+  it('opens links to the old case sections where their content now lives', () => {
+    const tab = (hash: string) => {
+      const route = parseRoute(hash)
+      return route.view === 'case' ? route.tab : null
+    }
+    expect(tab('#/cases/C9002/evidence')).toBe('reasoning')
+    expect(tab('#/cases/C9002/findings')).toBe('overview')
+    expect(tab('#/cases/C9002/history')).toBe('decision')
   })
 })
 
@@ -57,5 +66,31 @@ describe('parseCitation', () => {
     })
     expect(parseCitation('D:C9002:doc-1:p0')).toBeNull()
     expect(parseCitation('X:C9002:field')).toBeNull()
+  })
+})
+
+describe('citationLabels', () => {
+  it('reads peer billing as a signed difference and ratios as shares, whatever label was saved', () => {
+    const { assessment } = examples.assessmentDetailFixture
+    const saved = {
+      ...assessment,
+      summary: {
+        ...assessment.summary,
+        citations: [
+          {
+            case_id: 'C9002',
+            citation_id: 'E:C9002:amount_vs_peer_avg_pct',
+            kind: 'E' as const,
+            label: 'Billing vs. peer average (%): 50.0',
+          },
+        ],
+      },
+    }
+
+    const labels = citationLabels(saved)
+
+    expect(labels.get('E:C9002:amount_vs_peer_avg_pct')).toBe('Billing vs. peers: 50% above')
+    expect(labels.get('E:C9002:weekend_billing_ratio')).toBe('Weekend billing: 40%')
+    expect(labels.get('K:test-compare-lines')).toBe('Test publisher: Section 1')
   })
 })

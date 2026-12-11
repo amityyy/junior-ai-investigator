@@ -80,20 +80,20 @@ def draft_for(case_id: str, **changes: Any) -> AssessmentDraft:
         ],
         hypotheses=[
             DraftHypothesis(
-                kind=HypothesisKind.CONCERNING,
-                explanation="The same service may have been billed twice.",
-                evidence_for=[e("duplicate_service_billed")],
-                evidence_against=[],
-                guidance_ids=[PASSAGE.citation_id],
-                deciding_record="Payment history for both lines",
-            ),
-            DraftHypothesis(
                 kind=HypothesisKind.LEGITIMATE,
                 explanation="A corrected resubmission replaced the original line.",
                 evidence_for=[],
                 evidence_against=[e("weekly_visit_frequency")],
                 guidance_ids=[],
                 deciding_record="Original and corrected service lines",
+            ),
+            DraftHypothesis(
+                kind=HypothesisKind.CONCERNING,
+                explanation="The same service may have been billed twice.",
+                evidence_for=[e("duplicate_service_billed")],
+                evidence_against=[],
+                guidance_ids=[PASSAGE.citation_id],
+                deciding_record="Payment history for both lines",
             ),
         ],
         case_for=DraftArgument(

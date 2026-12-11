@@ -1,5 +1,5 @@
 {
-  "bundle_version": "2026.12.0",
+  "bundle_version": "2026.12.1",
   "description": "Approved public guidance for Junior AI Investigator: U.S. federal sources (CMS, HHS OIG, ACL and the U.S. Code). Guidance explains how to interpret and verify a signal; it never proves a fact about a case.",
   "sources": [
     {
@@ -19,6 +19,15 @@
       "scope": "Consumer guide to how long-term care insurance benefits are triggered and paid. Not policy terms; the insurer's own policy controls.",
       "retrieved_on": "2026-12-09",
       "content_sha256": "248a430c35d427bacde240e431faa736d8794ad88adbe467d7d03fcabbcf7691"
+    },
+    {
+      "source_id": "cms_claims_processing_ch1",
+      "publisher": "U.S. Centers for Medicare & Medicaid Services (CMS)",
+      "title": "Medicare Claims Processing Manual, Chapter 1 - General Billing Requirements (Pub. 100-04)",
+      "url": "https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/clm104c01.pdf",
+      "scope": "Medicare claims processing instructions. Explains how exact and suspect duplicate claims are told apart and how a correction or void is billed; not a rule for long-term care insurance, and it proves nothing about a specific claim.",
+      "retrieved_on": "2026-12-10",
+      "content_sha256": "7155e6d7f93d4a51999d402b3d3f6a0717bc8c172993fb747c23b038186361cf"
     },
     {
       "source_id": "cms_mln_fraud_abuse",

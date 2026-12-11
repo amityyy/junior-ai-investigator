@@ -10,21 +10,17 @@ from typing import Literal
 from pydantic import ValidationError
 
 from investigator.assessments.build import DRAFT_SCHEMA_VERSION
-from investigator.assessments.evidence_pack import build_pack
 from investigator.assessments.playbook import PLAYBOOK_VERSION
 from investigator.assessments.prompt import PROMPT_VERSION
 from investigator.assessments.store import AssessmentStore
-from investigator.assessments.validation import DraftRejectedError, check_draft
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.assessments import AssessmentBatchInfo, AssessmentKind, BatchProvenance
 from investigator.contracts.citations import CitationKind, CitationRef
 from investigator.contracts.common import ContractModel
 from investigator.knowledge.bundle import CorpusFingerprint
 from investigator.referrals.models import ReferralBatch
-from investigator.rules import evaluate_batch
 
 DEFAULT_REPLAY_PATH = Path("data") / "assessments" / "replay.json"
-_EDITORIALLY_REVIEWED_PROMPT = "2026-12-09.3"
 REGENERATE_HINT = (
     "Regenerate it with `python -m investigator assess --export` (needs OPENAI_API_KEY, "
     "OPENAI_MODEL and a loaded knowledge base at DATABASE_URL)."
@@ -33,7 +29,6 @@ REGENERATE_HINT = (
 
 class ReplayFile(ContractModel):
     format_version: Literal[1] = 1
-    editorial_review: Literal["peer_delta"] | None = None
     batch: AssessmentBatchInfo
     records: list[AssessmentRecord]
 
@@ -87,14 +82,13 @@ def check_replay(
     versions = {r.versions for r in replay.records}
     if len(versions) > 1:
         issues.append("drafts in one replay were made with different versions")
-    # The reviewed demo keeps its original prompt provenance and is rechecked below.
-    prompt_version = _EDITORIALLY_REVIEWED_PROMPT if replay.editorial_review else PROMPT_VERSION
     for v in versions:
+        # Exact matches only: a draft made from other data, prompt or corpus is out of date.
         stale = [
             name
             for name, saved, current in (
                 ("referral data", v.referral_fingerprint, referrals.fingerprint),
-                ("prompt", v.prompt_version, prompt_version),
+                ("prompt", v.prompt_version, PROMPT_VERSION),
                 ("draft schema", v.draft_schema_version, DRAFT_SCHEMA_VERSION),
                 ("playbook", v.playbook_version, PLAYBOOK_VERSION),
                 (
@@ -109,17 +103,6 @@ def check_replay(
             issues.append(f"the replay is out of date: {', '.join(stale)} changed")
     for record in replay.records:
         issues += _unresolved(record, referrals)
-    if replay.editorial_review and not issues:
-        report = evaluate_batch(referrals)
-        for record in replay.records:
-            if record.draft is None:
-                continue
-            case_id = record.summary.ref.case_id
-            pack = build_pack(report.get(case_id), ())
-            try:
-                check_draft(record.draft, pack, record.guidance)
-            except DraftRejectedError as exc:
-                issues.append(f"{case_id}: editorial replay did not pass current checks: {exc}")
     return issues
 
 

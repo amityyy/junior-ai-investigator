@@ -59,6 +59,9 @@ def test_both_cases_sharing_a_claim_number_are_held_and_linked() -> None:
     assert first.holds[0].related_case_ids == ["C9902"]
     assert second.holds[0].related_case_ids == ["C9901"]
     assert "CLM-TWICE" in first.holds[0].message
+    # One wording for the whole group, so the briefing reads the same whichever case it shows.
+    assert first.holds[0].message == second.holds[0].message
+    assert "C9901 and C9902" in first.holds[0].message
     assert not first.closure.allowed
     assert not second.closure.allowed
     assert other.holds == ()

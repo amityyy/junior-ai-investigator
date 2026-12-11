@@ -12,6 +12,7 @@ from investigator.contracts.cases import CaseDetail, HoldCode
 from investigator.contracts.citations import CitationKind, CitationRef
 from investigator.contracts.common import SourceAvailability, SourceKind, SourceStatus
 from investigator.contracts.review import CaseNote
+from investigator.referrals.evidence import evidence_label
 
 _SOURCE_REQUESTS: dict[SourceKind, str] = {
     SourceKind.PAYMENTS: "Payment and reversal history for the referred claim",
@@ -32,7 +33,8 @@ def build_records_request(
     accepted: list[LabeledFinding],
     notes: list[CaseNote],
 ) -> str:
-    """Only accepted findings appear; rejected and undecided ones are left out."""
+    """Only accepted findings appear; rejected and undecided ones are left out. Records to
+    request (what goes out) are kept apart from the investigator's own checks (what stays in)."""
     summary = record.summary
     lines = [
         f"# Records request: {case.case_id} (draft)",
@@ -46,28 +48,29 @@ def build_records_request(
         "",
         "## Why we are asking",
         "",
-        summary.first_step or summary.takeaway,
+        summary.takeaway,
         "",
     ]
     # Safety limits come first: a shared claim number or missing input is checked before anything.
-    holds = [_hold_line(case, code, message) for code, message in _holds(case)]
+    holds = [f"- [ ] {message}" for message in _hold_messages(case)]
     if holds:
         lines += ["## Safety limits to resolve first", "", *holds, ""]
 
-    lines += ["## Records requested", ""]
-    requested = [
+    lines += ["## Records to request", ""]
+    lines += _records(case, record) or ["- No records are listed by the assessment."]
+
+    lines += [
+        "",
+        "## Checks for the investigator",
+        "",
+        "Internal steps from the assessment. They are not part of the request.",
+        "",
+    ]
+    lines += [
         f"- [ ] {step.text}{_cite(step.evidence)}"
         for step in record.steps
         if not step.required_by_hold
-    ]
-    # Ask only for sources this app has not read, and say why; never word a gap as
-    # "no records found".
-    for source in case.sources:
-        request = _SOURCE_REQUESTS.get(source.kind)
-        if request is None or source.status is SourceStatus.AVAILABLE:
-            continue
-        requested.append(f"- [ ] {request} ({source.display_name}: {_source_status(source)})")
-    lines += requested or ["- No further records are listed by the assessment."]
+    ] or ["- No further checks are listed."]
 
     lines += ["", "## What each result would mean", ""]
     if record.draft is None:
@@ -95,26 +98,40 @@ def build_records_request(
         lines += [f"- {note.text} (`{note.citation_id}`)" for note in reversed(notes)]
 
     lines += ["", "## Evidence referenced", ""]
+    # Labels come from the live case evidence, so every value reads the current way.
+    live = {item.citation.citation_id: evidence_label(item) for item in case.evidence}
     cited: dict[str, str] = {}
     for ref in [*summary.citations, *(ref for finding in accepted for ref in finding.evidence)]:
         # Only E citations: guidance (K) explains a signal but is not evidence about this case.
         if ref.kind is CitationKind.CASE_EVIDENCE:
-            cited.setdefault(ref.citation_id, ref.label)
+            cited.setdefault(ref.citation_id, live.get(ref.citation_id, ref.label))
     lines += [f"- {label} (`{cid}`)" for cid, label in cited.items()] or [
         "- No case evidence was cited."
     ]
     return "\n".join(lines) + "\n"
 
 
-def _holds(case: CaseDetail) -> list[tuple[HoldCode, str]]:
+def _records(case: CaseDetail, record: AssessmentRecord) -> list[str]:
+    """The records that decide the AI's explanations, then sources this app has not read."""
+    wanted: dict[str, str] = {}
+    for hypothesis in record.draft.hypotheses if record.draft else []:
+        text = hypothesis.deciding_record.strip().rstrip(".")
+        wanted.setdefault(text.lower(), f"- [ ] {text}")
+    # Ask only for sources this app has not read, and say why; never word a gap as
+    # "no records found".
+    for source in case.sources:
+        request = _SOURCE_REQUESTS.get(source.kind)
+        if request is None or source.status is SourceStatus.AVAILABLE:
+            continue
+        wanted.setdefault(
+            request.lower(), f"- [ ] {request} ({source.display_name}: {_source_status(source)})"
+        )
+    return list(wanted.values())
+
+
+def _hold_messages(case: CaseDetail) -> list[str]:
     blocking = {HoldCode.SHARED_CLAIM_NUMBER, HoldCode.MISSING_REQUIRED_INPUT}
-    return [(hold.code, hold.message) for hold in case.holds if hold.code in blocking]
-
-
-def _hold_line(case: CaseDetail, code: HoldCode, message: str) -> str:
-    if code is HoldCode.SHARED_CLAIM_NUMBER:
-        return f"- [ ] Why claim number {case.claim_number} appears twice: {message}"
-    return f"- [ ] The missing or invalid input: {message}"
+    return [hold.message for hold in case.holds if hold.code in blocking]
 
 
 def _source_status(source: SourceAvailability) -> str:

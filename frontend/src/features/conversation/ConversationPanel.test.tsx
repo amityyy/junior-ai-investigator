@@ -156,6 +156,13 @@ describe('ConversationPanel', () => {
     expect(screen.getByRole('button', { name: 'Reassess with current evidence' })).toBeDisabled()
   })
 
+  it('shrinks to a note when live AI is off and nothing was asked', async () => {
+    renderPanel({ getChat: vi.fn().mockResolvedValue(thread([], false)) })
+
+    expect(await screen.findByRole('note')).toHaveTextContent('Live AI is off')
+    expect(screen.queryByLabelText('Your question')).not.toBeInTheDocument()
+  })
+
   it('reports the newer version after a stale reassessment', async () => {
     const stale = new ApiRequestError({
       code: 'stale_assessment',

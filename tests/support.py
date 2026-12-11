@@ -6,6 +6,7 @@ import json
 import logging
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from investigator.assessments.reader import (
@@ -124,6 +125,7 @@ class WorkspaceFixtureReader:
                     "rule_baseline_risk": item.rule_baseline_risk,
                     "current_assessment": item.assessment,
                     "holds": item.holds,
+                    "signals": item.signals,
                     "evidence": [],
                 }
             )
@@ -200,3 +202,18 @@ class WorkspaceFixtureReader:
         self._cases[case_id] = case.model_copy(update={"current_assessment": summary})
         self._assessments[new_ref.assessment_id] = self._assessment_for(self._cases[case_id])
         return new_ref.assessment_id
+
+
+class StubResponses:
+    """Stands in for ``client.responses``: records each request and returns one completed,
+    tool-free response with ``output_text``. No network is used."""
+
+    def __init__(self, output_text: str) -> None:
+        self.requests: list[dict[str, Any]] = []
+        self._output_text = output_text
+
+    def create(self, **request: Any) -> SimpleNamespace:
+        self.requests.append(request)
+        return SimpleNamespace(
+            status="completed", incomplete_details=None, output=[], output_text=self._output_text
+        )

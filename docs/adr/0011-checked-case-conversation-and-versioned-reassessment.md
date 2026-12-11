@@ -33,7 +33,7 @@ Options considered:
   - an `updated_view` rests on guidance alone
   - the reply states a prohibited conclusion
 
-  A failure is retried once. After that the API returns a retryable error and saves nothing, so the same question can be asked again.
+  A failure is retried once; a rejected reply's retry is told which checks failed. After that the API returns a retryable error and saves nothing, so the same question can be asked again.
   Public passages cited by the reply are saved with the turn (migration `0702`) and resolve only on that case.
 - **Reassessment adds a version.** `POST .../reassessments` names the version the investigator is looking at; if a newer one exists it returns `409 stale_assessment` with the current ID.
   - It reuses PR #5's `retrieve_guidance`, `build_pack`, `check_draft` and `build_ai_record`. Eligible uploaded pages are added as investigator-supplied `D` evidence. Uploads naming only a different claim are excluded from both reassessment and chat evidence.
@@ -46,4 +46,5 @@ Options considered:
 - Chat and reassessment need `OPENAI_API_KEY` and `OPENAI_MODEL`; without them the thread stays readable and the panel says why it is disabled.
 - Code checks catch wrong citations and unsafe wording, not unsound reasoning. Replies say what was checked so a reader can judge.
 - With `store=False`, reasoning items are carried forward between tool rounds (`include=["reasoning.encrypted_content"]`). Nothing is kept on the provider's side.
+- Chat requests a low reasoning effort, because GPT-5.4 models default to none and a turn should stay quick. Reassessment uses the assessment model's medium effort.
 - The review-context tool returns "not connected" until PR #6's review service is wired in; PR #7 phase B does that.

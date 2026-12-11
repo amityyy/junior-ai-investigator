@@ -12,6 +12,7 @@ from investigator.assessments.prompt import DraftRequest
 from investigator.assessments.store import AssessmentStore
 from investigator.config import Settings
 from investigator.contracts.assessment_detail import AssessmentDraft
+from investigator.contracts.assessments import Confidence, RiskLevel
 from investigator.documents import LocalDocumentStore
 from investigator.referrals import CsvReferralReader, load_referral_csv
 from investigator.rules import evaluate_batch
@@ -69,6 +70,31 @@ def test_serves_the_saved_queue_without_calling_a_model(loaded: TestClient) -> N
     assert {item["case_id"] for item in queue["items"][:2]} == {"C9002", "C9010"}
     assert sum(count["count"] for count in queue["lane_counts"]) == 19
     assert loaded.get("/api/runtime").json()["assessments"]["status"] == "available"
+
+
+def test_an_ai_rules_disagreement_leads_its_risk_level(settings: Settings, tmp_path: Path) -> None:
+    # The rules rate C9002 High; a Moderate draft disagrees, so it leads the Moderates. The rest
+    # follow by how many signals the checklist flags, fullest pattern first.
+    def scripted(request: DraftRequest) -> AssessmentDraft:
+        if request.case_id == "C9002":
+            return draft_for("C9002", risk_level=RiskLevel.MODERATE, confidence=Confidence.HIGH)
+        raise model_error()
+
+    referrals = load_referral_csv(EDGE_CASES_CSV)
+    batch = make_triage(FakeModel(scripted), FakeKnowledge()).run(evaluate_batch(referrals))
+    migrate(settings.sqlite_path)
+    AssessmentStore(settings.sqlite_path).save_batch(
+        batch.info, batch.records, referral_fingerprint=referrals.fingerprint
+    )
+    with _client(settings, tmp_path, EDGE_CASES_CSV) as client:
+        items = client.get("/api/queue").json()["items"]
+
+    moderate = [i for i in items if i["assessment"]["risk_level"] == "moderate"]
+    assert moderate[0]["case_id"] == "C9002"
+    flagged = [sum(s["level"] == "elevated" for s in item["signals"]) for item in moderate[1:]]
+    assert len(flagged) > 1
+    assert flagged == sorted(flagged, reverse=True)
+    assert flagged[0] > flagged[-1]
 
 
 def test_case_detail_reports_current_sources(loaded: TestClient) -> None:

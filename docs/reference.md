@@ -43,27 +43,28 @@ curl.exe http://127.0.0.1:8000/api/cases/C1050/documents/doc-1/pages/1
 
 Load the assessments first ([Prepare assessments](#prepare-assessments); without a key, run `load-replay`), then open <http://127.0.0.1:8000>. With no batch loaded, the workspace says **No assessments loaded yet** instead of showing placeholder cases. Everything below works without an OpenAI key.
 
-- **Morning briefing:** computed from the prepared queue with no model call. It shows the AI's calls, lane counts, AI-vs-rules disagreements, data to check (such as the claim number shared by C1001 and C1031), queue patterns and review progress. Every count links to the filtered queue.
-- **Queue:** every lane, including Quick review, plus an **AI vs. rules** filter. Each row shows the call, risk and confidence, the summary and first step, holds and review status.
-- **Case page:**
-  - The call with its assessment ID, safety holds, case evidence and source availability.
-  - **Why this call:** the case for and against side by side, signal weighting, ranked explanations with the record that would decide each, recommended checks (checks a safety hold requires come first), what would change the call, the rule comparison and the public guidance retrieved.
-  - Citations open beside the case: `E` the supplied value, `D` an uploaded page (labeled investigator-supplied), `K` the public passage (labeled as guidance, never proof of a case fact), `N` a note. `E`, `D` and `K` resolve through `/api/cases/{id}/citations/{citation_id}`.
-  - **Ask this case** sits beside the case; see [Ask a case and reassess](#ask-a-case-and-reassess).
+- **Morning briefing:** computed from the prepared queue with no model call. It shows the AI's calls, lane counts, AI-vs-rules disagreements, data to check (such as the claim number shared by C1001 and C1031, worded the same for both cases) and review progress. Every count links to the filtered queue.
+- **Queue:** Priority review and Verify next, the cases that need a full look, plus an **AI vs. rules** filter that lists every lane. Quick review keeps its own page: in the queue it is one card with its counts, any case the checklist rates higher, a link to Quick review and a folded list of every case in it. Each row shows the claim amount, the call and risk, a checklist-disagreement badge, the summary, holds and review status, and the ten screening signals side by side as colored cells (elevated or flag set, watch, below watch, context only, missing), so cases compare at a glance. Within a risk level, AI-vs-rules disagreements come first, then cases where the checklist flags more signals. The call and confidence show what they mean on hover and in **Trust and limits**.
+- **Case page:** four sections. The header shows the call, claim facts (number, amount, date, state), the checklist cross-check, the next action and any safety holds with links to related cases.
+  - **Overview:** the summary; each signal's value, the checklist's reading and how the AI weighed it, with the AI's reason and the source one click away (quiet signals fold away); the findings to accept or reject; the next steps and what would change the call; and **Trust and limits**: what code checked before the draft was shown, the checklist cross-check, confidence and its reason, the best innocent explanation, and which sources were never checked.
+  - **Reasoning:** the case for and against side by side, ranked explanations with the record that would decide each, how public guidance shaped the checks, and every supplied field exactly as in the referral file.
+  - **Documents:** uploads and reassessment. **Decision & records:** the decision, notes, history, records request and assessment versions.
+  - Citations open beside the case: `E` the supplied value, `D` an uploaded page (labeled investigator-supplied), `K` the public passage (labeled as guidance, never proof of a case fact), `N` a note. `E`, `D` and `K` resolve through `/api/cases/{id}/citations/{citation_id}`. Peer billing always reads as a signed difference, such as "143% above".
+  - **Ask this case** sits beside the case; see [Ask a case and reassess](#ask-a-case-and-reassess). Without live AI and with no saved thread it is a one-line note.
 - **Review:**
   - Accept or reject each AI finding; rejecting needs a short reason. The latest verdict counts, and verdicts never change the case status.
   - Notes are saved with a timestamp and never change the status.
-  - A decision is **Awaiting evidence**, **Escalated for review** or **No further SIU work**, always with a reason. The AI's recommended action preselects the matching status; closing needs confirmation.
+  - A decision is **Awaiting evidence**, **Escalated for review** or **No further SIU work**, always with a reason. The AI's recommended action preselects the matching status; closing needs confirmation. Suggested reasons for the chosen status fill the box in one click and stay editable; the save button says what is still missing.
   - Every verdict, decision, lane move and draft save names the assessment on screen. If that assessment is no longer current, the save returns `409 stale_assessment` and nothing changes.
   - Closing a case with a shared claim number or an input to check (C1001, for example) returns `409 review_blocked`, on screen and on the server.
-- **Quick review:** one eligible case at a time, with a code-built checklist and the case against closing: the strongest concerning explanation the AI considered, why it ranked lower, and "we do not know why the original system flagged this case." Confirm the closure, move the case to Verify next with a reason, or skip it. Look up any case ID to see why it is not there. Every 10th Quick review closure is marked **Second look**.
-- **Records request:** a template filled by code: safety-limit checks first, the recommended checks, unconnected sources named as not connected, what each result would mean, only the findings you accepted, and your notes labeled as your report. Until you save a version it follows your verdicts and notes. Edit it, save versions, download it as Markdown. Nothing is sent from the app.
+- **Quick review:** one eligible case at a time, with a code-built checklist, every signal's value (the ones the AI's reasoning cites are marked) and the case against closing. Click a signal or document page to inspect the source without leaving the review. Give a short reason before closing: suggested reasons fill the box and stay editable, and the first names the case's own Watch-level values, so the record still says what was checked. **Not low risk: move to the queue** sends the case to Verify next with a reason, or skip it. Look up any case ID to see why it is not there. Every 10th Quick review closure is marked **Second look**.
+- **Records request:** a template filled by code: safety-limit checks first, then the **records to request** (the record that would decide each AI explanation, and each unconnected source named as not connected), kept apart from the **checks for the investigator** (the recommended steps, which are not part of the request), what each result would mean, only the findings you accepted, and your notes labeled as your report. Until you save a version it follows your verdicts and notes. Edit it, save versions, download it as Markdown. Nothing is sent from the app.
 
 Verdicts, decisions, notes and drafts are stored in `INVESTIGATOR_SQLITE_PATH` and survive a restart. The endpoints are `GET /api/cases/{id}/review`, `POST .../findings/{finding_id}/decision`, `POST .../notes`, `.../disposition`, `.../lane-override`, and `GET`/`POST .../records-request`. See [ADR 0010](adr/0010-human-review-records-and-save-time-safety.md).
 
 ## Public knowledge base
 
-The AI retrieves approved public guidance before judging a case. Guidance explains how to interpret and check a signal; it is never evidence about a case. The versioned bundle in [`data/knowledge/`](../data/knowledge/manifest.json) holds 31 passages from seven U.S. federal sources (CMS, HHS OIG, ACL and the U.S. Code), each with its scope, plus 10 signal cards and 5 scheme cards whose fields are labeled **Source-backed**, **Prototype assumption** or **Gap**.
+The AI retrieves approved public guidance before judging a case. Guidance explains how to interpret and check a signal; it is never evidence about a case. The versioned bundle in [`data/knowledge/`](../data/knowledge/manifest.json) holds 35 passages from eight U.S. federal sources (CMS, HHS OIG, ACL and the U.S. Code), each with its scope, plus 10 signal cards and 5 scheme cards whose fields are labeled **Source-backed**, **Prototype assumption** or **Gap**.
 
 1. Run PostgreSQL 15 or newer with the [pgvector](https://github.com/pgvector/pgvector) extension available, either a native install or any pgvector-enabled server such as the `pgvector/pgvector:pg17` image. Create an empty database. `init-knowledge` runs `CREATE EXTENSION IF NOT EXISTS vector`, so the first run needs a role allowed to create it.
 2. Point `DATABASE_URL` at it and load the bundle. This never calls a model:
@@ -102,12 +103,12 @@ The app shows a saved batch of assessments; opening or browsing a case never cal
 
 For each case, `assess` works in this order:
 1. Retrieves public guidance using generic terms.
-2. Asks the model for a structured draft. The case evidence and the guidance go in as separate inputs; the rule baseline's risk band is never included.
-3. Checks the draft in code, including factual wording about the signed peer-average comparison, retrying once.
+2. Asks the model for a structured draft with a medium reasoning effort. The schema lists the analysis before the call, so the risk level is written after the evidence is weighed. The case evidence and the guidance go in as separate inputs; the rule baseline's risk band is never included.
+3. Checks the draft in code, including factual wording about the signed peer-average comparison, plain words instead of raw field names, and a triage call that matches the risk level and the best-fit explanation. A rejected draft is retried once, with the failed checks listed for the model to fix.
 4. If the draft still fails, saves a labeled **rules-only fallback** with the reason. Fallbacks are counted separately.
 5. Saves the batch to SQLite.
 
-`--export` also writes the replay to `data/assessments/replay.json`. Without a key, the command prints `Blocked` and changes nothing. Use `--cases C1050 C1037` to try a few cases, `--no-guidance` to skip retrieval, and `--concurrency` to limit parallel model calls (default 4).
+`--export` also writes the replay to `data/assessments/replay.json`. Without a key, the command prints `Blocked` and changes nothing. Use `--cases C1050 C1037` to try a few cases, `--no-guidance` to skip retrieval, and `--concurrency` to limit parallel model calls (default 4). A `--cases` run saves that partial batch as the current one, so point `INVESTIGATOR_SQLITE_PATH` at a scratch database first to keep your loaded demo.
 
 **Open the replay without a key:**
 
@@ -115,18 +116,20 @@ For each case, `assess` works in this order:
 .\.venv\Scripts\python.exe -m investigator load-replay
 ```
 
-Loading checks that the replay has one draft per case, matches the referral file, draft schema, playbook and knowledge corpus, and that every citation resolves. New exports must match the current prompt. The marked editorial demo retains its original prompt version and must pass the current draft checks on load. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data.
+Loading checks that the replay has one draft per case, was made from the current referral file, prompt, draft schema, playbook and knowledge corpus, and that every citation resolves. Otherwise it refuses and says how to regenerate. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data.
 
-**Grade against the golden cases.** [`data/evaluation/golden_cases.json`](../data/evaluation/golden_cases.json) writes down the expected *ranges* for the design plan's worked cases (C1001, C1015, C1022, C1024, C1031, C1037, C1042, C1050):
+**Grade against the golden cases.** [`data/evaluation/golden_cases.json`](../data/evaluation/golden_cases.json) writes down the expected *ranges* for the design plan's worked cases (C1001, C1015, C1022, C1024, C1031, C1037, C1042, C1050), plus C1006, C1023 and C1036, whose peer comparison or risk level earlier drafts got wrong:
 
 ```powershell
 .\.venv\Scripts\python.exe -m investigator evaluate-assessments
 .\.venv\Scripts\python.exe -m investigator evaluate-assessments --compare-guidance
+.\.venv\Scripts\python.exe -m investigator evaluate-assessments --runs 3
 ```
 
 - **First command:** grades the loaded batch with no model call.
 - **Second command:** reruns the golden cases with and without retrieved guidance, holding the model, prompt and evidence constant. It needs a key.
-- **What the grading covers:** code checks the risk range, which signals drive or are discounted, the hypotheses, whether the next check names a record, and prohibited claims. Reading the drafts is still needed to judge reasoning.
+- **Third command:** reruns the golden cases three times and reports whether each case's risk level and call stay the same, and how many drafts pass. It needs a key and saves nothing.
+- **What the grading covers:** code checks the risk range, which signals drive or are discounted, the hypotheses, whether the next check names a record, and prohibited claims, such as reading an above-peer amount as near or below the average. A prohibited phrase inside a conditional ("if billing were near the peer average") does not count. Reading the drafts is still needed to judge reasoning. The latest results are in [`data/evaluation/report.md`](../data/evaluation/report.md).
 
 ## Ask a case and reassess
 

@@ -6,8 +6,15 @@ import { LANE_ORDER } from './labels'
 export type QueueFilter = { lane?: Lane; disagreements?: boolean }
 
 /** The case page's sections, each with its own link. */
-export const CASE_TABS = ['overview', 'evidence', 'findings', 'documents', 'history'] as const
+export const CASE_TABS = ['overview', 'reasoning', 'documents', 'decision'] as const
 export type CaseTab = (typeof CASE_TABS)[number]
+
+// Links saved before the sections were merged still open the section that now holds them.
+const OLD_TABS: Record<string, CaseTab> = {
+  evidence: 'reasoning',
+  findings: 'overview',
+  history: 'decision',
+}
 
 export type Route =
   | { view: 'briefing' }
@@ -31,7 +38,7 @@ export function parseRoute(hash: string): Route {
     return { view: 'queue', filter }
   }
   if (parts[0] === 'cases' && parts[1] && CASE_ID.test(parts[1])) {
-    const tab = CASE_TABS.find((value) => value === parts[2]) ?? 'overview'
+    const tab = CASE_TABS.find((value) => value === parts[2]) ?? OLD_TABS[parts[2] ?? ''] ?? 'overview'
     return { view: 'case', caseId: parts[1], tab }
   }
   if (parts[0] === 'quick-review') return { view: 'quick-review' }
@@ -59,6 +66,10 @@ export function routeHref(route: Route): string {
 export const caseHref = (caseId: string, tab: CaseTab = 'overview') =>
   routeHref({ view: 'case', caseId, tab })
 export const queueHref = (filter: QueueFilter = {}) => routeHref({ view: 'queue', filter })
+export const quickReviewHref = () => routeHref({ view: 'quick-review' })
+/** Quick review cases are worked on their own page, so that lane links there, not the queue. */
+export const laneHref = (lane: Lane) =>
+  lane === 'quick_review' ? quickReviewHref() : queueHref({ lane })
 
 export function useHashRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash))

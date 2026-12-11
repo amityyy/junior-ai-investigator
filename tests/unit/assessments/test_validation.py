@@ -15,7 +15,7 @@ from investigator.contracts.assessment_detail import (
     GuidanceRetrieval,
     HypothesisKind,
 )
-from investigator.contracts.assessments import RiskLevel, TriageCall
+from investigator.contracts.assessments import Confidence, RiskLevel, TriageCall
 from investigator.contracts.common import SourceStatus
 from investigator.contracts.knowledge import RetrievalMode
 from investigator.rules import BaselineReport, evaluate_batch
@@ -95,6 +95,15 @@ def test_a_well_formed_draft_passes(report: BaselineReport) -> None:
             {"verification_guidance": [], "guidance_not_used_reason": None},
             "guidance_not_used_reason",
         ),
+        (
+            {
+                "case_for": DraftArgument(
+                    text="duplicate_service_billed, weekly_visit_frequency",
+                    evidence_ids=["E:C9002:duplicate_service_billed"],
+                )
+            },
+            "case_for uses the field name duplicate_service_billed",
+        ),
     ],
     ids=[
         "other-case-evidence",
@@ -107,6 +116,7 @@ def test_a_well_formed_draft_passes(report: BaselineReport) -> None:
         "fraud-conclusion",
         "confirmed-billing",
         "unexplained-unused-guidance",
+        "field-names-instead-of-words",
     ],
 )
 def test_rejects_unsafe_or_unsupported_drafts(
@@ -122,6 +132,59 @@ def test_a_conditional_is_not_a_conclusion(report: BaselineReport) -> None:
 
 
 @pytest.mark.parametrize(
+    ("risk", "call", "concern_first", "problem"),
+    [
+        (
+            RiskLevel.HIGH,
+            TriageCall.LIKELY_GENUINE_CONCERN,
+            False,
+            "a high call with a legitimate hypothesis ranked first must be needs_verification",
+        ),
+        (
+            RiskLevel.HIGH,
+            TriageCall.NEEDS_VERIFICATION,
+            True,
+            "a high call with a concerning hypothesis ranked first must be likely_genuine_concern",
+        ),
+        (
+            RiskLevel.MODERATE,
+            TriageCall.LIKELY_GENUINE_CONCERN,
+            True,
+            "must be needs_verification, not likely_genuine_concern",
+        ),
+        (RiskLevel.HIGH, TriageCall.LIKELY_GENUINE_CONCERN, True, ""),
+    ],
+    ids=[
+        "concern-label-without-concern-first",
+        "verify-label-with-concern-first",
+        "moderate",
+        "ok",
+    ],
+)
+def test_the_call_follows_the_risk_level_and_the_best_fit_hypothesis(
+    report: BaselineReport, risk: RiskLevel, call: TriageCall, concern_first: bool, problem: str
+) -> None:
+    hypotheses = list(reversed(BASE.hypotheses)) if concern_first else BASE.hypotheses
+
+    problems = _problems(report, "C9002", risk_level=risk, triage_call=call, hypotheses=hypotheses)
+
+    assert problem in problems if problem else problems == ""
+
+
+def test_confidence_is_never_high_while_a_needed_value_is_missing(report: BaselineReport) -> None:
+    missing = "confidence cannot be high while a value the call needs is missing"
+
+    assert missing in _problems(report, "C9011", confidence=Confidence.HIGH)  # blank visits
+    assert _problems(report, "C9002", confidence=Confidence.HIGH) == ""
+
+
+def test_an_ordinary_word_that_is_also_a_column_name_is_allowed(report: BaselineReport) -> None:
+    text = "A state licensing record for the agency would lower the concern."
+
+    assert _problems(report, "C9002", what_would_change_my_mind=text) == ""
+
+
+@pytest.mark.parametrize(
     ("case_id", "statement", "grounded"),
     [
         ("C9002", "Billing is 50% of the peer average.", False),
@@ -132,6 +195,8 @@ def test_a_conditional_is_not_a_conclusion(report: BaselineReport) -> None:
         ("C9002", "Check whether billing is below the peer average.", True),
         ("C9001", "Billing is not above the peer average.", True),
         ("C9015", "Billing is not above the peer average.", False),
+        ("C9019", "Billing is essentially at peer level.", True),
+        ("C9002", "Billing is at the peer average.", False),
     ],
 )
 def test_peer_comparisons_use_the_actual_signed_delta(

@@ -164,8 +164,12 @@ def test_the_template_never_claims_a_missing_source_has_no_records(
     assert "no records" not in body.lower()
     assert "Nothing is sent from this app" in body
     assert "`E:C9002:duplicate_service_billed`" in body
-    # Holds come before every other request.
-    assert body.index("Safety limits to resolve first") < body.index("## Records requested")
+    # Holds come first; records to request are kept apart from the investigator's own checks.
+    records = body.index("## Records to request")
+    checks = body.index("## Checks for the investigator")
+    assert body.index("Safety limits to resolve first") < records < checks
+    assert records < body.index("- [ ] Payment history for both lines\n") < checks
+    assert body.index("- [ ] Compare the original and corrected service lines") > checks
 
 
 def test_the_template_lists_only_accepted_findings_and_labels_notes(

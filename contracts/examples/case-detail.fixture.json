@@ -79,7 +79,7 @@
   "holds": [
     {
       "code": "shared_claim_number",
-      "message": "Claim number LTC-9000001 also appears on C9003.",
+      "message": "Claim number LTC-9000001 appears on C9002 and C9003. Check why before closing either one; each is assessed on its own data.",
       "related_case_ids": ["C9003"]
     },
     {
@@ -96,6 +96,18 @@
   },
   "review_status": "awaiting_evidence",
   "rule_baseline_risk": "uncertain",
+  "signals": [
+    { "citation_id": "E:C9002:duplicate_service_billed", "elevated_at": null, "field": "duplicate_service_billed", "label": "Duplicate service billed", "level": "elevated", "value": true, "value_status": "present", "watch_at": null },
+    { "citation_id": "E:C9002:service_overlap_other_provider", "elevated_at": null, "field": "service_overlap_other_provider", "label": "Service overlap with another provider", "level": "normal", "value": false, "value_status": "present", "watch_at": null },
+    { "citation_id": "E:C9002:weekly_visit_frequency", "elevated_at": 10, "field": "weekly_visit_frequency", "label": "Weekly visit frequency", "level": "watch", "value": 9, "value_status": "present", "watch_at": 8 },
+    { "citation_id": "E:C9002:member_provider_distance_miles", "elevated_at": 60, "field": "member_provider_distance_miles", "label": "Member-provider distance (miles)", "level": "normal", "value": 18.0, "value_status": "present", "watch_at": 30 },
+    { "citation_id": "E:C9002:weekend_billing_ratio", "elevated_at": 0.4, "field": "weekend_billing_ratio", "label": "Weekend billing ratio", "level": "watch", "value": 0.32, "value_status": "present", "watch_at": 0.3 },
+    { "citation_id": "E:C9002:amount_vs_peer_avg_pct", "elevated_at": 50, "field": "amount_vs_peer_avg_pct", "label": "Billing vs. peer average", "level": "unknown", "value": null, "value_status": "missing", "watch_at": 25 },
+    { "citation_id": "E:C9002:round_dollar_billing_ratio", "elevated_at": 0.5, "field": "round_dollar_billing_ratio", "label": "Round-dollar billing ratio", "level": "normal", "value": 0.2, "value_status": "present", "watch_at": 0.3 },
+    { "citation_id": "E:C9002:shared_contact_with_provider", "elevated_at": null, "field": "shared_contact_with_provider", "label": "Shared contact with provider", "level": "normal", "value": false, "value_status": "present", "watch_at": null },
+    { "citation_id": "E:C9002:recent_policy_change_flag", "elevated_at": null, "field": "recent_policy_change_flag", "label": "Recent policy change", "level": "context_only", "value": false, "value_status": "present", "watch_at": null },
+    { "citation_id": "E:C9002:prior_claims_last_12mo", "elevated_at": null, "field": "prior_claims_last_12mo", "label": "Prior claims in last 12 months", "level": "context_only", "value": 2, "value_status": "present", "watch_at": null }
+  ],
   "sources": [
     {
       "display_name": "Referral file",

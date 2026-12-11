@@ -135,7 +135,7 @@
       },
       "AssessmentDraft": {
         "additionalProperties": false,
-        "description": "Exactly what the model returns. Hypotheses are ranked, best fit first.",
+        "description": "Exactly what the model returns, in the order it writes it: the analysis first, then the\ncall it supports. Hypotheses are ranked, best fit first.",
         "properties": {
           "case_against": {
             "$ref": "#/components/schemas/DraftArgument"
@@ -208,20 +208,20 @@
           }
         },
         "required": [
-          "triage_call",
-          "risk_level",
-          "confidence",
-          "confidence_reason",
           "signal_weighting",
+          "findings",
           "hypotheses",
           "case_for",
           "case_against",
-          "takeaway",
-          "findings",
-          "recommended_action",
-          "what_would_change_my_mind",
           "verification_guidance",
-          "guidance_not_used_reason"
+          "guidance_not_used_reason",
+          "risk_level",
+          "triage_call",
+          "confidence",
+          "confidence_reason",
+          "takeaway",
+          "recommended_action",
+          "what_would_change_my_mind"
         ],
         "title": "AssessmentDraft",
         "type": "object"
@@ -716,6 +716,14 @@
           "rule_baseline_risk": {
             "$ref": "#/components/schemas/RiskLevel"
           },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/CaseSignal"
+            },
+            "maxItems": 16,
+            "title": "Signals",
+            "type": "array"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceAvailability"
@@ -733,6 +741,7 @@
           "rule_baseline_risk",
           "current_assessment",
           "holds",
+          "signals",
           "evidence",
           "sources",
           "batch",
@@ -1083,6 +1092,90 @@
         "title": "CaseReview",
         "type": "object"
       },
+      "CaseSignal": {
+        "additionalProperties": false,
+        "description": "One screening signal with its supplied value and the checklist's reading. The same ten\nsignals, in the same order, on every case, so cases can be compared side by side.",
+        "properties": {
+          "citation_id": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Citation Id",
+            "type": "string"
+          },
+          "elevated_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevated At"
+          },
+          "field": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ChecklistLevel"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "value_status": {
+            "$ref": "#/components/schemas/EvidenceValueStatus"
+          },
+          "watch_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch At"
+          }
+        },
+        "required": [
+          "field",
+          "label",
+          "value",
+          "value_status",
+          "level",
+          "watch_at",
+          "elevated_at",
+          "citation_id"
+        ],
+        "title": "CaseSignal",
+        "type": "object"
+      },
       "ChatMessage": {
         "additionalProperties": false,
         "properties": {
@@ -1256,13 +1349,24 @@
         "title": "ChatTurn",
         "type": "object"
       },
+      "ChecklistLevel": {
+        "description": "How the rule checklist reads one signal. A set integrity or shared-contact flag counts\nlike an elevated number: either alone makes the checklist at least Moderate.",
+        "enum": [
+          "elevated",
+          "watch",
+          "normal",
+          "context_only",
+          "unknown"
+        ],
+        "title": "ChecklistLevel",
+        "type": "string"
+      },
       "CitationKind": {
         "enum": [
           "E",
           "D",
           "K",
-          "N",
-          "P"
+          "N"
         ],
         "title": "CitationKind",
         "type": "string"
@@ -2744,21 +2848,19 @@
           "lane": {
             "$ref": "#/components/schemas/Lane"
           },
-          "pattern_tags": {
-            "items": {
-              "maxLength": 200,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "title": "Pattern Tags",
-            "type": "array"
-          },
           "review_status": {
             "$ref": "#/components/schemas/ReviewStatus"
           },
           "rule_baseline_risk": {
             "$ref": "#/components/schemas/RiskLevel"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/CaseSignal"
+            },
+            "maxItems": 16,
+            "title": "Signals",
+            "type": "array"
           }
         },
         "required": [
@@ -2770,7 +2872,7 @@
           "rule_baseline_risk",
           "assessment",
           "holds",
-          "pattern_tags"
+          "signals"
         ],
         "title": "QueueItem",
         "type": "object"

@@ -3,9 +3,20 @@ import { useState } from 'react'
 import type { ApiClient } from '../../api/client'
 import type { ApiRequestError } from '../../api/errors'
 import type { AssessmentRecord, QueueItem, QueueResponse } from '../../api/types'
+import { CitationPanel } from './CitationPanel'
 import { ErrorNotice } from './ErrorNotice'
-import { aiDisagreesWithRules, callLabel, HOLD_LABELS, LANE_LABELS, STATUS_LABELS } from './labels'
+import {
+  aiDisagreesWithRules,
+  callLabel,
+  formatCents,
+  HOLD_LABELS,
+  LANE_LABELS,
+  STATUS_LABELS,
+} from './labels'
 import { caseHref } from './routing'
+import { closureReasons, MOVE_REASONS } from './reasons'
+import { ReasonChips } from './ReasonChips'
+import { SignalGrid } from './signals'
 import { toApiRequestError, useResource } from './useResource'
 import { WriteError } from './WriteError'
 
@@ -38,15 +49,15 @@ function QuickReviewCase({
       ]).then(([review, detail]) => ({ review, record: detail.assessment })),
     item.case_id,
   )
-  const [reason, setReason] = useState(
-    `Reviewed in Quick review. AI call: ${callLabel(item.assessment)}. No safety limit applies.`,
-  )
+  const [reason, setReason] = useState('')
+  const [citation, setCitation] = useState<string | null>(null)
   const [moveReason, setMoveReason] = useState('')
   const [moving, setMoving] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<ApiRequestError | null>(null)
   // Both actions name the assessment shown in the queue, so a newer version is refused.
   const expected = item.assessment.ref.assessment_id
+  const closureReason = reason.trim()
 
   async function run(action: () => Promise<string>) {
     setSaving(true)
@@ -65,7 +76,7 @@ function QuickReviewCase({
       const record = await client.decideCase(item.case_id, {
         expected_assessment_id: expected,
         status: 'no_further_siu_work',
-        reason,
+        reason: closureReason,
         source: 'quick_review',
         confirmed: true,
       })
@@ -80,7 +91,7 @@ function QuickReviewCase({
         expected_assessment_id: expected,
         reason: moveReason,
       })
-      return `${item.case_id} moved to Verify next.`
+      return `${item.case_id} moved to Verify next in the queue.`
     })
 
   if (resource.status === 'loading') return <p role="status">Loading {item.case_id}…</p>
@@ -93,7 +104,10 @@ function QuickReviewCase({
     <article className="panel quick-case" aria-labelledby="quick-case-title">
       <h3 id="quick-case-title">
         <a href={caseHref(item.case_id)}>{item.case_id}</a>{' '}
-        <span className="muted">· {item.care_type}</span>
+        <span className="muted">
+          · {item.care_type}
+          {item.claim_amount_cents !== null && ` · ${formatCents(item.claim_amount_cents)}`}
+        </span>
       </h3>
       <p>
         <strong>{callLabel(item.assessment)}</strong>
@@ -102,12 +116,23 @@ function QuickReviewCase({
       <p>{item.assessment.takeaway}</p>
       {record.draft && <p className="muted">{record.draft.confidence_reason}</p>}
 
-      <h4>What was checked</h4>
-      <ul className="checklist">
-        <Check ok={review.quick_review_eligible}>No safety hold keeps it out of Quick review</Check>
-        <Check ok={review.closure.allowed}>The safety limits allow closing it</Check>
-        <Check ok={!aiDisagreesWithRules(item)}>The AI and the rule baseline agree</Check>
+      <ul className="checklist checklist-inline" aria-label="What was checked">
+        <Check ok={review.quick_review_eligible}>No safety hold</Check>
+        <Check ok={review.closure.allowed}>Safety limits allow closing</Check>
+        <Check ok={!aiDisagreesWithRules(item)}>AI and rule checklist agree</Check>
       </ul>
+
+      <h4>Signals to verify</h4>
+      <SignalGrid signals={item.signals} cited={concernEvidence(record)} onOpen={setCitation} />
+      {citation && (
+        <CitationPanel
+          client={client}
+          caseId={item.case_id}
+          notes={review.notes}
+          citationId={citation}
+          onClose={() => setCitation(null)}
+        />
+      )}
 
       <h4>The case against closing</h4>
       <CaseAgainstClosing record={record} />
@@ -116,23 +141,37 @@ function QuickReviewCase({
 
       <label className="field">
         Closure reason
-        <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} />
+        <textarea
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          placeholder="What did you verify, and why is no further work needed?"
+          rows={2}
+          required
+          minLength={3}
+        />
       </label>
+      <ReasonChips options={closureReasons(item)} value={reason} onPick={setReason} />
       <div className="actions">
         <button
           type="button"
           onClick={confirm}
-          disabled={saving || !review.quick_review_eligible || reason.trim().length < 3}
+          disabled={saving || !review.quick_review_eligible || closureReason.length < 3}
+          aria-describedby={closureReason.length < 3 ? 'closure-hint' : undefined}
         >
           Confirm: no further SIU work
         </button>
         <button type="button" onClick={() => setMoving(true)} disabled={saving}>
-          Move to Verify next
+          Not low risk: move to the queue
         </button>
         <button type="button" onClick={onSkip} disabled={saving}>
           Skip
         </button>
       </div>
+      {closureReason.length < 3 && (
+        <p id="closure-hint" className="muted small">
+          Pick a reason above or write your own to close this case.
+        </p>
+      )}
       {moving && (
         <div className="move-form">
           <label className="field">
@@ -143,6 +182,11 @@ function QuickReviewCase({
               rows={2}
             />
           </label>
+          <ReasonChips options={MOVE_REASONS} value={moveReason} onPick={setMoveReason} />
+          <p className="muted small">
+            It joins Verify next in the queue with the full case view, and stays there if the case
+            is reassessed.
+          </p>
           <button type="button" onClick={move} disabled={saving || moveReason.trim().length < 3}>
             Move it
           </button>
@@ -153,10 +197,25 @@ function QuickReviewCase({
   )
 }
 
+/** The signals the AI's strongest concern and its case against rest on, marked in the grid. */
+function concernEvidence(record: AssessmentRecord): Set<string> {
+  const { draft } = record
+  const concern = draft?.hypotheses.find((hypothesis) => hypothesis.kind === 'concerning')
+  if (!draft || !concern) {
+    return new Set(record.summary.citations.map((ref) => ref.citation_id))
+  }
+  return new Set([
+    ...concern.evidence_for,
+    ...concern.evidence_against,
+    ...draft.case_against.evidence_ids,
+  ])
+}
+
 /** The strongest concerning explanation the AI considered, and why it ranked it lower. */
 function CaseAgainstClosing({ record }: { record: AssessmentRecord }) {
-  const concern = record.draft?.hypotheses.find((hypothesis) => hypothesis.kind === 'concerning')
-  if (!record.draft || !concern) {
+  const { draft } = record
+  const concern = draft?.hypotheses.find((hypothesis) => hypothesis.kind === 'concerning')
+  if (!draft || !concern) {
     return <p>The AI did not name a concerning explanation for this case.</p>
   }
   return (
@@ -165,7 +224,7 @@ function CaseAgainstClosing({ record }: { record: AssessmentRecord }) {
         <strong>Strongest concern considered:</strong> {concern.explanation}
       </p>
       <p>
-        <strong>Why it ranked lower:</strong> {record.draft.case_against.text}
+        <strong>Why it ranked lower:</strong> {draft.case_against.text}
       </p>
       <p className="muted">The record that would settle it: {concern.deciding_record}</p>
     </>

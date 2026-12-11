@@ -2,12 +2,12 @@ import type { Lane, QueueItem, QueueResponse, ReviewStatus, TriageCall } from '.
 import { formatUtc, PROVENANCE_LABELS } from '../runtime/runtimeLabels'
 import { computeBriefing } from './briefing'
 import { CALL_LABELS, LANE_LABELS, LANE_ORDER, RISK_LABELS, STATUS_LABELS } from './labels'
-import { caseHref, queueHref } from './routing'
+import { caseHref, laneHref, queueHref } from './routing'
 
 const LANE_HINTS: Record<Lane, string> = {
   priority_review: 'High risk. Review these first.',
   verify_next: 'Moderate risk, or held back by a safety check. A record decides these.',
-  quick_review: 'Low risk. Confirm the AI and close.',
+  quick_review: 'Low risk. Checked one at a time in Quick review.',
 }
 
 const STATUS_ORDER: ReviewStatus[] = [
@@ -72,7 +72,7 @@ export function MorningBriefing({ queue }: { queue: QueueResponse }) {
       <ul className="lane-cards">
         {LANE_ORDER.map((lane) => (
           <li key={lane}>
-            <a className={`lane-card lane-${lane}`} href={queueHref({ lane })}>
+            <a className={`lane-card lane-${lane}`} href={laneHref(lane)}>
               <span className="lane-top">
                 <span className="stat-number">{briefing.lanes[lane]}</span>
                 <span className="lane-name">{LANE_LABELS[lane]}</span>
@@ -133,22 +133,6 @@ export function MorningBriefing({ queue }: { queue: QueueResponse }) {
               </div>
             ))}
           </div>
-        </>
-      )}
-
-      {briefing.patterns.length > 0 && (
-        <>
-          <h3>Patterns across cases</h3>
-          <ul className="attention-cases">
-            {briefing.patterns.map((pattern) => (
-              <li key={pattern.tag}>
-                <span className="badge">{pattern.tag}</span>
-                {pattern.caseIds.map((caseId) => (
-                  <CaseChip key={caseId} caseId={caseId} />
-                ))}
-              </li>
-            ))}
-          </ul>
         </>
       )}
 

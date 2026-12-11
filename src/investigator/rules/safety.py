@@ -44,12 +44,14 @@ def safety_holds(
     holds: list[CaseHold] = []
     if shared_claim_with:
         others = sorted(shared_claim_with)
+        # Worded for the whole group, so it reads the same on each case and in the briefing.
         holds.append(
             CaseHold(
                 code=HoldCode.SHARED_CLAIM_NUMBER,
                 message=_clip(
-                    f"Claim number {referral.claim_number} also appears on "
-                    f"{', '.join(others)}. Verify why before closing; the referrals stay separate."
+                    f"Claim number {referral.claim_number} appears on "
+                    f"{_and(sorted([referral.case_id, *others]))}. Check why before closing "
+                    "either one; each is assessed on its own data."
                 ),
                 related_case_ids=others[:_MAX_RELATED],
             )
@@ -79,6 +81,10 @@ def lane_for(risk: RiskLevel, holds: Iterable[CaseHold]) -> Lane:
 def check_closure(holds: Iterable[CaseHold]) -> ClosureCheck:
     blocking = tuple(hold for hold in holds if hold.code in CLOSURE_BLOCKING_HOLDS)
     return ClosureCheck(allowed=not blocking, blocking_holds=blocking)
+
+
+def _and(case_ids: list[str]) -> str:
+    return case_ids[0] if len(case_ids) == 1 else f"{', '.join(case_ids[:-1])} and {case_ids[-1]}"
 
 
 def _clip(text: str) -> str:

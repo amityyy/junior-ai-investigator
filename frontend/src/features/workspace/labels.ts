@@ -36,6 +36,21 @@ export const CALL_LABELS: Record<TriageCall, string> = {
   likely_genuine_concern: 'Likely genuine concern',
 }
 
+/** What each call means. Code checks that the call matches the risk level and the AI's
+ *  best-fit explanation, so the same reading of a case always gets the same label. */
+export const CALL_MEANING: Record<TriageCall, string> = {
+  likely_false_positive: 'Low risk, and an innocent explanation fits best.',
+  needs_verification: 'A record decides between an innocent and a concerning explanation.',
+  likely_genuine_concern: 'High risk, and no innocent explanation accounts for the main signals.',
+}
+
+/** Confidence in the triage call, never a probability of fraud. */
+export const CONFIDENCE_MEANING: Record<NonNullable<AssessmentSummary['confidence']>, string> = {
+  high: 'the signals point clearly one way; no single record would move the risk level',
+  medium: 'one specific record could move the risk level by one step',
+  low: 'the signals conflict, the call rests on one signal, or a needed value is missing',
+}
+
 export const WEIGHT_LABELS: Record<SignalWeight, string> = {
   drives_call: 'Drives the call',
   supports: 'Supports',
@@ -100,6 +115,13 @@ export function formatCents(cents: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100)
 }
 
+/** The supplied claim amount in cents. The API sends it as a decimal string, e.g. "47846.00". */
+export function claimAmountCents(item: EvidenceItem | undefined): number | null {
+  if (item?.value_status !== 'present' || typeof item.value === 'boolean') return null
+  const dollars = Number(item.value)
+  return Number.isFinite(dollars) ? Math.round(dollars * 100) : null
+}
+
 const PEER_FIELD = 'amount_vs_peer_avg_pct'
 
 /** Plain reading of a supplied value. The peer field is a signed percent above or below average. */
@@ -113,4 +135,99 @@ export function evidenceValue(item: EvidenceItem): string {
       : `${Math.abs(item.value)}% below peer average`
   }
   return String(item.value)
+}
+
+export type CaseSignal = QueueItem['signals'][number]
+export type ChecklistLevel = CaseSignal['level']
+
+/** Short names for supplied fields, used in signal rows and citation chips. */
+const FIELD_NAMES: Record<string, string> = {
+  case_id: 'Case ID',
+  claim_number: 'Claim number',
+  claim_date: 'Claim date',
+  care_type: 'Care type',
+  claim_amount_usd: 'Claim amount',
+  state: 'State',
+  duplicate_service_billed: 'Duplicate billing',
+  service_overlap_other_provider: 'Overlap with another provider',
+  weekly_visit_frequency: 'Visits per week',
+  member_provider_distance_miles: 'Distance to provider',
+  weekend_billing_ratio: 'Weekend billing',
+  [PEER_FIELD]: 'Billing vs. peers',
+  round_dollar_billing_ratio: 'Round-dollar billing',
+  shared_contact_with_provider: 'Shared contact',
+  recent_policy_change_flag: 'Recent policy change',
+  prior_claims_last_12mo: 'Prior claims, 12 months',
+}
+
+/** Column heads for the queue's side-by-side signal view. */
+export const SIGNAL_HEADS: Record<string, string> = {
+  duplicate_service_billed: 'Duplicate',
+  service_overlap_other_provider: 'Overlap',
+  weekly_visit_frequency: 'Visits',
+  member_provider_distance_miles: 'Distance',
+  weekend_billing_ratio: 'Weekend',
+  [PEER_FIELD]: 'vs. peers',
+  round_dollar_billing_ratio: 'Round $',
+  shared_contact_with_provider: 'Contact',
+  recent_policy_change_flag: 'Policy',
+  prior_claims_last_12mo: 'Prior',
+}
+
+export const fieldOf = (citationId: string) => citationId.split(':').at(-1) ?? citationId
+export const fieldName = (field: string) => FIELD_NAMES[field] ?? field.replaceAll('_', ' ')
+
+/** A supplied value in plain words: ratios as shares, distance in miles, and the peer field as a
+ *  signed difference (143 means 143% above the peer average, never 143% of it). */
+export function formatValue(
+  field: string,
+  value: EvidenceItem['value'],
+  status: EvidenceItem['value_status'] = 'present',
+): string {
+  if (status === 'missing') return 'Missing'
+  if (status === 'invalid') return `Invalid (${String(value)})`
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'number') {
+    if (field === PEER_FIELD) {
+      return value === 0 ? 'Equal' : `${Math.abs(value)}% ${value > 0 ? 'above' : 'below'}`
+    }
+    if (field === 'weekend_billing_ratio' || field === 'round_dollar_billing_ratio') {
+      return `${Math.round(value * 100)}%`
+    }
+    if (field === 'member_provider_distance_miles') return `${value} mi`
+    if (field === 'weekly_visit_frequency') return `${value} a week`
+    return String(value)
+  }
+  if (field === 'claim_amount_usd' && value !== null) {
+    const dollars = Number(value)
+    if (Number.isFinite(dollars)) return formatCents(Math.round(dollars * 100))
+  }
+  return String(value)
+}
+
+export const signalValue = (signal: CaseSignal) =>
+  formatValue(signal.field, signal.value, signal.value_status)
+
+/** How the rule checklist reads a signal, in words. */
+export function levelLabel(signal: CaseSignal): string {
+  const flag = typeof signal.value === 'boolean'
+  switch (signal.level) {
+    case 'elevated':
+      return flag ? 'Flag set' : 'Elevated'
+    case 'watch':
+      return 'Watch'
+    case 'normal':
+      return flag ? 'Not set' : 'Below watch'
+    case 'context_only':
+      return 'Context only'
+    case 'unknown':
+      return signal.value_status === 'present' ? 'Not scored' : 'Needs checking'
+  }
+}
+
+/** This care setting's checklist cutoffs, e.g. "Watch 8 a week · Elevated 10 a week". */
+export function cutoffText(signal: CaseSignal): string | null {
+  if (signal.watch_at === null || signal.elevated_at === null) return null
+  const show = (cutoff: number) => formatValue(signal.field, cutoff)
+  return `Watch ${show(signal.watch_at)} · Elevated ${show(signal.elevated_at)}`
 }

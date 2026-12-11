@@ -9,7 +9,7 @@ from typing import Annotated, Self
 from pydantic import Field, StringConstraints, model_validator
 
 from investigator.contracts.assessments import AssessmentBatchInfo, AssessmentSummary, RiskLevel
-from investigator.contracts.citations import CitationKind, CitationRef
+from investigator.contracts.citations import CitationId, CitationKind, CitationRef
 from investigator.contracts.common import CaseId, ContractModel, SourceAvailability
 from investigator.contracts.runtime import LiveAIStatus
 
@@ -45,6 +45,54 @@ class CaseHold(ContractModel):
     related_case_ids: list[CaseId] = Field(default_factory=list, max_length=20)
 
 
+class EvidenceValueStatus(StrEnum):
+    PRESENT = "present"
+    MISSING = "missing"
+    INVALID = "invalid"
+
+
+Supplied = str | int | float | bool | None
+
+
+class ChecklistLevel(StrEnum):
+    """How the rule checklist reads one signal. A set integrity or shared-contact flag counts
+    like an elevated number: either alone makes the checklist at least Moderate."""
+
+    ELEVATED = "elevated"
+    WATCH = "watch"
+    NORMAL = "normal"
+    CONTEXT_ONLY = "context_only"
+    UNKNOWN = "unknown"
+
+
+class CaseSignal(ContractModel):
+    """One screening signal with its supplied value and the checklist's reading. The same ten
+    signals, in the same order, on every case, so cases can be compared side by side."""
+
+    field: ShortText
+    label: ShortText
+    value: Supplied
+    value_status: EvidenceValueStatus
+    level: ChecklistLevel
+    watch_at: float | None
+    elevated_at: float | None
+    """This care setting's cutoffs for a scored number; None for flags and context."""
+    citation_id: CitationId
+
+    @model_validator(mode="after")
+    def _value_matches_status(self) -> Self:
+        if self.value_status is EvidenceValueStatus.MISSING and self.value is not None:
+            raise ValueError("a missing value must be null, never a placeholder such as 0")
+        if self.value_status is not EvidenceValueStatus.PRESENT and self.level not in (
+            ChecklistLevel.UNKNOWN,
+            ChecklistLevel.CONTEXT_ONLY,
+        ):
+            raise ValueError("the checklist cannot score a missing or invalid value")
+        if (self.watch_at is None) != (self.elevated_at is None):
+            raise ValueError("a scored signal has both cutoffs")
+        return self
+
+
 class QueueItem(ContractModel):
     case_id: CaseId
     care_type: ShortText
@@ -55,7 +103,7 @@ class QueueItem(ContractModel):
     rule_baseline_risk: RiskLevel
     assessment: AssessmentSummary
     holds: list[CaseHold] = Field(default_factory=list, max_length=10)
-    pattern_tags: list[ShortText] = Field(default_factory=list, max_length=10)
+    signals: list[CaseSignal] = Field(max_length=16)
 
     @model_validator(mode="after")
     def _assessment_is_for_this_case(self) -> Self:
@@ -93,18 +141,12 @@ class QueueResponse(ContractModel):
         return self
 
 
-class EvidenceValueStatus(StrEnum):
-    PRESENT = "present"
-    MISSING = "missing"
-    INVALID = "invalid"
-
-
 class EvidenceItem(ContractModel):
     """One supplied field as the investigator sees it, linked to its original source."""
 
     citation: CitationRef
     label: ShortText
-    value: str | int | float | bool | None
+    value: Supplied
     value_status: EvidenceValueStatus
 
     @model_validator(mode="after")
@@ -128,6 +170,7 @@ class CaseDetail(ContractModel):
     rule_baseline_risk: RiskLevel
     current_assessment: AssessmentSummary
     holds: list[CaseHold] = Field(default_factory=list, max_length=10)
+    signals: list[CaseSignal] = Field(max_length=16)
     evidence: list[EvidenceItem]
     sources: list[SourceAvailability]
     batch: AssessmentBatchInfo
@@ -140,6 +183,9 @@ class CaseDetail(ContractModel):
         for item in self.evidence:
             if item.citation.case_id != self.case_id:
                 raise ValueError(f"{item.citation.citation_id} belongs to a different case")
+        for signal in self.signals:
+            if not signal.citation_id.startswith(f"E:{self.case_id}:"):
+                raise ValueError(f"{signal.citation_id} belongs to a different case")
         source_ids = [source.source_id for source in self.sources]
         if len(source_ids) != len(set(source_ids)):
             raise ValueError("each source may appear only once")
