@@ -10,6 +10,7 @@ import {
 import type { ApiClient } from '../../api/client'
 import { ApiRequestError } from '../../api/errors'
 import type { ChatMessage, ChatThread } from '../../api/types'
+import { readable, relevantGaps } from './chatText'
 import './conversation.css'
 
 export interface ConversationPanelProps {
@@ -20,6 +21,8 @@ export interface ConversationPanelProps {
   onOpenCitation: (citationId: string) => void
   /** Called with the newest version after a reassessment, or when the screen is stale. */
   onAssessmentChanged?: (assessmentId: string) => void
+  /** Questions built from this case's assessment; generic ones are used when absent. */
+  starters?: string[]
 }
 
 const REPLY_KIND: Record<NonNullable<ChatMessage['reply_kind']>, string> = {
@@ -34,9 +37,6 @@ const STARTERS = [
   'What should I check first?',
   'Have the payments been checked?',
 ]
-
-// Citations past this count fold behind a toggle, so long answers stay readable.
-const VISIBLE_CITATIONS = 4
 
 interface Attached {
   documentId: string
@@ -81,35 +81,33 @@ function Citations({
   message: ChatMessage
   onOpenCitation: (citationId: string) => void
 }) {
-  const [expanded, setExpanded] = useState(false)
-  const shown = expanded ? message.citations : message.citations.slice(0, VISIBLE_CITATIONS)
-  const hidden = message.citations.length - shown.length
   return (
-    <ul className="chat-citations" aria-label="Citations">
-      {shown.map((citation) => (
-        <li key={citation.citation_id}>
-          <button type="button" onClick={() => onOpenCitation(citation.citation_id)}>
-            {citation.label}
-          </button>
-        </li>
-      ))}
-      {hidden > 0 && (
-        <li>
-          <button type="button" className="chat-more" onClick={() => setExpanded(true)}>
-            +{hidden} more
-          </button>
-        </li>
-      )}
-    </ul>
+    <details className="chat-sources">
+      <summary>
+        Sources ({message.citations.length})
+      </summary>
+      <ul className="chat-citations" aria-label="Citations">
+        {message.citations.map((citation) => (
+          <li key={citation.citation_id}>
+            <button type="button" onClick={() => onOpenCitation(citation.citation_id)}>
+              {citation.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
 function Message({
   message,
+  question,
   assessmentId,
   onOpenCitation,
 }: {
   message: ChatMessage
+  /** The investigator's question this reply answers, used to pick relevant source gaps. */
+  question: string
   assessmentId: string
   onOpenCitation: (citationId: string) => void
 }) {
@@ -128,8 +126,9 @@ function Message({
       </li>
     )
   }
-  // Unconnected sources stay visible, so "no data" is never read as "no problem".
-  const unavailable = message.sources_checked.filter((s) => s.status !== 'available')
+  // A source the question depends on stays visible when unconnected, so "no data" is never
+  // read as "no problem"; unrelated gaps are not repeated on every reply.
+  const unavailable = relevantGaps(message, question)
   const version = versionOf(message.assessment_id)
   return (
     <li className="chat-row chat-row-ai">
@@ -141,10 +140,10 @@ function Message({
           {message.reply_kind ? REPLY_KIND[message.reply_kind] : 'Reply'}
           {message.assessment_id !== assessmentId && version && ` · about v${version}`}
         </span>
-        <p>{message.text}</p>
+        <p>{readable(message.text)}</p>
         {message.suggested_step && (
           <p className="chat-step">
-            <strong>Suggested step:</strong> {message.suggested_step}
+            <strong>Suggested step:</strong> {readable(message.suggested_step)}
           </p>
         )}
         {message.citations.length > 0 && (
@@ -152,7 +151,7 @@ function Message({
         )}
         {unavailable.length > 0 && (
           <p className="chat-meta">
-            Not available:{' '}
+            Not checked (unknown, not clean):{' '}
             {unavailable
               .map((s) => `${s.display_name} (${(s.reason_code ?? s.status).replaceAll('_', ' ')})`)
               .join(', ')}
@@ -171,6 +170,7 @@ export function ConversationPanel({
   assessmentId,
   onOpenCitation,
   onAssessmentChanged,
+  starters = STARTERS,
 }: ConversationPanelProps) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [question, setQuestion] = useState('')
@@ -348,10 +348,15 @@ export function ConversationPanel({
       <div className="chat-scroll" ref={scroller}>
         {thread.messages.length > 0 ? (
           <ol className="chat-messages">
-            {thread.messages.map((message) => (
+            {thread.messages.map((message, index) => (
               <Message
                 key={message.message_id}
                 message={message}
+                question={
+                  thread.messages
+                    .slice(0, index)
+                    .findLast((m) => m.role === 'investigator')?.text ?? ''
+                }
                 assessmentId={assessmentId}
                 onOpenCitation={onOpenCitation}
               />
@@ -372,7 +377,7 @@ export function ConversationPanel({
             </div>
             {live && (
               <div className="chat-starters" aria-label="Suggested questions">
-                {STARTERS.map((starter) => (
+                {starters.map((starter) => (
                   <button key={starter} type="button" disabled={busy} onClick={() => send(starter)}>
                     {starter}
                   </button>
@@ -391,6 +396,15 @@ export function ConversationPanel({
         )}
       </div>
 
+      {live && thread.messages.length > 0 && !busy && (
+        <div className="chat-starters chat-starters-inline" aria-label="Suggested questions">
+          {starters.slice(0, 3).map((starter) => (
+            <button key={starter} type="button" onClick={() => send(starter)}>
+              {starter}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <ErrorNote error={error} />}
       {!live && (
         <p className="chat-off" role="note">

@@ -19,7 +19,6 @@ import {
   callLabel,
   CONFIDENCE_MEANING,
   evidenceValue,
-  fieldName,
   reasonText,
   RISK_LABELS,
   SOURCE_LABELS,
@@ -33,6 +32,20 @@ import { WriteError } from './WriteError'
 
 type Draft = NonNullable<AssessmentRecord['draft']>
 type OpenCitation = (citationId: string) => void
+
+/** Who wrote a section: the AI drafts, the investigator decides. Shown on each block so the
+ *  split is visible at a glance. */
+function Origin({ by }: { by: 'ai' | 'you' }) {
+  return (
+    <span
+      className={`origin origin-${by}`}
+      aria-hidden="true"
+      title={by === 'ai' ? 'Drafted by the AI; checked in code' : 'Your decision'}
+    >
+      {by === 'ai' ? 'AI draft' : 'Your review'}
+    </span>
+  )
+}
 
 export function Cites({
   ids,
@@ -214,7 +227,9 @@ function FindingsSection({
   return (
     <section className="panel" aria-labelledby="findings-title">
       <div className="panel-header">
-        <h2 id="findings-title">Findings to confirm</h2>
+        <h2 id="findings-title">
+          Confirm the AI's findings <Origin by="you" />
+        </h2>
         {record.findings.length > 0 && (
           <span className="muted small">
             {pending} of {record.findings.length} pending
@@ -230,9 +245,8 @@ function FindingsSection({
       ) : (
         <>
           <p className="muted small">
-            The AI's interpretations of the data. Accept or reject each; a rejection needs a
-            reason. Accepted findings go into the records request, and verdicts inform any
-            reassessment. They never change the case status or the supplied values.
+            Accept or reject each reading of the data. Accepted ones go into the records request;
+            nothing here changes the case status.
           </p>
           <ul className="finding-list">
             {record.findings.map((finding) => (
@@ -356,7 +370,12 @@ function ConcernThreads({
 }) {
   return (
     <section className="threads" aria-labelledby="threads-title">
-      <h3 id="threads-title">How the AI combined the signals</h3>
+      <h3 id="threads-title">
+        Why the AI flagged this <Origin by="ai" />
+      </h3>
+      <p className="muted small">
+        The key signals, grouped into possible concerns. The strongest concern sets the risk level.
+      </p>
       <ul>
         {threadsByStrength(record).map((thread) => (
           <li key={thread.title} className={`thread thread-${thread.strength}`}>
@@ -365,14 +384,10 @@ function ConcernThreads({
                 {STRENGTH_LABELS[thread.strength]}
               </span>{' '}
               <strong>{thread.title}</strong>
-              <span className="muted small"> · {thread.signals.map(fieldName).join(' + ')}</span>
             </p>
             <p>{thread.reading}</p>
             <p className="small">
-              <span className="muted">Innocent explanation:</span> {thread.innocent_explanation}
-            </p>
-            <p className="small">
-              <span className="muted">Settled by:</span> {thread.deciding_record}
+              <span className="muted">Could also be innocent:</span> {thread.innocent_explanation}
             </p>
             <Cites ids={thread.evidence_ids} labels={labels} onOpen={onOpen} />
           </li>
@@ -417,18 +432,20 @@ export function OverviewTab({
         <VersionChange versions={versions} current={summary} />
         <p className="lead">{summary.takeaway}</p>
         {draft && <ConcernThreads record={record} labels={labels} onOpen={onOpenCitation} />}
-        <section className="signal-details" aria-labelledby="key-signals-title">
-          <h3 id="key-signals-title">Key signals</h3>
-          <p className="muted small">
-            The signals the AI relied on, with each value and where it sits among same-setting
-            cases. Open a row for the AI's reason.
-          </p>
+        <details className="signal-details" open={!draft}>
+          <summary>
+            <h3 id="key-signals-title">All signals</h3>
+            <span className="muted small">
+              {' '}
+              Each value, how it compares with similar cases, and how the AI used it
+            </span>
+          </summary>
           <SignalRows
             signals={detail.signals}
             weighting={draft?.signal_weighting ?? []}
             onOpen={onOpenCitation}
           />
-        </section>
+        </details>
       </section>
 
       <FindingsSection
@@ -444,7 +461,7 @@ export function OverviewTab({
 
       <section className="panel" aria-labelledby="next-title">
         <h2 id="next-title">
-          Next steps
+          Suggested next steps <Origin by="ai" />
           {draft && (
             <span className="h3-note"> · {ACTION_LABELS[draft.recommended_action.action_type]}</span>
           )}

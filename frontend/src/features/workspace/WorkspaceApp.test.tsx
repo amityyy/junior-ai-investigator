@@ -180,7 +180,7 @@ describe('CaseView', () => {
 
     const { draft } = examples.assessmentDetailFixture.assessment
     const thread = draft!.concern_threads[0]!
-    const threads = await screen.findByRole('region', { name: 'How the AI combined the signals' })
+    const threads = await screen.findByRole('region', { name: 'Why the AI flagged this' })
     expect(threads).toHaveTextContent(`Strong ${thread.title}`)
     expect(threads).toHaveTextContent(thread.innocent_explanation)
     expect(screen.getByText(`Strongest concern: ${thread.title} (strong)`)).toBeInTheDocument()
@@ -340,7 +340,7 @@ describe('CaseView', () => {
     const decideFinding = vi.fn().mockResolvedValue({})
     render(<WorkspaceApp client={caseClient({ decideFinding })} />)
 
-    const why = await screen.findByRole('region', { name: 'Findings to confirm' })
+    const why = await screen.findByRole('region', { name: "Confirm the AI's findings" })
     expect(why).toHaveTextContent(`Rejected: ${examples.caseReview.finding_decisions[0]!.reason}`)
     fireEvent.click(within(why).getByRole('button', { name: 'Accept' }))
 

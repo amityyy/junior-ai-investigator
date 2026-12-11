@@ -161,9 +161,23 @@
   font-size: 0.72rem;
 }
 
-.chat-citations button.chat-more {
-  background: var(--surface);
+.chat-sources {
+  margin-top: 0.35rem;
+}
+
+.chat-sources > summary {
+  cursor: pointer;
   color: var(--neutral);
+  font-size: 0.75rem;
+}
+
+.chat-starters.chat-starters-inline {
+  padding: 0.4rem 1.1rem 0;
+}
+
+.chat-starters.chat-starters-inline button {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.6rem;
 }
 
 .chat-meta {

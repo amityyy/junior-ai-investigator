@@ -36,6 +36,7 @@ import { RecordsRequestEditor } from './RecordsRequestEditor'
 import { ReviewPanel } from './ReviewPanel'
 import { CASE_TABS, caseHref, laneHref, type CaseTab } from './routing'
 import { toApiRequestError, useResource } from './useResource'
+import { caseStarters } from './starters'
 import { WriteError } from './WriteError'
 
 export interface ConversationSlotProps {
@@ -45,6 +46,8 @@ export interface ConversationSlotProps {
   onOpenCitation: (citationId: string) => void
   /** Reloads the case, for example after a reassessment saves a newer version. */
   onAssessmentChanged: () => void
+  /** Suggested questions built from this case's assessment. */
+  starters?: string[]
 }
 
 /** Where PR #7 mounts the Ask this case panel, without rewriting the case shell. */
@@ -517,8 +520,12 @@ function CaseBody({
   }
 
   // Action-bar buttons open the Decision tab and bring the chosen form into view.
-  const scrollTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  const scrollTo = (id: string) => {
+    const target = document.getElementById(id)
+    // A folded section opens when its action button is used.
+    target?.querySelectorAll('details').forEach((d) => (d.open = true))
+    target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
   useEffect(() => {
     if (!pendingSection.current || tab !== 'decision' || !review) return
     scrollTo(pendingSection.current)
@@ -709,6 +716,7 @@ function CaseBody({
         client={client}
         detail={detail}
         assessmentId={assessmentId}
+        starters={caseStarters(assessment, detail.signals)}
         citation={citation}
         notes={review?.notes ?? []}
         onCloseCitation={() => setCitation(null)}
@@ -724,6 +732,7 @@ function CaseSide({
   client,
   detail,
   assessmentId,
+  starters,
   citation,
   notes,
   onCloseCitation,
@@ -734,6 +743,7 @@ function CaseSide({
   client: ApiClient
   detail: CaseDetail
   assessmentId: string
+  starters: string[]
   citation: string | null
   notes: CaseReview['notes']
   onCloseCitation: () => void
@@ -758,6 +768,7 @@ function CaseSide({
           assessmentId,
           onOpenCitation,
           onAssessmentChanged: reloadCase,
+          starters,
         })
       ) : (
         <section className="panel muted" aria-label="Ask this case">

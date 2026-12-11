@@ -16,7 +16,7 @@ from investigator.assessments.prompt import (
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.conversation import ChatMessage, MessageRole
 
-CHAT_PROMPT_VERSION = "2026-12-11.2"
+CHAT_PROMPT_VERSION = "2026-12-11.3"
 # Four completed exchanges keep context without resending the whole thread.
 RECENT_EXCHANGES = 4
 
@@ -47,7 +47,9 @@ Rules:
 - Never state that fraud happened, guess intent or recommend denying a claim.
 - kind: answer, clarify (ask one specific question), not_available (the needed source is not
   connected), or updated_view (your view changed; cite what changed with E or D IDs).
-- suggested_step: one concrete next check the investigator could take, or null.
+- suggested_step: one concrete next check, only when the question asks what to do or check
+  next, or the answer leaves a specific gap a record would close. Otherwise null: do not add
+  a step to a factual or explanatory answer.
 - message: plain language, under 1200 characters.
 
 {PEER_AMOUNT_INSTRUCTION.rstrip()}

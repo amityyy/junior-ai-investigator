@@ -4,6 +4,7 @@ import { examples } from '../../test/examples'
 import { computeBriefing } from './briefing'
 import { citationLabels, parseCitation } from './citations'
 import { parseRoute, routeHref } from './routing'
+import { caseStarters } from './starters'
 
 describe('computeBriefing', () => {
   it('counts calls, lanes and progress from the queue and links shared claim numbers once', () => {
@@ -94,5 +95,29 @@ describe('citationLabels', () => {
     expect(labels.get('E:C9002:amount_vs_peer_avg_pct')).toBe('Billing vs. peers: 50% above')
     expect(labels.get('E:C9002:weekend_billing_ratio')).toBe('Weekend billing: 40%')
     expect(labels.get('K:test-compare-lines')).toBe('Test publisher: Section 1')
+  })
+})
+
+describe('caseStarters', () => {
+  const { assessment } = examples.assessmentDetailFixture
+  const signals = examples.caseDetailFixture.signals
+
+  it('asks about this case: its risk, a set flag and its strongest concern', () => {
+    const questions = caseStarters(assessment, signals)
+    expect(questions[0]).toBe(`Why is this ${assessment.summary.risk_level} risk?`)
+    expect(questions).toContain('Could the duplicate or overlap be a correction?')
+    expect(questions).toContain(`What would rule out "${assessment.draft!.concern_threads[0]!.title}"?`)
+    expect(questions.length).toBeLessThanOrEqual(4)
+  })
+
+  it('skips the flag question when no duplicate or overlap flag is set', () => {
+    const quiet = signals.map((s) =>
+      s.field === 'duplicate_service_billed' || s.field === 'service_overlap_other_provider'
+        ? { ...s, value: 0 }
+        : s,
+    )
+    expect(caseStarters(assessment, quiet)).not.toContain(
+      'Could the duplicate or overlap be a correction?',
+    )
   })
 })
