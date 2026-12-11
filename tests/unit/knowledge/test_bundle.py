@@ -46,7 +46,7 @@ def test_the_real_bundle_holds_only_public_federal_sources() -> None:
 
     hosts = {source.url.host for source in bundle.manifest.sources}
     assert hosts == {"www.cms.gov", "oig.hhs.gov", "acl.gov", "www.govinfo.gov"}
-    assert len(bundle.manifest.sources) == 7
+    assert len(bundle.manifest.sources) == 8
     assert all(source.scope for source in bundle.manifest.sources)
 
 

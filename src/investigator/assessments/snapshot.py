@@ -18,9 +18,10 @@ from investigator.contracts.assessment_detail import (
     AssessmentRecord,
     CitationResolution,
 )
-from investigator.contracts.assessments import Confidence, RiskLevel
+from investigator.contracts.assessments import AssessmentKind, RiskLevel
 from investigator.contracts.cases import (
     CaseDetail,
+    ChecklistLevel,
     Lane,
     LaneCount,
     QueueItem,
@@ -50,6 +51,7 @@ from investigator.referrals import (
     ReferralReader,
     evidence_items,
 )
+from investigator.rules.signals import case_signals
 from investigator.sources.registry import (
     INVESTIGATOR_UPLOAD_SOURCE_ID,
     SourceRegistry,
@@ -59,9 +61,10 @@ from investigator.sources.registry import (
 SOURCE_ID = "assessment_batch"
 STALE_BATCH = "stale_batch"
 
-# Most urgent first; within a risk level, lower confidence first so unsure calls get eyes sooner.
+# Most urgent first. Within a risk level, AI-vs-rules disagreements come first (the design's
+# "look first where they disagree"), then cases where the checklist flags more signals, so the
+# fullest patterns lead. Confidence is not used: it barely separates cases (see the report).
 _RISK_ORDER = {RiskLevel.HIGH: 0, RiskLevel.MODERATE: 1, RiskLevel.UNCERTAIN: 2, RiskLevel.LOW: 3}
-_CONFIDENCE_ORDER = {None: 0, Confidence.LOW: 1, Confidence.MEDIUM: 2, Confidence.HIGH: 3}
 
 
 class SnapshotAssessmentReader:
@@ -108,7 +111,9 @@ class SnapshotAssessmentReader:
             ),
             key=lambda item: (
                 _RISK_ORDER[item.assessment.risk_level],
-                _CONFIDENCE_ORDER[item.assessment.confidence],
+                not _disagrees_with_rules(item),
+                -_flagged(item, ChecklistLevel.ELEVATED),
+                -_flagged(item, ChecklistLevel.WATCH),
                 item.case_id,
             ),
         )
@@ -135,6 +140,7 @@ class SnapshotAssessmentReader:
             rule_baseline_risk=record.rule_comparison.baseline_risk,
             current_assessment=record.summary,
             holds=record.holds,
+            signals=case_signals(referral),
             evidence=evidence_items(referral),
             sources=self._sources(case_id, record),
             batch=stored.info,
@@ -211,6 +217,7 @@ class SnapshotAssessmentReader:
             rule_baseline_risk=record.rule_comparison.baseline_risk,
             assessment=record.summary,
             holds=record.holds,
+            signals=case_signals(referral),
         )
 
     def _sources(self, case_id: str, record: AssessmentRecord) -> list[SourceAvailability]:
@@ -250,6 +257,18 @@ def _care_type(referral: Referral) -> str:
 def _unavailable(reason: str) -> AssessmentBatchRead:
     return AssessmentBatchRead(
         status=SourceStatus.UNAVAILABLE, source_id=SOURCE_ID, reason_code=reason
+    )
+
+
+def _flagged(item: QueueItem, level: ChecklistLevel) -> int:
+    return sum(signal.level is level for signal in item.signals)
+
+
+def _disagrees_with_rules(item: QueueItem) -> bool:
+    # Matches the briefing: a rules-only fallback carries the rule band, so it never disagrees.
+    return (
+        item.assessment.ref.kind is AssessmentKind.AI_DRAFT
+        and item.assessment.risk_level is not item.rule_baseline_risk
     )
 
 

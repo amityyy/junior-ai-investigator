@@ -16,7 +16,7 @@ from investigator.contracts.assessment_detail import (
     HypothesisKind,
     SignalWeight,
 )
-from investigator.contracts.assessments import RiskLevel, TriageCall
+from investigator.contracts.assessments import Confidence, RiskLevel, TriageCall
 from investigator.contracts.citations import (
     CitationKind,
     InvalidCitationIdError,
@@ -30,6 +30,13 @@ MAX_TEXT = 300
 MAX_TAKEAWAY = 400
 
 _SIGNALS = frozenset(field.value for field in ReferralField)
+# Raw column names such as weekend_billing_ratio in text meant for a person. Single words like
+# "state" are ordinary English, so only names with an underscore count.
+_FIELD_NAME = re.compile(
+    r"\b(?:"
+    + "|".join(sorted((name for name in _SIGNALS if "_" in name), key=len, reverse=True))
+    + r")\b"
+)
 # Conclusions the AI must never draw: fraud findings, intent, claim denial or confirmed payment.
 _PROHIBITED = re.compile(
     r"\bfraud (?:occurred|happened|was committed|is confirmed|has been confirmed)\b"
@@ -61,10 +68,10 @@ _NEGATED = re.compile(r"\bnot\s+(?:actually\s+)?$", re.IGNORECASE)
 def states_conclusion(text: str) -> bool:
     """True if the text asserts a prohibited conclusion. "If duplicate billing is confirmed"
     describes what would change the call, so a conditional word just before it is allowed."""
-    return any(not _is_conditional(text, match.start()) for match in _PROHIBITED.finditer(text))
+    return any(not is_conditional(text, match.start()) for match in _PROHIBITED.finditer(text))
 
 
-def _is_conditional(text: str, position: int) -> bool:
+def is_conditional(text: str, position: int) -> bool:
     start = text.rfind(".", 0, position) + 1
     return _CONDITIONAL.search(text[start:position]) is not None
 
@@ -178,10 +185,29 @@ class _Checker:
             self._fail("hypotheses need at least one concerning and one legitimate explanation")
         if d.recommended_action.action_type is ActionType.COMPLETE_REVIEW and self.pack.case.holds:
             self._fail("complete_review is not allowed while a safety hold applies")
-        if d.triage_call is TriageCall.LIKELY_FALSE_POSITIVE and d.risk_level is RiskLevel.HIGH:
-            self._fail("a likely false positive cannot be High priority")
-        if d.triage_call is TriageCall.LIKELY_GENUINE_CONCERN and d.risk_level is RiskLevel.LOW:
-            self._fail("a likely genuine concern cannot be Low priority")
+        self._call_matches_risk()
+        if d.confidence is Confidence.HIGH and self.pack.case.baseline.unknown_inputs:
+            self._fail("confidence cannot be high while a value the call needs is missing")
+
+    def _call_matches_risk(self) -> None:
+        """The call is defined by the risk level and the best-fit hypothesis, so the same reading
+        of a case always gets the same label."""
+        d = self.draft
+        first = d.hypotheses[0].kind if d.hypotheses else None
+        risk, call = d.risk_level, d.triage_call
+        if risk is RiskLevel.LOW:
+            expected = TriageCall.LIKELY_FALSE_POSITIVE
+        elif risk is not RiskLevel.HIGH:
+            expected = TriageCall.NEEDS_VERIFICATION
+        elif first is HypothesisKind.CONCERNING:
+            expected = TriageCall.LIKELY_GENUINE_CONCERN
+        else:
+            expected = TriageCall.NEEDS_VERIFICATION
+        if call is not expected:
+            ranked = f" with a {first.value} hypothesis ranked first" if first else ""
+            self._fail(f"a {risk.value} call{ranked} must be {expected.value}, not {call.value}")
+        if risk is RiskLevel.LOW and first is HypothesisKind.CONCERNING:
+            self._fail("a Low call must rank a legitimate hypothesis first")
 
     def _wording(self) -> None:
         if numbers_in(self.draft.takeaway):
@@ -196,25 +222,30 @@ class _Checker:
                 self._fail(f"{name} states a conclusion the AI may not draw")
             if not self._peer_comparison_matches(text):
                 self._fail(f"{name} contradicts the signed amount_vs_peer_avg_pct comparison")
+            if field := _FIELD_NAME.search(text):
+                self._fail(f"{name} uses the field name {field.group()}; describe it in words")
 
     def _peer_comparison_matches(self, text: str) -> bool:
         delta = self.pack.peer_amount_delta
         for match in _PEER_COMPARISON.finditer(text):
             relation = match["relation"].lower().replace("-", " ")
             amount = match["amount"]
-            if (relation == "of" and amount is None) or _is_conditional(text, match.start()):
+            if (relation == "of" and amount is None) or is_conditional(text, match.start()):
                 continue
             if delta is None or relation == "of":
                 return False
+            near = abs(delta) < PEER_AMOUNT_CUTOFF.watch
+            # "At peer level" is a loose closeness claim ("essentially at peer level" for -1%),
+            # so it is judged like "near"; direction words must match the sign exactly.
             matches = {
                 "above": delta > 0,
                 "higher than": delta > 0,
                 "below": delta < 0,
                 "lower than": delta < 0,
-                "at": delta == 0,
-                "equal to": delta == 0,
-                "near": abs(delta) < PEER_AMOUNT_CUTOFF.watch,
-                "close to": abs(delta) < PEER_AMOUNT_CUTOFF.watch,
+                "at": near,
+                "equal to": near,
+                "near": near,
+                "close to": near,
             }[relation]
             magnitude_matches = amount is None or Decimal(amount.replace(",", "")) == Decimal(
                 str(abs(delta))

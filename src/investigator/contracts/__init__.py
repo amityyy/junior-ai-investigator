@@ -31,6 +31,8 @@ from investigator.contracts.assessments import (
 from investigator.contracts.cases import (
     CaseDetail,
     CaseHold,
+    CaseSignal,
+    ChecklistLevel,
     EvidenceItem,
     EvidenceValueStatus,
     HoldCode,
@@ -52,7 +54,6 @@ from investigator.contracts.citations import (
     investigator_note_citation,
     parse_citation_id,
     public_guidance_citation,
-    team_conclusion_citation,
 )
 from investigator.contracts.common import (
     CareSetting,
@@ -167,10 +168,12 @@ __all__ = [
     "CaseId",
     "CaseNote",
     "CaseReview",
+    "CaseSignal",
     "ChatMessage",
     "ChatRequest",
     "ChatThread",
     "ChatTurn",
+    "ChecklistLevel",
     "CitationId",
     "CitationKind",
     "CitationRef",
@@ -260,5 +263,4 @@ __all__ = [
     "make_assessment_id",
     "parse_citation_id",
     "public_guidance_citation",
-    "team_conclusion_citation",
 ]

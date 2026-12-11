@@ -4,13 +4,19 @@ attachments named by ID, and the question. Case data reaches it only through rea
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
-from investigator.assessments.prompt import PEER_AMOUNT_INSTRUCTION
+from investigator.assessments.prompt import (
+    PEER_AMOUNT_INSTRUCTION,
+    READING_THE_DATA,
+    capped,
+    feedback_text,
+)
 from investigator.contracts.assessment_detail import AssessmentRecord
 from investigator.contracts.conversation import ChatMessage, MessageRole
 
-CHAT_PROMPT_VERSION = "2026-12-10.2"
+CHAT_PROMPT_VERSION = "2026-12-10.6"
 # Four completed exchanges keep context without resending the whole thread.
 RECENT_EXCHANGES = 4
 
@@ -42,13 +48,8 @@ Rules:
 - suggested_step: one concrete next check the investigator could take, or null.
 - message: plain language, under 1200 characters.
 
-Reading the data:
 {PEER_AMOUNT_INSTRUCTION.rstrip()}
-- Confidence is confidence in the triage recommendation, not a probability of fraud.
-- Flags can be correlated (duplicate billing and service overlap often come from one billing
-  error), so do not count them as independent proof.
-- A plausible benign explanation is not counter-evidence until a record shows it. A recent
-  policy change alone does not explain duplicate billing.
+{READING_THE_DATA.rstrip()}
 """
 
 
@@ -92,6 +93,14 @@ def chat_input(
             ],
         }
     ]
+
+
+def with_reply_feedback(
+    items: list[dict[str, Any]], problems: Sequence[str]
+) -> list[dict[str, Any]]:
+    """The same turn plus what the code checks rejected in the previous reply."""
+    text = feedback_text(capped(problems), output="reply")
+    return [*items, {"role": "user", "content": [{"type": "input_text", "text": text}]}]
 
 
 def _recent(history: list[ChatMessage]) -> list[dict[str, Any]]:

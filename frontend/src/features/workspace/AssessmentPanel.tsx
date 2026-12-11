@@ -8,32 +8,29 @@ import type {
   CaseDetail,
   CaseReview,
   LabeledFinding,
+  SourceAvailability,
 } from '../../api/types'
 import { formatUtc } from '../runtime/runtimeLabels'
 import { citationLabels } from './citations'
 import {
   ACTION_LABELS,
+  CALL_LABELS,
+  CALL_MEANING,
   callLabel,
+  CONFIDENCE_MEANING,
   evidenceValue,
   reasonText,
   RISK_LABELS,
   SOURCE_LABELS,
-  WEIGHT_LABELS,
 } from './labels'
-import { caseHref } from './routing'
+import { SignalRows } from './signals'
 import { toApiRequestError } from './useResource'
 import { WriteError } from './WriteError'
 
 type Draft = NonNullable<AssessmentRecord['draft']>
 type OpenCitation = (citationId: string) => void
 
-/** One related referral and why it is shown. Related means a shared claim or flag pattern only. */
-export interface RelatedCase {
-  caseId: string
-  reason: string
-}
-
-function Cites({
+export function Cites({
   ids,
   labels,
   onOpen,
@@ -54,39 +51,13 @@ function Cites({
   )
 }
 
-// The call's citations, case facts first; the rest fold away so the summary stays short.
-function BasedOn({
-  ids,
-  labels,
-  onOpen,
-}: {
-  ids: string[]
-  labels: Map<string, string>
-  onOpen: OpenCitation
-}) {
-  const [all, setAll] = useState(false)
-  if (ids.length === 0) return null
-  const ordered = [...ids].sort((a, b) => Number(a.startsWith('K:')) - Number(b.startsWith('K:')))
-  const shown = all ? ordered : ordered.slice(0, 5)
-  return (
-    <p className="based-on">
-      <span className="muted small">Based on</span>
-      <Cites ids={shown} labels={labels} onOpen={onOpen} />
-      {ordered.length > shown.length && (
-        <button type="button" className="link-button small" onClick={() => setAll(true)}>
-          +{ordered.length - shown.length} more
-        </button>
-      )}
-    </p>
-  )
-}
-
 function FindingRow({
   client,
   caseId,
   assessmentId,
   finding,
   decision,
+  canDecide,
   labels,
   onOpen,
   onChanged,
@@ -97,6 +68,7 @@ function FindingRow({
   assessmentId: string
   finding: LabeledFinding
   decision: CaseReview['finding_decisions'][number] | undefined
+  canDecide: boolean
   labels: Map<string, string>
   onOpen: OpenCitation
   onChanged: () => void
@@ -131,16 +103,31 @@ function FindingRow({
     <li className={`finding finding-${state}`}>
       <div className="finding-head">
         <p>{finding.text}</p>
+        {canDecide && (
+          <div className="finding-actions">
+            {/* Accepting twice adds nothing; rejecting again is allowed with a new reason. */}
+            <button
+              type="button"
+              onClick={() => save('accepted')}
+              disabled={saving || decision?.verdict === 'accepted'}
+            >
+              Accept
+            </button>
+            <button type="button" onClick={() => setRejecting(true)} disabled={saving}>
+              Reject…
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="finding-meta">
         <span className={`badge verdict-badge verdict-badge-${state}`}>
           {state === 'accepted' ? 'Accepted' : state === 'rejected' ? 'Rejected' : 'Pending'}
         </span>
-      </div>
-      <div>
         <span className="badge">{SOURCE_LABELS[finding.label]}</span>
         <Cites ids={finding.evidence.map((ref) => ref.citation_id)} labels={labels} onOpen={onOpen} />
       </div>
       {decision && (
-        <p className={`verdict verdict-${decision.verdict}`} role="status">
+        <p className={`verdict verdict-${decision.verdict} small`} role="status">
           {decision.verdict === 'accepted' ? 'Accepted' : `Rejected: ${decision.reason ?? ''}`}
           <span className="muted">
             {' '}
@@ -148,19 +135,6 @@ function FindingRow({
           </span>
         </p>
       )}
-      <div className="actions">
-        {/* Accepting twice adds nothing; rejecting again is allowed with a new reason. */}
-        <button
-          type="button"
-          onClick={() => save('accepted')}
-          disabled={saving || decision?.verdict === 'accepted'}
-        >
-          Accept
-        </button>
-        <button type="button" onClick={() => setRejecting(true)} disabled={saving}>
-          Reject…
-        </button>
-      </div>
       {rejecting && (
         <div className="move-form">
           <label className="field">
@@ -205,262 +179,251 @@ function VersionChange({
   )
 }
 
-/** Overview tab: what the AI concluded, why, what is uncertain and what to do next. */
-export function OverviewTab({
+/** The investigator's accept/reject on each AI interpretation, next to the evidence it cites. */
+function FindingsSection({
+  client,
   record,
-  detail,
-  versions,
-  related,
-  onOpenCitation,
+  review,
+  current,
+  labels,
+  onOpen,
+  onChanged,
+  onRefresh,
 }: {
+  client: ApiClient
   record: AssessmentRecord
-  detail: CaseDetail
-  versions: AssessmentSummary[]
-  related: RelatedCase[]
-  onOpenCitation: OpenCitation
+  review: CaseReview | null
+  current: boolean
+  labels: Map<string, string>
+  onOpen: OpenCitation
+  onChanged: () => void
+  onRefresh: () => void
 }) {
-  const labels = citationLabels(record)
-  const { draft, summary } = record
-  const values = new Map(detail.evidence.map((item) => [item.citation.citation_id, item]))
-  const signal = (name: string) => {
-    const item = values.get(`E:${detail.case_id}:${name}`)
-    const label = item?.label ?? name.replaceAll('_', ' ')
-    return item ? `${label}: ${evidenceValue(item)}` : label
-  }
-  const weights = draft?.signal_weighting ?? []
-  const drivers = weights.filter((w) => w.weight === 'drives_call')
-  const supports = weights.filter((w) => w.weight === 'supports')
-  const discounted = weights.filter((w) => w.weight === 'discounted')
-  const alternative = draft?.hypotheses.find((h) => h.kind === 'legitimate')
-  const missing = detail.sources.filter((source) => source.status !== 'available')
+  const caseId = record.summary.ref.case_id
+  const assessmentId = record.summary.ref.assessment_id
+  // Finding IDs restart per version, so only verdicts on the version on screen count.
+  const decisions = new Map(
+    (review && current ? review.finding_decisions : []).map((item) => [item.finding_id, item]),
+  )
+  const pending = record.findings.filter((f) => !decisions.has(f.finding_id)).length
 
   return (
-    <section className="panel overview" aria-labelledby="overview-title">
-      <h2 id="overview-title" className="visually-hidden">
-        Overview
-      </h2>
-      <VersionChange versions={versions} current={summary} />
-
-      <div className="overview-summary">
-        <h3>Executive summary</h3>
-        <p className="lead">{summary.takeaway}</p>
-        <BasedOn
-          ids={summary.citations.map((ref) => ref.citation_id)}
-          labels={labels}
-          onOpen={onOpenCitation}
-        />
+    <section className="panel" aria-labelledby="findings-title">
+      <div className="panel-header">
+        <h2 id="findings-title">Findings to confirm</h2>
+        {record.findings.length > 0 && (
+          <span className="muted small">
+            {pending} of {record.findings.length} pending
+          </span>
+        )}
       </div>
-
-      <div className="overview-grid">
-        <div className="overview-card">
-          <h3>Key risk drivers</h3>
-          {drivers.length + supports.length === 0 ? (
-            <p className="muted small">No AI signal weighting (rules-only fallback).</p>
-          ) : (
-            <ul className="driver-list">
-              {[...drivers, ...supports].map((w) => (
-                <li key={w.signal} className={`driver driver-${w.weight}`}>
-                  <span className={`badge weight-${w.weight}`}>{WEIGHT_LABELS[w.weight]}</span>
-                  {signal(w.signal)}
-                </li>
-              ))}
-            </ul>
-          )}
-          {discounted.length > 0 && (
-            <p className="muted small">
-              Discounted: {discounted.map((w) => w.signal.replaceAll('_', ' ')).join(', ')}
-            </p>
-          )}
-        </div>
-
-        <div className="overview-card">
-          <h3>Uncertainty</h3>
-          <p className="small">
-            <strong>
-              {summary.confidence ? `${summary.confidence} confidence` : 'No confidence'}
-            </strong>{' '}
-            <span className="muted">in this triage recommendation (not a probability of fraud).</span>
-          </p>
-          {draft && <p className="small">{draft.confidence_reason}</p>}
-          {missing.length > 0 && (
-            <p className="small">
-              <strong>Missing evidence:</strong>{' '}
-              {missing.map((s) => s.display_name).join(', ')}. Unknown, not clean.
-            </p>
-          )}
-        </div>
-
-        <div className="overview-card">
-          <h3>Strongest alternative explanation</h3>
-          {alternative ? (
-            <>
-              <p className="small">{alternative.explanation}</p>
-              <p className="muted small">
-                Not yet verified. The record that would decide it: {alternative.deciding_record}
-              </p>
-            </>
-          ) : (
-            <p className="muted small">None proposed.</p>
-          )}
-        </div>
-
-        <div className="overview-card next-card">
-          <h3>
-            Recommended next step
-            {draft && (
-              <span className="h3-note"> · {ACTION_LABELS[draft.recommended_action.action_type]}</span>
-            )}
-          </h3>
-          <ol className="steps">
-            {record.steps.map((step, index) => (
-              <li key={index}>
-                {step.text}
-                {step.required_by_hold && (
-                  <span className="badge tone-warning">Required by a safety hold</span>
-                )}
-              </li>
-            ))}
-          </ol>
-          {draft && (
-            <p className="muted small">
-              <strong>Would change the call:</strong> {draft.what_would_change_my_mind}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {related.length > 0 && (
+      {record.findings.length === 0 ? (
+        <p className="muted">
+          {record.draft
+            ? 'This assessment has no findings to confirm.'
+            : 'The rules-only fallback makes no findings; it only applies the checklist.'}
+        </p>
+      ) : (
         <>
-          <h3>Related referrals</h3>
-          <ul className="related-list">
-            {related.map((item) => (
-              <li key={item.caseId}>
-                <a className="case-chip" href={caseHref(item.caseId)}>
-                  {item.caseId}
-                </a>
-                <span className="muted small">{item.reason}</span>
-              </li>
+          <p className="muted small">
+            The AI's interpretations of the data. Accept or reject each; a rejection needs a
+            reason. Accepted findings go into the records request, and verdicts inform any
+            reassessment. They never change the case status or the supplied values.
+          </p>
+          <ul className="finding-list">
+            {record.findings.map((finding) => (
+              <FindingRow
+                key={finding.finding_id}
+                client={client}
+                caseId={caseId}
+                assessmentId={assessmentId}
+                finding={finding}
+                decision={decisions.get(finding.finding_id)}
+                canDecide={review !== null && current}
+                labels={labels}
+                onOpen={onOpen}
+                onChanged={onChanged}
+                onRefresh={onRefresh}
+              />
             ))}
           </ul>
-          <p className="muted small">
-            Related by a shared claim number or the same flag pattern only. No provider or member
-            identifiers are supplied, so no network is inferred.
-          </p>
         </>
       )}
     </section>
   )
 }
 
-/** Evidence tab, AI part: how each signal was weighed, the rule cross-check and public guidance. */
-export function EvidenceAnalysis({
+function unknownSource(source: SourceAvailability): string {
+  if (source.reason_code === 'not_connected') return 'not connected'
+  if (source.reason_code === 'not_supplied') return 'nothing supplied yet'
+  return source.status === 'empty' ? 'no matching records' : 'could not be read'
+}
+
+/** What was checked before the investigator saw the draft, and what nobody has checked yet. */
+function TrustCard({ record, detail }: { record: AssessmentRecord; detail: CaseDetail }) {
+  const { draft, summary, rule_comparison: rules, guidance, versions } = record
+  const alternative = draft?.hypotheses.find((h) => h.kind === 'legitimate')
+  const unchecked = detail.sources.filter((source) => source.status !== 'available')
+  const guidanceNote =
+    guidance.status === 'available'
+      ? `${guidance.passages.length} public guidance passage${guidance.passages.length === 1 ? '' : 's'}${
+          guidance.mode === 'keyword_only' ? ' (keyword search)' : ''
+        }`
+      : `no public guidance (${reasonText(guidance.reason_code ?? guidance.status)})`
+
+  return (
+    <section className="panel trust" aria-labelledby="trust-title">
+      <h2 id="trust-title">Trust and limits</h2>
+      <ul className="trust-list">
+        {draft ? (
+          <li className="trust-ok">
+            <strong>Checked in code before you saw it.</strong> Every finding, step and signal
+            weight cites this case's own data, every number matches the referral file, the peer
+            comparison reads the right way, and nothing states fraud, intent or a claim denial. A
+            draft that fails is retried once with the problems listed, then replaced by the
+            rules-only fallback.
+          </li>
+        ) : (
+          <li className="trust-warn">
+            <strong>
+              AI draft unavailable ({reasonText(summary.fallback_reason ?? 'unknown')}).
+            </strong>{' '}
+            This is the labeled rules-only fallback: the checklist's band and fixed first steps,
+            with no AI reasoning.
+          </li>
+        )}
+        <li className={rules.agrees ? 'trust-ok' : 'trust-warn'}>
+          <strong>
+            {rules.agrees
+              ? `The rule checklist agrees: ${RISK_LABELS[rules.baseline_risk]}.`
+              : `The rule checklist says ${RISK_LABELS[rules.baseline_risk]}; the AI says ${RISK_LABELS[rules.assessed_risk]}.`}
+          </strong>{' '}
+          {rules.agrees
+            ? 'Fixed cutoffs scored the same data. Agreement is a consistency check, not proof.'
+            : "Read the AI's signal weighting and reasons before deciding."}
+          <details className="inline-details">
+            <summary>Checklist reasons</summary>
+            <ul>
+              {rules.baseline_reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </details>
+        </li>
+        {summary.confidence && (
+          <li>
+            <strong>
+              {summary.confidence[0]!.toUpperCase() + summary.confidence.slice(1)} confidence
+            </strong>{' '}
+            in this triage call ({CONFIDENCE_MEANING[summary.confidence]}), not a probability of
+            fraud. {draft && <span className="muted">{draft.confidence_reason}</span>}
+          </li>
+        )}
+        {summary.triage_call && (
+          <li>
+            <strong>{CALL_LABELS[summary.triage_call]}:</strong>{' '}
+            {CALL_MEANING[summary.triage_call]}
+          </li>
+        )}
+        {alternative && (
+          <li>
+            <strong>Best innocent explanation:</strong> {alternative.explanation}{' '}
+            <span className="muted">Settled by: {alternative.deciding_record}</span>
+          </li>
+        )}
+        {unchecked.length > 0 && (
+          <li className="trust-warn">
+            <strong>Not checked, so unknown rather than clean:</strong>{' '}
+            {unchecked.map((s) => `${s.display_name} (${unknownSource(s)})`).join(', ')}.
+          </li>
+        )}
+      </ul>
+      <p className="muted small meta-line">
+        {record.model ? `Drafted by ${record.model}` : 'Rules-only fallback'},{' '}
+        {formatUtc(record.generated_at)} · prompt {versions.prompt_version} · {guidanceNote}
+      </p>
+    </section>
+  )
+}
+
+/** Overview: the case on one screen. What the data shows and how the AI weighed it, what to
+ *  confirm, what to do next, and how far to rely on it. */
+export function OverviewTab({
+  client,
   record,
+  detail,
+  review,
+  current,
+  versions,
   onOpenCitation,
+  onReviewChanged,
+  onRefresh,
 }: {
+  client: ApiClient
   record: AssessmentRecord
+  detail: CaseDetail
+  review: CaseReview | null
+  current: boolean
+  versions: AssessmentSummary[]
   onOpenCitation: OpenCitation
+  onReviewChanged: () => void
+  onRefresh: () => void
 }) {
   const labels = citationLabels(record)
-  const { draft, rule_comparison: rules, guidance } = record
+  const { draft, summary } = record
 
   return (
     <>
-      {draft && (
-        <section className="panel" aria-labelledby="weighting-title">
-          <h2 id="weighting-title">How the AI weighed each signal</h2>
-          <table className="evidence-table weighting-table">
-            <tbody>
-              {draft.signal_weighting.map((item) => (
-                <tr key={item.signal}>
-                  <th scope="row">
-                    {item.signal.replaceAll('_', ' ')}
-                    <div>
-                      <span className={`badge weight-${item.weight}`}>
-                        {WEIGHT_LABELS[item.weight]}
-                      </span>
-                    </div>
-                  </th>
-                  <td>
-                    {item.reason}{' '}
-                    <Cites ids={item.evidence_ids} labels={labels} onOpen={onOpenCitation} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <section className="panel" aria-labelledby="crosscheck-title">
-        <h2 id="crosscheck-title">Rule checklist cross-check</h2>
-        <p className="muted small">
-          The AI's risk level sets the lane. A fixed checklist of cutoffs scores the same supplied
-          signals as a consistency check: agreement is not independent proof, and a difference
-          means read the AI's reasons before deciding.
-        </p>
-        <p className={rules.agrees ? '' : 'notice tone-warning'}>
-          {rules.agrees
-            ? `Same band: ${RISK_LABELS[rules.baseline_risk]}.`
-            : `The checklist says ${RISK_LABELS[rules.baseline_risk]}; the AI says ${RISK_LABELS[rules.assessed_risk]}.`}
-        </p>
-        <ul className="muted small">
-          {rules.baseline_reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
-          ))}
-        </ul>
+      <section className="panel overview" aria-labelledby="summary-title">
+        <h2 id="summary-title" className="visually-hidden">
+          Summary
+        </h2>
+        <VersionChange versions={versions} current={summary} />
+        <p className="lead">{summary.takeaway}</p>
+        <h3>Signals</h3>
+        <SignalRows
+          signals={detail.signals}
+          weighting={draft?.signal_weighting ?? []}
+          onOpen={onOpenCitation}
+        />
       </section>
 
-      <section className="panel" aria-labelledby="guidance-title">
-        <h2 id="guidance-title">Public guidance used</h2>
-        <p className="muted small">
-          Retrieved by search over a curated set of public CMS and HHS-OIG passages. It explains how
-          to check a signal; it never proves a fact about this case and is not binding policy for a
-          private long-term care insurer.
-        </p>
-        {guidance.status === 'available' ? (
-          <>
-            {guidance.mode === 'keyword_only' && (
-              <p className="muted small">
-                Keyword search only ({reasonText(guidance.reason_code ?? 'unknown')}).
-              </p>
-            )}
-            <div>
-              {guidance.passages.map((passage) => (
-                <button
-                  key={passage.passage_id}
-                  type="button"
-                  className="citation"
-                  onClick={() => onOpenCitation(passage.citation_id)}
-                >
-                  {labels.get(passage.citation_id)}
-                </button>
-              ))}
-            </div>
-            {draft?.verification_guidance.map((link) => (
-              <p key={`${link.observation_id}-${link.passage_id}`}>
-                {link.effect}{' '}
-                <Cites
-                  ids={[link.observation_id, link.passage_id]}
-                  labels={labels}
-                  onOpen={onOpenCitation}
-                />
-              </p>
-            ))}
-            {draft?.guidance_not_used_reason && (
-              <p className="muted small">Not used: {draft.guidance_not_used_reason}</p>
-            )}
-          </>
-        ) : (
-          <p className="muted small">
-            No public guidance was retrieved ({reasonText(guidance.reason_code ?? guidance.status)}).
+      <FindingsSection
+        client={client}
+        record={record}
+        review={review}
+        current={current}
+        labels={labels}
+        onOpen={onOpenCitation}
+        onChanged={onReviewChanged}
+        onRefresh={onRefresh}
+      />
+
+      <section className="panel" aria-labelledby="next-title">
+        <h2 id="next-title">
+          Next steps
+          {draft && (
+            <span className="h3-note"> · {ACTION_LABELS[draft.recommended_action.action_type]}</span>
+          )}
+        </h2>
+        <ol className="steps">
+          {record.steps.map((step, index) => (
+            <li key={index}>
+              {step.text}
+              {step.required_by_hold && (
+                <span className="badge tone-warning">Required by a safety hold</span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {draft && (
+          <p className="small">
+            <strong>Would change the call:</strong> {draft.what_would_change_my_mind}
           </p>
         )}
-        <p className="muted small meta-line">
-          {record.model ? `Drafted by ${record.model}` : 'Rules-only fallback'},{' '}
-          {formatUtc(record.generated_at)}. Prompt {record.versions.prompt_version}, playbook{' '}
-          {record.versions.playbook_version}.
-        </p>
       </section>
+
+      <TrustCard record={record} detail={detail} />
     </>
   )
 }
@@ -490,67 +453,21 @@ function CaseForAgainst({
   )
 }
 
-/** Findings tab: competing explanations and the findings the investigator accepts or rejects. */
-export function FindingsTab({
-  client,
+/** Reasoning: the AI's full argument for anyone checking its work, and the raw supplied data. */
+export function ReasoningTab({
   record,
-  review,
+  detail,
   onOpenCitation,
-  onReviewChanged,
-  onRefresh,
 }: {
-  client: ApiClient
   record: AssessmentRecord
-  review: CaseReview
+  detail: CaseDetail
   onOpenCitation: OpenCitation
-  onReviewChanged: () => void
-  onRefresh: () => void
 }) {
   const labels = citationLabels(record)
-  const { draft } = record
-  const caseId = record.summary.ref.case_id
-  const assessmentId = record.summary.ref.assessment_id
-  // The review lists verdicts on the current version only, since finding IDs restart per version.
-  const decisions = new Map(review.finding_decisions.map((item) => [item.finding_id, item]))
-  const pending = record.findings.filter((f) => !decisions.has(f.finding_id)).length
+  const { draft, guidance } = record
 
   return (
     <>
-      <section className="panel" aria-labelledby="findings-title">
-        <div className="panel-header">
-          <h2 id="findings-title">Findings to review</h2>
-          <span className="muted small">
-            {pending} of {record.findings.length} pending
-          </span>
-        </div>
-        {record.findings.length === 0 ? (
-          <p className="muted">This assessment has no AI findings to accept or reject.</p>
-        ) : (
-          <>
-            <p className="muted small">
-              Accept or reject each interpretation; rejecting needs a short reason. Verdicts never
-              change the case status or the supplied values.
-            </p>
-            <ul className="finding-list">
-              {record.findings.map((finding) => (
-                <FindingRow
-                  key={finding.finding_id}
-                  client={client}
-                  caseId={caseId}
-                  assessmentId={assessmentId}
-                  finding={finding}
-                  decision={decisions.get(finding.finding_id)}
-                  labels={labels}
-                  onOpen={onOpenCitation}
-                  onChanged={onReviewChanged}
-                  onRefresh={onRefresh}
-                />
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-
       <section className="panel" aria-labelledby="explanations-title">
         <h2 id="explanations-title">Competing explanations</h2>
         {draft ? (
@@ -564,25 +481,33 @@ export function FindingsTab({
                     {hypothesis.kind === 'legitimate' ? 'Legitimate' : 'Concerning'}
                   </span>{' '}
                   {hypothesis.explanation}
-                  {hypothesis.evidence_for.length > 0 && (
-                    <div className="small">
-                      Supported by:{' '}
-                      <Cites ids={hypothesis.evidence_for} labels={labels} onOpen={onOpenCitation} />
-                    </div>
-                  )}
-                  {hypothesis.evidence_against.length > 0 && (
-                    <div className="small">
-                      Weighs against it:{' '}
-                      <Cites
-                        ids={hypothesis.evidence_against}
-                        labels={labels}
-                        onOpen={onOpenCitation}
-                      />
-                    </div>
-                  )}
                   <div className="muted small">
                     The record that would decide it: {hypothesis.deciding_record}
                   </div>
+                  {hypothesis.evidence_for.length + hypothesis.evidence_against.length > 0 && (
+                    <div className="small hypothesis-evidence">
+                      {hypothesis.evidence_for.length > 0 && (
+                        <span>
+                          For:{' '}
+                          <Cites
+                            ids={hypothesis.evidence_for}
+                            labels={labels}
+                            onOpen={onOpenCitation}
+                          />
+                        </span>
+                      )}
+                      {hypothesis.evidence_against.length > 0 && (
+                        <span>
+                          Against:{' '}
+                          <Cites
+                            ids={hypothesis.evidence_against}
+                            labels={labels}
+                            onOpen={onOpenCitation}
+                          />
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>
@@ -594,6 +519,85 @@ export function FindingsTab({
             explanation.
           </p>
         )}
+      </section>
+
+      <section className="panel" aria-labelledby="guidance-title">
+        <h2 id="guidance-title">Public guidance used</h2>
+        <p className="muted small">
+          Public CMS and HHS-OIG passages, retrieved by search before the AI ran. They explain how
+          to check a signal; they never prove a fact about this case and are not binding policy for
+          a private long-term care insurer.
+        </p>
+        {guidance.status === 'available' ? (
+          <>
+            {draft?.verification_guidance.map((link) => (
+              <p key={`${link.observation_id}-${link.passage_id}`}>
+                {link.effect}{' '}
+                <Cites
+                  ids={[link.observation_id, link.passage_id]}
+                  labels={labels}
+                  onOpen={onOpenCitation}
+                />
+              </p>
+            ))}
+            {draft?.guidance_not_used_reason && (
+              <p className="muted small">Not used: {draft.guidance_not_used_reason}</p>
+            )}
+            <details className="inline-details">
+              <summary>
+                {guidance.passages.length} passage{guidance.passages.length === 1 ? '' : 's'}{' '}
+                retrieved
+                {guidance.mode === 'keyword_only' &&
+                  ` · Keyword search only (${reasonText(guidance.reason_code ?? 'unknown')})`}
+              </summary>
+              <div>
+                {guidance.passages.map((passage) => (
+                  <button
+                    key={passage.passage_id}
+                    type="button"
+                    className="citation"
+                    onClick={() => onOpenCitation(passage.citation_id)}
+                  >
+                    {labels.get(passage.citation_id)}
+                  </button>
+                ))}
+              </div>
+            </details>
+          </>
+        ) : (
+          <p className="muted small">
+            No public guidance was retrieved ({reasonText(guidance.reason_code ?? guidance.status)}).
+          </p>
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="fields-title">
+        <h2 id="fields-title">Supplied data</h2>
+        <details className="inline-details">
+          <summary>All {detail.evidence.length} fields, exactly as in the referral file</summary>
+          <table className="evidence-table">
+            <tbody>
+              {detail.evidence.map((item) => (
+                <tr key={item.citation.citation_id}>
+                  <th scope="row">{item.label}</th>
+                  <td className={item.value_status === 'present' ? undefined : 'value-problem'}>
+                    {evidenceValue(item)}
+                  </td>
+                  <td className="cell-action">
+                    <button
+                      type="button"
+                      className="citation"
+                      title={item.citation.citation_id}
+                      onClick={() => onOpenCitation(item.citation.citation_id)}
+                    >
+                      Source
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       </section>
     </>
   )

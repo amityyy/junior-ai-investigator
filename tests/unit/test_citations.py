@@ -13,7 +13,6 @@ from investigator.contracts.citations import (
     investigator_note_citation,
     parse_citation_id,
     public_guidance_citation,
-    team_conclusion_citation,
 )
 
 
@@ -43,12 +42,6 @@ from investigator.contracts.citations import (
             CitationKind.INVESTIGATOR_NOTE,
             "C1050",
             {"event_id": "evt_42"},
-        ),
-        (
-            team_conclusion_citation("C1040", "tc_1"),
-            CitationKind.TEAM_CONCLUSION,
-            "C1040",
-            {"conclusion_id": "tc_1"},
         ),
     ],
 )
@@ -81,6 +74,7 @@ def test_case_evidence_id_is_deterministic() -> None:
         "K:",
         "N:C1050:evt 1",
         "E:C1050:field:extra",
+        "P:C1040:tc_1",
     ],
 )
 def test_malformed_ids_are_rejected(bad_id: str) -> None:
@@ -99,11 +93,10 @@ def test_only_supplied_fields_and_documents_count_as_case_evidence() -> None:
     assert evidence == {CitationKind.CASE_EVIDENCE, CitationKind.DOCUMENT}
 
 
-def test_team_conclusions_and_guidance_never_cite_the_open_case() -> None:
+def test_guidance_never_cites_the_open_case() -> None:
     assert cites_this_case("E:C1050:duplicate_service_billed", "C1050")
     assert not cites_this_case("E:C1001:duplicate_service_billed", "C1050")
     assert not cites_this_case("K:cms-0091", "C1050")
-    assert not cites_this_case("P:C1050:tc_1", "C1050")
 
 
 def test_citation_ref_kind_and_case_must_match_the_id() -> None:

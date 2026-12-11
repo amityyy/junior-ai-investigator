@@ -66,6 +66,9 @@ def test_a_rejected_reply_is_retried_then_nothing_is_saved(
         _ask(world, chat)
 
     assert len(chat.inputs) == 2
+    # The retry is told what the checks rejected; the first attempt carries no feedback.
+    assert "CODE CHECK FEEDBACK" not in json.dumps(chat.inputs[0])
+    assert "CODE CHECK FEEDBACK" in json.dumps(chat.inputs[1])
     assert world.service().thread("C9002", Settings().live_ai_status()).messages == []
     assert len(log_events.events("conversation.attempt_failed")) == 2
     failed = log_events.one("conversation.turn_failed")

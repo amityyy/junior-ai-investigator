@@ -383,6 +383,18 @@
     "travel insurance trip cancellation refund"
    ],
    "expected": []
+  },
+  {
+   "case_id": "t-correction-exact",
+   "split": "tuning",
+   "kind": "exact",
+   "queries": [
+    "corrected claim void reversal resubmission"
+   ],
+   "expected": [
+    "cms-clm104-c01-type-of-bill-frequency",
+    "cms-clm104-c01-120-1-suspect-duplicates"
+   ]
   }
  ]
 }

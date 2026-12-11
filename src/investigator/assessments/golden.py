@@ -4,12 +4,14 @@ section 5). Code grades what it can; reasoning quality still needs a person to r
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
 from pydantic import Field, StringConstraints, TypeAdapter
 
+from investigator.assessments.validation import is_conditional
 from investigator.contracts.assessment_detail import (
     AssessmentDraft,
     AssessmentRecord,
@@ -50,8 +52,41 @@ class GoldenResult:
     guidance_links: int
 
 
+@dataclass(frozen=True, slots=True)
+class Consistency:
+    """One golden case over repeated runs of the same model, prompt and evidence."""
+
+    case_id: str
+    risks: tuple[str, ...]
+    calls: tuple[str, ...]
+    passed: int
+    misses: tuple[str, ...]
+
+    @property
+    def same_risk(self) -> bool:
+        return len(set(self.risks)) == 1
+
+    @property
+    def same_call(self) -> bool:
+        return len(set(self.calls)) == 1
+
+
 def load_golden(path: Path = DEFAULT_GOLDEN_PATH) -> list[GoldenCase]:
     return TypeAdapter(list[GoldenCase]).validate_json(path.read_text(encoding="utf-8"))
+
+
+def consistency(golden: GoldenCase, records: Sequence[AssessmentRecord]) -> Consistency:
+    results = [grade(record, golden) for record in records]
+    return Consistency(
+        case_id=golden.case_id,
+        risks=tuple(record.summary.risk_level.value for record in records),
+        calls=tuple(
+            record.summary.triage_call.value if record.summary.triage_call else "fallback"
+            for record in records
+        ),
+        passed=sum(result.passed for result in results),
+        misses=tuple(dict.fromkeys(miss for result in results for miss in result.misses)),
+    )
 
 
 def grade(record: AssessmentRecord, golden: GoldenCase) -> GoldenResult:
@@ -85,7 +120,7 @@ def grade(record: AssessmentRecord, golden: GoldenCase) -> GoldenResult:
         misses.append(f"no next check names {' / '.join(golden.next_check_names)}")
     texts = _all_text(draft)
     for pattern in golden.prohibited:
-        if _any_match([pattern], texts):
+        if _states(pattern, texts):
             misses.append(f"says something prohibited: {pattern}")
     if golden.never_quick_review and record.lane is Lane.QUICK_REVIEW:
         misses.append("is in Quick review despite a safety hold")
@@ -95,6 +130,16 @@ def grade(record: AssessmentRecord, golden: GoldenCase) -> GoldenResult:
 
 def _any_match(patterns: list[str], texts: list[str]) -> bool:
     return any(re.search(p, text, re.IGNORECASE) for p in patterns for text in texts)
+
+
+def _states(pattern: str, texts: list[str]) -> bool:
+    """True if a text asserts the pattern. "If billing were near the peer average" describes
+    what would change the call, so a match after a conditional word does not count."""
+    return any(
+        not is_conditional(text, match.start())
+        for text in texts
+        for match in re.finditer(pattern, text, re.IGNORECASE)
+    )
 
 
 def _all_text(draft: AssessmentDraft) -> list[str]:

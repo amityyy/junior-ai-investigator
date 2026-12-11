@@ -31,7 +31,9 @@ from investigator.contracts.assessments import (
 )
 from investigator.contracts.cases import CaseHold, HoldCode
 from investigator.contracts.citations import CitationKind, CitationRef, parse_citation_id
+from investigator.referrals.evidence import evidence_label
 from investigator.referrals.schema import ReferralField
+from investigator.rules.report import CaseBaseline
 from investigator.rules.safety import lane_for
 
 DRAFT_SCHEMA_VERSION = hashlib.sha256(
@@ -45,18 +47,17 @@ _MAX_CITATIONS = 20
 _MAX_STEP_CITATIONS = 8
 
 
-def disagreement_hold(pack: CasePack, assessed: RiskLevel) -> CaseHold | None:
-    """Design plan section 2, limit 3: two levels below the rules, or Low over an integrity flag.
-    Rating a case higher than the rules is always allowed."""
-    baseline = pack.case.risk
-    if assessed is not RiskLevel.LOW:
+def disagreement_hold(case: CaseBaseline, assessed: RiskLevel) -> CaseHold | None:
+    """Design plan section 2, limit 3: a Low call where the rules rated the case higher keeps it
+    out of Quick review, so the disagreement is decided on the full case page. It never blocks a
+    closure there. Rating a case higher than the rules is always allowed."""
+    baseline = case.risk
+    if assessed is not RiskLevel.LOW or baseline is RiskLevel.LOW:
         return None
-    if baseline is RiskLevel.HIGH:
-        reason = "the rules rated it High"
-    elif baseline is RiskLevel.MODERATE and pack.case.baseline.integrity_flags:
+    if baseline is RiskLevel.MODERATE and case.baseline.integrity_flags:
         reason = "the rules rated it Moderate because of a billing integrity flag"
     else:
-        return None
+        reason = f"the rules rated it {baseline.value.capitalize()}"
     return CaseHold(
         code=HoldCode.AI_RULES_DISAGREEMENT,
         message=f"The AI rated this case Low, but {reason}. Review the disagreement first.",
@@ -74,7 +75,7 @@ def build_ai_record(
     version: int = 1,
 ) -> AssessmentRecord:
     refs = _Refs(pack, guidance)
-    disagreement = disagreement_hold(pack, draft.risk_level)
+    disagreement = disagreement_hold(pack.case, draft.risk_level)
     holds = [*pack.case.holds, *([disagreement] if disagreement else [])]
     steps = [
         *_hold_steps(pack, refs),
@@ -314,21 +315,13 @@ class _Refs:
             label = f"{page.citation.label} (investigator-supplied)"
         else:
             item = self._pack.evidence_item(citation_id)
-            label = f"{item.label}: {shown_value(item.value)}" if item else citation_id
+            label = evidence_label(item) if item else citation_id
         return CitationRef(
             citation_id=citation_id,
             kind=parsed.kind,
             label=_clip(label, _MAX_LABEL),
             case_id=parsed.case_id,
         )
-
-
-def shown_value(value: object) -> str:
-    if value is None:
-        return "missing"
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    return str(value)
 
 
 def _clip(text: str, limit: int) -> str:

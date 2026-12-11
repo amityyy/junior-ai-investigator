@@ -20,7 +20,7 @@ from investigator.assessments.events import log_assessment, log_attempt_failed
 from investigator.assessments.evidence_pack import build_pack
 from investigator.assessments.model import AssessmentModel, FallbackReason, ModelCallError
 from investigator.assessments.playbook import PLAYBOOK_VERSION
-from investigator.assessments.prompt import PROMPT_VERSION, build_request
+from investigator.assessments.prompt import PROMPT_VERSION, build_request, with_feedback
 from investigator.assessments.retrieval import retrieve_guidance
 from investigator.assessments.validation import DraftRejectedError, check_draft
 from investigator.contracts.assessment_detail import (
@@ -168,6 +168,8 @@ class Triage:
                     retryable=True,
                     problems=exc.problems[:3],
                 )
+                # The retry is told what failed, so it can fix the draft instead of guessing.
+                request = with_feedback(request, exc.problems)
                 continue
             record = build_ai_record(
                 pack,

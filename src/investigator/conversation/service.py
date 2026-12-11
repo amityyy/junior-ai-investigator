@@ -8,12 +8,17 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from investigator.assessments.build import DRAFT_SCHEMA_VERSION, build_ai_record, shown_value
+from investigator.assessments.build import DRAFT_SCHEMA_VERSION, build_ai_record
 from investigator.assessments.events import elapsed_ms, log_assessment, log_attempt_failed
 from investigator.assessments.evidence_pack import build_pack
 from investigator.assessments.model import AssessmentModel, FallbackReason, ModelCallError
 from investigator.assessments.playbook import PLAYBOOK_VERSION
-from investigator.assessments.prompt import PROMPT_VERSION, REASSESS_NOTE, build_request
+from investigator.assessments.prompt import (
+    PROMPT_VERSION,
+    REASSESS_NOTE,
+    build_request,
+    with_feedback,
+)
 from investigator.assessments.reader import (
     AssessmentNotFoundError,
     AssessmentsNotReadyError,
@@ -38,7 +43,7 @@ from investigator.contracts.conversation import (
 from investigator.contracts.documents import DocumentPage
 from investigator.contracts.runtime import LiveAIStatus
 from investigator.conversation.model import ChatModel
-from investigator.conversation.prompt import CHAT_INSTRUCTIONS, chat_input
+from investigator.conversation.prompt import CHAT_INSTRUCTIONS, chat_input, with_reply_feedback
 from investigator.conversation.review_context import review_brief
 from investigator.conversation.store import ChatStore
 from investigator.conversation.tools import ReviewContext, ToolBox, no_review_context
@@ -52,6 +57,7 @@ from investigator.referrals import (
     ReferralBatchError,
     ReferralNotFoundError,
     ReferralReader,
+    evidence_label,
 )
 from investigator.rules import evaluate_case
 from investigator.sources.registry import default_source_registry
@@ -145,6 +151,7 @@ class ConversationService:
         reason = FallbackReason.INVALID_MODEL_OUTPUT
         started = time.perf_counter()
         attempt = 0
+        turn_items = input_items
         for attempt in range(1, MAX_ATTEMPTS + 1):
             tools = ToolBox(
                 pack=build_pack(case, tuple(sources)),
@@ -155,7 +162,7 @@ class ConversationService:
             )
             attempt_started = time.perf_counter()
             try:
-                draft = self._chat_model.reply(CHAT_INSTRUCTIONS, input_items, tools)
+                draft = self._chat_model.reply(CHAT_INSTRUCTIONS, turn_items, tools)
                 check_reply(draft, case_id=case_id, allowed_ids=allowed | tools.readable_ids)
             except ModelCallError as exc:
                 reason = exc.reason
@@ -181,6 +188,7 @@ class ConversationService:
                     retryable=True,
                     problems=exc.problems[:3],
                 )
+                turn_items = with_reply_feedback(input_items, exc.problems)
                 continue
             turn = self._save_turn(case_id, request, record, draft, tools)
             log_event(
@@ -266,6 +274,7 @@ class ConversationService:
                     retryable=True,
                     problems=exc.problems[:3],
                 )
+                request = with_feedback(request, exc.problems)
                 continue
             record = build_ai_record(
                 pack,
@@ -451,7 +460,7 @@ def _citation(citation_id: str, record: AssessmentRecord, tools: ToolBox) -> Cit
         label = f"{page.citation.label} (investigator-supplied)" if page else citation_id
     else:
         item = next((e for e in record.evidence if e.citation.citation_id == citation_id), None)
-        label = f"{item.label}: {shown_value(item.value)}" if item else citation_id
+        label = evidence_label(item) if item else citation_id
     return CitationRef(
         citation_id=citation_id, kind=parsed.kind, label=label[:200], case_id=parsed.case_id
     )

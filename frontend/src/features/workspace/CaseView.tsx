@@ -13,19 +13,16 @@ import type {
   SourceAvailability,
 } from '../../api/types'
 import { PROVENANCE_LABELS } from '../runtime/runtimeLabels'
-import {
-  EvidenceAnalysis,
-  FindingsTab,
-  OverviewTab,
-  type RelatedCase,
-} from './AssessmentPanel'
+import { OverviewTab, ReasoningTab } from './AssessmentPanel'
 import { CitationPanel } from './CitationPanel'
 import { documentPageCitation } from './citations'
 import { ErrorNotice } from './ErrorNotice'
 import {
   aiDisagreesWithRules,
+  CALL_MEANING,
   callLabel,
-  evidenceValue,
+  claimAmountCents,
+  CONFIDENCE_MEANING,
   formatCents,
   HOLD_LABELS,
   LANE_LABELS,
@@ -37,7 +34,7 @@ import {
 } from './labels'
 import { RecordsRequestEditor } from './RecordsRequestEditor'
 import { ReviewPanel } from './ReviewPanel'
-import { CASE_TABS, caseHref, queueHref, type CaseTab } from './routing'
+import { CASE_TABS, caseHref, laneHref, type CaseTab } from './routing'
 import { toApiRequestError, useResource } from './useResource'
 import { WriteError } from './WriteError'
 
@@ -55,10 +52,9 @@ export type ConversationSlot = (props: ConversationSlotProps) => ReactNode
 
 const TAB_LABELS: Record<CaseTab, string> = {
   overview: 'Overview',
-  evidence: 'Evidence',
-  findings: 'Findings',
+  reasoning: 'Reasoning',
   documents: 'Documents',
-  history: 'History & decision',
+  decision: 'Decision & records',
 }
 
 const CATEGORIES: DocumentCategory[] = [
@@ -179,38 +175,6 @@ function QueueSidebar({
         </>
       )}
     </aside>
-  )
-}
-
-function EvidencePanel({ detail, onOpen }: { detail: CaseDetail; onOpen: (id: string) => void }) {
-  return (
-    <section className="panel" aria-labelledby="evidence-title">
-      <h2 id="evidence-title">Case evidence</h2>
-      <p className="muted small">The original values from the referral file. Signals at 0 mean not triggered.</p>
-      <table className="evidence-table">
-        <tbody>
-          {detail.evidence.map((item) => (
-            <tr key={item.citation.citation_id}>
-              <th scope="row">{item.label}</th>
-              <td className={item.value_status === 'present' ? undefined : 'value-problem'}>
-                {evidenceValue(item)}
-              </td>
-              <td className="cell-action">
-                <CitationButton id={item.citation.citation_id} label="Source" onOpen={onOpen} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <h3>Other case sources</h3>
-      <ul className="source-list">
-        {detail.sources.map((source) => (
-          <li key={source.source_id} className={`source-${sourceTone(source)}`}>
-            {source.display_name}: <strong>{sourceDetail(source)}</strong>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 
@@ -470,21 +434,6 @@ function VersionList({ versions, current }: { versions: AssessmentSummary[]; cur
   )
 }
 
-function related(item: QueueItem | undefined, items: QueueItem[], caseId: string): RelatedCase[] {
-  const found = new Map<string, string>()
-  for (const hold of item?.holds ?? []) {
-    for (const other of hold.related_case_ids) found.set(other, 'Same claim number')
-  }
-  for (const tag of item?.pattern_tags ?? []) {
-    for (const other of items) {
-      if (other.case_id !== caseId && other.pattern_tags.includes(tag) && !found.has(other.case_id)) {
-        found.set(other.case_id, `Same flag pattern: ${tag}`)
-      }
-    }
-  }
-  return [...found].slice(0, 8).map(([id, reason]) => ({ caseId: id, reason }))
-}
-
 function CaseBody({
   client,
   detail,
@@ -492,6 +441,7 @@ function CaseBody({
   queue,
   tab,
   reloadCase,
+  onQueueChanged,
   conversationSlot,
 }: {
   client: ApiClient
@@ -500,6 +450,8 @@ function CaseBody({
   queue: QueueResponse | null
   tab: CaseTab
   reloadCase: () => void
+  /** Reloads the sidebar queue after a write that changes a case's status or lane. */
+  onQueueChanged: () => void
   conversationSlot?: ConversationSlot
 }) {
   const [citation, setCitation] = useState<string | null>(null)
@@ -528,26 +480,37 @@ function CaseBody({
   const action = assessment.draft?.recommended_action.action_type
   // The disagreement hold is explained by the cross-check line, so only other holds are listed.
   const holds = detail.holds.filter((hold) => hold.code !== 'ai_rules_disagreement')
-  const amount = detail.evidence.find((item) =>
-    item.citation.citation_id.endsWith(':claim_amount_usd'),
+  const amountCents = claimAmountCents(
+    detail.evidence.find((item) => item.citation.citation_id.endsWith(':claim_amount_usd')),
   )
+  const supplied = (field: string) => {
+    const item = detail.evidence.find((e) => e.citation.citation_id.endsWith(`:${field}`))
+    return item?.value_status === 'present' ? String(item.value) : null
+  }
+  const pendingFindings =
+    review && current ? assessment.findings.length - review.finding_decisions.length : null
   const items = queue?.items ?? []
   const index = items.findIndex((item) => item.case_id === detail.case_id)
   const next = index >= 0 ? items[(index + 1) % items.length] : undefined
+  // A saved decision or note can change the case's status in the sidebar queue.
+  const reviewChanged = () => {
+    reloadReview()
+    onQueueChanged()
+  }
 
-  // Action-bar buttons open the History tab and bring the chosen form into view.
+  // Action-bar buttons open the Decision tab and bring the chosen form into view.
   const scrollTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   useEffect(() => {
-    if (!pendingSection.current || tab !== 'history' || !review) return
+    if (!pendingSection.current || tab !== 'decision' || !review) return
     scrollTo(pendingSection.current)
     pendingSection.current = null
   }, [tab, review])
 
   function openSection(id: string) {
-    if (tab === 'history') return scrollTo(id)
+    if (tab === 'decision') return scrollTo(id)
     pendingSection.current = id
-    window.location.hash = caseHref(detail.case_id, 'history')
+    window.location.hash = caseHref(detail.case_id, 'decision')
   }
 
   return (
@@ -556,16 +519,16 @@ function CaseBody({
         <div className="case-hero-top">
           <div>
             <p className="breadcrumb">
-              <a href={queueHref({ lane: detail.lane })}>← {LANE_LABELS[detail.lane]}</a>
+              <a href={laneHref(detail.lane)}>← {LANE_LABELS[detail.lane]}</a>
             </p>
             <h2 id="case-title">
               {detail.case_id} <span className="muted">· {detail.care_type}</span>
             </h2>
             <p className="case-facts">
               <span>Claim {detail.claim_number}</span>
-              {amount && typeof amount.value === 'number' && (
-                <span>{formatCents(Math.round(amount.value * 100))}</span>
-              )}
+              {amountCents !== null && <span>{formatCents(amountCents)}</span>}
+              {supplied('claim_date') && <span>{supplied('claim_date')}</span>}
+              {supplied('state') && <span>{supplied('state')}</span>}
               <span className={`lane-pill lane-${detail.lane}`}>{LANE_LABELS[detail.lane]}</span>
               <span>
                 Assessment v{summary.ref.version} · {PROVENANCE_LABELS[detail.batch.provenance]}
@@ -575,14 +538,16 @@ function CaseBody({
           <span className={`badge status-${status} status-large`}>{STATUS_LABELS[status]}</span>
         </div>
         <div className={`call-strip call-${summary.risk_level}`}>
-          <strong>{callLabel(summary)}</strong>
+          <strong title={summary.triage_call ? CALL_MEANING[summary.triage_call] : undefined}>
+            {callLabel(summary)}
+          </strong>
           <span className={`risk-pill risk-${summary.risk_level}`}>
             Risk {RISK_LABELS[summary.risk_level]}
           </span>
           {summary.confidence && (
             <span
               className="muted small"
-              title="Confidence in this triage recommendation, not a probability of fraud."
+              title={`Confidence in this triage call, not a probability of fraud: ${CONFIDENCE_MEANING[summary.confidence]}.`}
             >
               {summary.confidence} triage confidence
             </span>
@@ -593,7 +558,8 @@ function CaseBody({
               : 'Rule checklist: same band'}
           </span>
         </div>
-        {summary.first_step && (
+        {/* A held case's first step is the hold itself, which the holds box below already says. */}
+        {summary.first_step && !holds.some((hold) => hold.message === summary.first_step) && (
           <p className="first-step-line">
             <strong>Next action:</strong> {summary.first_step}
           </p>
@@ -607,7 +573,12 @@ function CaseBody({
             <ul>
               {holds.map((hold) => (
                 <li key={hold.code}>
-                  {HOLD_LABELS[hold.code]}: {hold.message}
+                  {HOLD_LABELS[hold.code]}: {hold.message}{' '}
+                  {hold.related_case_ids.map((other) => (
+                    <a key={other} className="case-chip" href={caseHref(other)}>
+                      Open {other}
+                    </a>
+                  ))}
                 </li>
               ))}
             </ul>
@@ -635,14 +606,12 @@ function CaseBody({
             aria-current={tab === value ? 'page' : undefined}
           >
             {TAB_LABELS[value]}
-            {value === 'findings' && review && (
-              <span className="tab-count">
-                {assessment.findings.length - review.finding_decisions.length > 0
-                  ? assessment.findings.length - review.finding_decisions.length
-                  : '✓'}
+            {value === 'overview' && pendingFindings !== null && pendingFindings > 0 && (
+              <span className="tab-count" title="Findings waiting for your verdict">
+                {pendingFindings}
               </span>
             )}
-            {value === 'history' && status !== 'not_started' && (
+            {value === 'decision' && status !== 'not_started' && (
               <span className="tab-dot" aria-label="decided" />
             )}
           </a>
@@ -660,44 +629,34 @@ function CaseBody({
         )}
         {tab === 'overview' && (
           <OverviewTab
-            record={assessment}
-            detail={detail}
-            versions={versions}
-            related={related(items[index], items, detail.case_id)}
-            onOpenCitation={setCitation}
-          />
-        )}
-        {tab === 'evidence' && (
-          <>
-            <EvidencePanel detail={detail} onOpen={setCitation} />
-            <EvidenceAnalysis record={assessment} onOpenCitation={setCitation} />
-          </>
-        )}
-        {tab === 'findings' && review && current && (
-          <FindingsTab
             client={client}
             record={assessment}
+            detail={detail}
             review={review}
+            current={current}
+            versions={versions}
             onOpenCitation={setCitation}
             onReviewChanged={reloadReview}
             onRefresh={reloadCase}
           />
         )}
+        {tab === 'reasoning' && (
+          <ReasoningTab record={assessment} detail={detail} onOpenCitation={setCitation} />
+        )}
         {tab === 'documents' && (
           <DocumentsTab client={client} detail={detail} onOpen={setCitation} onReassessed={reloadCase} />
         )}
-        {tab === 'history' && review && current && (
+        {tab === 'decision' && review && current && (
           <>
             <ReviewPanel
               client={client}
               caseDetail={detail}
               review={review}
               suggested={action ? SUGGESTED_STATUS[action] : undefined}
-              onChanged={reloadReview}
+              onChanged={reviewChanged}
               onRefresh={reloadCase}
               onOpenCitation={setCitation}
             />
-            <VersionList versions={versions} current={assessmentId} />
             <RecordsRequestEditor
               client={client}
               caseDetail={detail}
@@ -705,6 +664,7 @@ function CaseBody({
               reviewKey={`${review.finding_decisions.map((d) => d.finding_id + d.verdict).join()}|${review.notes.length}`}
               onRefresh={reloadCase}
             />
+            <VersionList versions={versions} current={assessmentId} />
           </>
         )}
       </div>
@@ -816,11 +776,18 @@ export function CaseView({
         ),
     caseId,
   )
-  // Keyed by case, so the sidebar shows decisions saved on the previous case.
-  const { resource: queueResource } = useResource((signal) => client.getQueue(signal), caseId, {
-    keepPrevious: true,
-  })
+  // Keyed by case, so the sidebar shows decisions saved on the previous case; writes on this
+  // case reload it too, so a saved decision or a new lane shows without leaving the page.
+  const { resource: queueResource, reload: reloadQueue } = useResource(
+    (signal) => client.getQueue(signal),
+    caseId,
+    { keepPrevious: true },
+  )
   const queue = queueResource.status === 'ready' ? queueResource.data : null
+  const reloadAll = () => {
+    reload()
+    reloadQueue()
+  }
 
   return (
     <div className={`case-workspace ${queueOpen ? '' : 'queue-collapsed'}`}>
@@ -850,7 +817,8 @@ export function CaseView({
             assessment={resource.data.assessment}
             queue={queue}
             tab={tab}
-            reloadCase={reload}
+            reloadCase={reloadAll}
+            onQueueChanged={reloadQueue}
             conversationSlot={conversationSlot}
           />
         </div>

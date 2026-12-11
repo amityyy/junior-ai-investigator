@@ -5,6 +5,8 @@ import type { ApiRequestError } from '../../api/errors'
 import type { CaseDetail, CaseReview, ReviewStatus } from '../../api/types'
 import { formatUtc } from '../runtime/runtimeLabels'
 import { HOLD_LABELS, STATUS_LABELS } from './labels'
+import { ReasonChips } from './ReasonChips'
+import { DECISION_REASONS } from './reasons'
 import { toApiRequestError } from './useResource'
 import { WriteError } from './WriteError'
 
@@ -43,6 +45,11 @@ function DecisionForm({
   const closing = status === 'no_further_siu_work'
   // Disables the option to match the server; the server still refuses a blocked closure.
   const closureBlocked = !review.closure.allowed
+  const missing = [
+    ...(status ? [] : ['choose a status']),
+    ...(reason.trim().length < 3 ? ['pick or write a reason'] : []),
+    ...(closing && !confirmed ? ['tick the confirmation'] : []),
+  ]
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -128,6 +135,7 @@ function DecisionForm({
           minLength={3}
         />
       </label>
+      {status && <ReasonChips options={DECISION_REASONS[status]} value={reason} onPick={setReason} />}
       {closing && (
         <label>
           <input
@@ -141,10 +149,16 @@ function DecisionForm({
       <div className="actions">
         <button
           type="submit"
-          disabled={!status || saving || reason.trim().length < 3 || (closing && !confirmed)}
+          disabled={missing.length > 0 || saving}
+          aria-describedby={missing.length > 0 ? 'decision-hint' : undefined}
         >
           {saving ? 'Saving…' : 'Save decision'}
         </button>
+        {missing.length > 0 && (
+          <span id="decision-hint" className="muted small">
+            To save: {missing.join(', ')}.
+          </span>
+        )}
       </div>
       {saved && (
         <p className="notice tone-positive" role="status">

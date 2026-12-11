@@ -4,7 +4,7 @@ calls, then returns a structured ReplyDraft; failures become ModelCallError with
 from __future__ import annotations
 
 import logging
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 import openai
 from openai.lib._pydantic import to_strict_json_schema
@@ -20,6 +20,9 @@ from investigator.conversation.tools import (
 )
 
 logger = logging.getLogger("investigator.conversation")
+
+# Some reasoning, kept low so a chat turn stays quick. Bump CHAT_PROMPT_VERSION when it changes.
+CHAT_REASONING_EFFORT: Final = "low"
 
 _REPLY_FORMAT = {
     "format": {
@@ -94,6 +97,7 @@ class OpenAIChatModel:
             "tools": TOOL_DEFINITIONS,
             "tool_choice": tool_choice,
             "text": _REPLY_FORMAT,
+            "reasoning": {"effort": CHAT_REASONING_EFFORT},
             "include": ["reasoning.encrypted_content"],
             "store": False,
         }

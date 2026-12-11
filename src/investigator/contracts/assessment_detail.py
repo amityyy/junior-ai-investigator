@@ -110,22 +110,23 @@ class DraftGuidanceLink(ContractModel):
 
 
 class AssessmentDraft(ContractModel):
-    """Exactly what the model returns. Hypotheses are ranked, best fit first."""
+    """Exactly what the model returns, in the order it writes it: the analysis first, then the
+    call it supports. Hypotheses are ranked, best fit first."""
 
-    triage_call: TriageCall
-    risk_level: RiskLevel
-    confidence: Confidence
-    confidence_reason: str
     signal_weighting: list[DraftSignalWeighting]
+    findings: list[DraftFinding]
     hypotheses: list[DraftHypothesis]
     case_for: DraftArgument
     case_against: DraftArgument
-    takeaway: str
-    findings: list[DraftFinding]
-    recommended_action: DraftAction
-    what_would_change_my_mind: str
     verification_guidance: list[DraftGuidanceLink]
     guidance_not_used_reason: str | None
+    risk_level: RiskLevel
+    triage_call: TriageCall
+    confidence: Confidence
+    confidence_reason: str
+    takeaway: str
+    recommended_action: DraftAction
+    what_would_change_my_mind: str
 
 
 class LabeledFinding(ContractModel):

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from investigator.assessments.evidence_pack import build_pack
 from investigator.assessments.replay import (
     DEFAULT_REPLAY_PATH,
     ReplayError,
@@ -13,6 +14,7 @@ from investigator.assessments.replay import (
     write_replay,
 )
 from investigator.assessments.store import AssessmentStore
+from investigator.assessments.validation import check_draft
 from investigator.contracts.assessments import BatchProvenance
 from investigator.knowledge.bundle import load_bundle
 from investigator.knowledge.settings import DEFAULT_BUNDLE_DIR
@@ -73,7 +75,7 @@ def test_a_missing_replay_explains_how_to_regenerate(
 
 
 @pytest.mark.supplied_data
-def test_reviewed_replay_loads_offline_with_correct_peer_comparisons(
+def test_the_shipped_replay_loads_offline_and_passes_the_current_draft_checks(
     supplied_referrals_csv: Path, store: AssessmentStore
 ) -> None:
     referrals = load_referral_csv(supplied_referrals_csv)
@@ -81,10 +83,11 @@ def test_reviewed_replay_loads_offline_with_correct_peer_comparisons(
 
     info = load_replay(DEFAULT_REPLAY_PATH, referrals, store, corpus=corpus)
 
-    records = {r.summary.ref.case_id: r for r in store.current_records(info.batch_id)}
+    records = store.current_records(info.batch_id)
     assert len(records) == 50
-    for case_id, delta in (("C1007", 2), ("C1024", 98), ("C1042", 44)):
-        draft = records[case_id].draft
-        assert draft is not None
-        peer = next(w for w in draft.signal_weighting if w.signal == "amount_vs_peer_avg_pct")
-        assert f"{delta}% above the peer average" in peer.reason
+    report = evaluate_batch(referrals)
+    for record in records:
+        if record.draft is not None:
+            # Includes the signed peer-average check, so a misread comparison cannot ship.
+            pack = build_pack(report.get(record.summary.ref.case_id), ())
+            check_draft(record.draft, pack, record.guidance)

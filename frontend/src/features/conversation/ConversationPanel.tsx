@@ -227,6 +227,18 @@ export function ConversationPanel({
   const { thread } = load
   const live = thread.live_ai.enabled
   const busy = pending !== null || uploading
+  // Without live AI and with nothing saved, the composer would only take space from the case.
+  if (!live && thread.messages.length === 0) {
+    return (
+      <section className="panel chat-panel chat-panel-off" aria-labelledby="chat-title">
+        <h2 id="chat-title">Ask this case</h2>
+        <p className="chat-off" role="note">
+          Live AI is off, so cited questions and reassessment are unavailable. The prepared
+          assessment, its sources and every review action work without it.
+        </p>
+      </section>
+    )
+  }
   const append = (messages: ChatMessage[]) =>
     setLoad({
       status: 'ready',
