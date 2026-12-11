@@ -129,6 +129,7 @@ function Message({
   // A source the question depends on stays visible when unconnected, so "no data" is never
   // read as "no problem"; unrelated gaps are not repeated on every reply.
   const unavailable = relevantGaps(message, question)
+  const labels = new Map(message.citations.map((c) => [c.citation_id, c.label]))
   const version = versionOf(message.assessment_id)
   return (
     <li className="chat-row chat-row-ai">
@@ -140,10 +141,10 @@ function Message({
           {message.reply_kind ? REPLY_KIND[message.reply_kind] : 'Reply'}
           {message.assessment_id !== assessmentId && version && ` · about v${version}`}
         </span>
-        <p>{readable(message.text)}</p>
+        <p>{readable(message.text, labels)}</p>
         {message.suggested_step && (
           <p className="chat-step">
-            <strong>Suggested step:</strong> {readable(message.suggested_step)}
+            <strong>Suggested step:</strong> {readable(message.suggested_step, labels)}
           </p>
         )}
         {message.citations.length > 0 && (
