@@ -2,7 +2,6 @@
 
 <!-- What does this PR change, and why? -->
 
-**Roadmap PR:** #  <!-- from docs/copilot-pr-handoffs.md -->
 **Depends on:** <!-- merged PRs this builds on -->
 
 ## Scope

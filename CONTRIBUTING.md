@@ -1,11 +1,11 @@
 # Contributing
 
-This repository is built as a sequence of roadmap PRs. Read the [design plan](docs/design-plan.md) for the product, the [architecture guide](docs/architecture.md) for where code goes, and the [decision records](docs/adr/README.md) before changing an established choice.
+Read the [design plan](docs/design-plan.md) for the product, the [architecture guide](docs/architecture.md) for where code goes, and the [decision records](docs/adr/README.md) before changing an established choice.
 
 ## Workflow
 
-1. **Start from the merged baseline.** `git fetch origin --prune`, then `git switch -c <branch> origin/main`. Use the branch name from the [PR handoffs](docs/copilot-pr-handoffs.md).
-2. **One roadmap PR per branch.** Stay within that PR's scope. Open a separate PR for unrelated fixes.
+1. **Start from the merged baseline.** `git fetch origin --prune`, then `git switch -c <branch> origin/main`.
+2. **One change per branch.** Keep each PR to one purpose. Open a separate PR for unrelated fixes.
 3. **A push is not a merge.** Work on another branch reaches `main` only when its PR merges. If a dependency merges while you work, integrate `origin/main` and rerun the checks before asking for review.
 4. **Open the PR against `main`** using the template, and list anything you could not verify.
 
@@ -13,7 +13,7 @@ Expect small conflicts only in shared documentation such as the README configura
 
 ## Definition of Done
 
-- [ ] The change does what the PR's handoff asks and nothing outside its scope.
+- [ ] The change does what the PR says and nothing outside its scope.
 - [ ] New behavior has focused tests: unit tests for logic, API tests for HTTP behavior, and fixtures for external resources.
 - [ ] Every check below passes locally, and tests that need an unavailable resource are reported as skipped with the reason.
 - [ ] API changes are reflected in `contracts/openapi.json` and `contracts/examples`, and the frontend still type-checks.

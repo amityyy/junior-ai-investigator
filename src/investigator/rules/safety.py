@@ -1,5 +1,5 @@
 """Safety limits that hold regardless of who rates the case, and the lane they allow.
-PR #5 adds ai_rules_disagreement and reuses lane_for with the AI's risk."""
+Assessments add the low-call hold (assessments/build.py) and reuse lane_for with the AI's risk."""
 
 from __future__ import annotations
 
