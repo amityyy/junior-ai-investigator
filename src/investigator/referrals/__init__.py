@@ -6,7 +6,13 @@ from investigator.referrals.csv_reader import (
     load_referral_csv,
     parse_referral_csv,
 )
-from investigator.referrals.evidence import describe_value, evidence_citation, evidence_items
+from investigator.referrals.evidence import (
+    describe_item,
+    describe_value,
+    evidence_citation,
+    evidence_items,
+    evidence_label,
+)
 from investigator.referrals.models import (
     FieldValue,
     IssueCode,
@@ -43,9 +49,11 @@ __all__ = [
     "ReferralSettings",
     "ValidationIssue",
     "ValueKind",
+    "describe_item",
     "describe_value",
     "evidence_citation",
     "evidence_items",
+    "evidence_label",
     "load_referral_csv",
     "parse_referral_csv",
 ]

@@ -314,3 +314,16 @@
 .chat-composer > .chat-meta {
   padding: 0 0.7rem;
 }
+
+/* Live AI off and nothing saved: a short note instead of an empty chat. */
+.chat-panel.chat-panel-off {
+  padding: 1rem 1.1rem;
+}
+
+.chat-panel-off h2 {
+  margin: 0 0 0.3rem;
+}
+
+.chat-panel-off .chat-off {
+  margin: 0;
+}

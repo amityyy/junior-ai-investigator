@@ -108,14 +108,6 @@ export function CitationPanel({
         <p>{note ? note.text : 'This note is not on this case.'}</p>
       </>
     )
-  } else if (parsed.kind === 'P') {
-    // P: a conclusion from another case, shown only as a hint of what to check.
-    body = (
-      <p className="weight weight-guidance">
-        A conclusion saved on case {parsed.caseId}. It suggests what to check first; it is not
-        evidence about this case.
-      </p>
-    )
   } else {
     // E, D and K resolve on the server, which refuses another case's sources.
     body = <ServerCitation key={citationId} client={client} caseId={caseId} citationId={citationId} />

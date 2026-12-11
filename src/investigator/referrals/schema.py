@@ -65,7 +65,8 @@ FIELD_SPECS: dict[ReferralField, FieldSpec] = {
         FieldSpec(_F.PRIOR_CLAIMS_LAST_12MO, "Prior claims in last 12 months", _K.COUNT),
         FieldSpec(_F.SHARED_CONTACT_WITH_PROVIDER, "Shared contact with provider", _K.FLAG),
         FieldSpec(_F.WEEKEND_BILLING_RATIO, "Weekend billing ratio", _K.RATIO),
-        FieldSpec(_F.AMOUNT_VS_PEER_AVG_PCT, "Billing vs. peer average (%)", _K.PERCENT),
+        # The value is a signed percent difference ("143% above"), never "N% of the average".
+        FieldSpec(_F.AMOUNT_VS_PEER_AVG_PCT, "Billing vs. peer average", _K.PERCENT),
         FieldSpec(_F.ROUND_DOLLAR_BILLING_RATIO, "Round-dollar billing ratio", _K.RATIO),
         FieldSpec(_F.RECENT_POLICY_CHANGE_FLAG, "Recent policy change", _K.FLAG),
         FieldSpec(

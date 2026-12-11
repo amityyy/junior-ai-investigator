@@ -29,6 +29,16 @@
       "guidance_not_used_reason": "The passage informs the next step rather than the risk level.",
       "hypotheses": [
         {
+          "deciding_record": "Original and corrected service lines",
+          "evidence_against": [
+            "E:C9002:weekly_visit_frequency"
+          ],
+          "evidence_for": [],
+          "explanation": "A corrected resubmission replaced the original line.",
+          "guidance_ids": [],
+          "kind": "legitimate"
+        },
+        {
           "deciding_record": "Payment history for both lines",
           "evidence_against": [],
           "evidence_for": [
@@ -39,16 +49,6 @@
             "K:test-compare-lines"
           ],
           "kind": "concerning"
-        },
-        {
-          "deciding_record": "Original and corrected service lines",
-          "evidence_against": [
-            "E:C9002:weekly_visit_frequency"
-          ],
-          "evidence_for": [],
-          "explanation": "A corrected resubmission replaced the original line.",
-          "guidance_ids": [],
-          "kind": "legitimate"
         }
       ],
       "recommended_action": {
@@ -228,9 +228,9 @@
           "case_id": "C9002",
           "citation_id": "E:C9002:amount_vs_peer_avg_pct",
           "kind": "E",
-          "label": "Billing vs. peer average (%)"
+          "label": "Billing vs. peer average"
         },
-        "label": "Billing vs. peer average (%)",
+        "label": "Billing vs. peer average",
         "value": 50.0,
         "value_status": "present"
       },
@@ -333,7 +333,7 @@
       "baseline_reasons": [
         "Billing integrity flag: Duplicate service billed (yes).",
         "Elevated visit frequency: Weekly visit frequency (10).",
-        "Elevated billing patterns: Weekend billing ratio (0.4), Billing vs. peer average (%) (50)."
+        "Elevated billing patterns: Weekend billing ratio (0.4), Billing vs. peer average (50% above)."
       ],
       "baseline_risk": "high"
     },

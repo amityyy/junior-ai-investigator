@@ -20,9 +20,12 @@
       },
       {
         "name": "legitimate_explanations",
-        "label": "prototype_assumption",
-        "text": "A corrected or resubmitted claim, a void and reversal, or two distinct services on the same date can look like a duplicate until service lines and payments are compared.",
-        "passage_ids": []
+        "label": "source_backed",
+        "text": "Claims processing separates exact duplicates from suspect ones: some claims that look like duplicates contain a service, or several instances of one, that can be paid. A correction or a void/cancel is billed with its own frequency code, so a corrected or voided claim can look like a duplicate until the service lines and payments are compared.",
+        "passage_ids": [
+          "cms-clm104-c01-120-1-suspect-duplicates",
+          "cms-clm104-c01-type-of-bill-frequency"
+        ]
       },
       {
         "name": "care_setting_differences",

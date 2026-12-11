@@ -436,5 +436,55 @@
     ],
     "care_settings": [],
     "content_sha256": "7b11309766e611e698f52ec08089da88ac378c99bba52937f5a589eab4e67524"
+  },
+  {
+    "passage_id": "cms-clm104-c01-120-1-suspect-duplicates",
+    "source_id": "cms_claims_processing_ch1",
+    "locator": "Section 120.1, Overview (Detection of Duplicate Claims)",
+    "heading": "Exact and suspect duplicate claims",
+    "text": "The claims processing systems contain edits which identify exact duplicate claims and suspect duplicate claims. All exact duplicate claims or claim lines are auto-denied or rejected (absent appropriate modifiers). Suspect duplicate claims and claim lines are suspended and reviewed by the claims administration contractors to make a determination to pay or deny the claim or claim line. Some claims that appear to be duplicates are actually claims or claim lines that contain an item or service, or multiple instances of an item or service, for which Medicare payment may be made. Correct coding rules applicable to all billers of health care claims encourage the appropriate use of condition codes or modifiers to identify claims that may appear to be duplicates, but, in fact, are not.",
+    "topics": [
+      "duplicate_billing",
+      "general_investigation"
+    ],
+    "care_settings": [],
+    "content_sha256": "4f0dcbb99a2f79c6b6a3aa472f91e2647090c2628a6249297db06ff11adea1cc"
+  },
+  {
+    "passage_id": "cms-clm104-c01-120-2-exact-duplicate",
+    "source_id": "cms_claims_processing_ch1",
+    "locator": "Section 120.2.A, Exact Duplicates: Submission of Institutional Claims",
+    "heading": "What makes a claim an exact duplicate",
+    "text": "Claims or claim lines that have been determined to be an exact duplicate are rejected and do not have appeal rights. An exact duplicate for institutional claims is a claim or claim line that exactly matches another claim or claim line with respect to the following elements: Medicare beneficiary identifier; Type of Bill; Provider Identification Number; From Date of Service; Through Date of Service; Total Charges (on the line or on the bill); and HCPCS, CPT-4, or Procedure Code modifiers.",
+    "topics": [
+      "duplicate_billing"
+    ],
+    "care_settings": [],
+    "content_sha256": "7f02a30cc6b360e2fb1600042d84e8746b78a71f2fb08ac674f5ea2bd0ff75cf"
+  },
+  {
+    "passage_id": "cms-clm104-c01-120-2-overlapping-bills",
+    "source_id": "cms_claims_processing_ch1",
+    "locator": "Section 120.2.A, Additional Instructions for Institutional Claims (excerpt)",
+    "heading": "Overlapping bills checked for duplicate payment",
+    "text": "Whenever any of the following claim situations occur, the MAC develops procedures to prevent duplicate payment of claims. This includes, but is not limited to: Outpatient payment is claimed where the date of service is totally within inpatient dates of service at the same or another provider. Outpatient bill overlaps an inpatient admission period. Outpatient bill for services matches another outpatient bill with a service date for the same revenue code at the same provider or under a different provider number.",
+    "topics": [
+      "service_overlap",
+      "duplicate_billing"
+    ],
+    "care_settings": [],
+    "content_sha256": "cb6774f7ac2e79ed7ef0d6e9e92db601a2c817a35c6ffe7715d7bb6c0a585148"
+  },
+  {
+    "passage_id": "cms-clm104-c01-type-of-bill-frequency",
+    "source_id": "cms_claims_processing_ch1",
+    "locator": "Section 80.3.2.2, FL 4 Type of Bill, third digit (excerpt)",
+    "heading": "Correction and void/cancel claims",
+    "text": "Third Digit - Frequency: 1 - Admit Through Discharge Claim; 5 - Late charge; 7 - Correction; 8 - Void/Cancel.",
+    "topics": [
+      "duplicate_billing"
+    ],
+    "care_settings": [],
+    "content_sha256": "1aa689db1268418084579879994ff3606a9294ecf5e986246e861bb35167620a"
   }
 ]

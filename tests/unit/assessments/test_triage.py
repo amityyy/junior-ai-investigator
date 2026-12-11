@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
+from investigator.assessments.build import disagreement_hold
 from investigator.assessments.model import FallbackReason, ModelCallError
 from investigator.contracts.assessment_detail import DraftSignalWeighting, SignalWeight, SourceLabel
 from investigator.contracts.assessments import AssessmentKind, RiskLevel, TriageCall
 from investigator.contracts.cases import HoldCode, Lane
-from investigator.rules import BaselineReport
+from investigator.rules import BaselineReport, lane_for
 from tests.support import EventLog
 from tests.unit.assessments.conftest import make_triage
 from tests.unit.assessments.fakes import PASSAGE, FakeKnowledge, FakeModel, draft_for, model_error
@@ -26,6 +29,9 @@ def test_retrieves_guidance_first_and_keeps_it_separate_from_case_evidence(
 
     assert events == ["search", "model"]
     request = model.requests[0]
+    # Batch triage reads flags the same way reassessment and chat do.
+    assert "count them as one billing-integrity" in request.instructions
+    assert "This applies to those two flags only." in request.instructions
     evidence = json.loads(request.case_evidence)
     assert PASSAGE.citation_id in request.public_guidance
     assert PASSAGE.citation_id not in request.case_evidence
@@ -101,13 +107,42 @@ def test_ai_low_against_rules_high_adds_a_disagreement_hold(report: BaselineRepo
     assert not record.rule_comparison.agrees
 
 
-def test_an_invalid_draft_is_retried_once(report: BaselineReport) -> None:
+@pytest.mark.parametrize(
+    ("case_id", "assessed", "held"),
+    [
+        # Rules Moderate on Watch-level signals only, with no integrity flag: still held.
+        ("C9004", RiskLevel.LOW, True),
+        ("C9004", RiskLevel.MODERATE, False),
+        ("C9001", RiskLevel.LOW, False),
+        # Rating a case higher than the rules is always allowed.
+        ("C9001", RiskLevel.MODERATE, False),
+    ],
+)
+def test_a_low_call_below_the_rules_keeps_the_case_out_of_quick_review(
+    report: BaselineReport, case_id: str, assessed: RiskLevel, held: bool
+) -> None:
+    case = next(item for item in report.cases if item.referral.case_id == case_id)
+
+    hold = disagreement_hold(case, assessed)
+
+    assert (hold is not None) is held
+    if hold:
+        assert "the rules rated it Moderate" in hold.message
+        assert lane_for(assessed, [hold]) is Lane.VERIFY_NEXT
+
+
+def test_an_invalid_draft_is_retried_once_with_the_failed_checks(report: BaselineReport) -> None:
     model = FakeModel(INVALID, draft_for("C9002"))
 
     record = make_triage(model, FakeKnowledge()).run(report, case_ids=["C9002"]).records[0]
 
     assert len(model.requests) == 2
     assert record.summary.ref.kind is AssessmentKind.AI_DRAFT
+    # Same prompt both times; only the retry carries what the code checks rejected.
+    first, retry = model.requests
+    assert first.feedback == ()
+    assert retry.feedback == ("takeaway states a conclusion the AI may not draw",)
+    assert (retry.instructions, retry.case_evidence) == (first.instructions, first.case_evidence)
 
 
 def test_falls_back_to_the_labeled_rules_template_and_counts_it_separately(

@@ -31,14 +31,37 @@ def evidence_citation(
 
 
 def describe_value(value: FieldValue) -> str:
-    """Short display text such as ``yes``, ``0.42`` or ``missing``, for reasons and labels."""
+    """Short display text such as ``yes``, ``0.42``, ``143% above`` or ``missing``, for reasons,
+    messages and citation labels."""
     if value.status is EvidenceValueStatus.MISSING:
         return "missing"
     if value.status is EvidenceValueStatus.INVALID:
         return f"invalid ({value.raw})"
-    shown = _display_value(value)
+    return _text(value.field, _display_value(value))
+
+
+def describe_item(item: EvidenceItem) -> str:
+    """The same display text for an evidence item, e.g. from a saved assessment."""
+    if item.value_status is EvidenceValueStatus.MISSING:
+        return "missing"
+    if item.value_status is EvidenceValueStatus.INVALID:
+        return f"invalid ({item.value})"
+    return _text(ReferralField(item.citation.citation_id.rsplit(":", 1)[1]), item.value)
+
+
+def evidence_label(item: EvidenceItem) -> str:
+    """A citation label such as ``Billing vs. peer average: 143% above``."""
+    return _clip(f"{item.label}: {describe_item(item)}")
+
+
+def _text(field: ReferralField, shown: EvidenceValue) -> str:
     if isinstance(shown, bool):
         return "yes" if shown else "no"
+    if FIELD_SPECS[field].kind is ValueKind.PERCENT and isinstance(shown, int | float):
+        # A signed difference from the peer average: 143 is 143% above it, not 143% of it.
+        if shown == 0:
+            return "0% (equal)"
+        return f"{abs(shown):g}% {'above' if shown > 0 else 'below'}"
     if isinstance(shown, float):
         return f"{shown:g}"
     return str(shown)

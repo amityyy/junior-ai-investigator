@@ -8,6 +8,7 @@ import type {
   AssessmentSummary,
   CaseReview,
   CitationResolution,
+  EvidenceItem,
 } from '../../api/types'
 import { stubApiClient } from '../../test/apiClient'
 import { examples } from '../../test/examples'
@@ -95,46 +96,118 @@ describe('WorkspaceApp', () => {
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('C9002')
+    expect(rows[0]).toHaveTextContent('$14,500.00')
     expect(rows[0]).toHaveTextContent('Checklist says Uncertain')
     expect(rows[0]).toHaveTextContent('Hold: Shared claim number')
     expect(rows[0]).toHaveTextContent('Awaiting evidence')
+    // The signal cells summarize what the checklist flags, side by side with other cases.
+    expect(within(rows[0]!).getByRole('img')).toHaveAccessibleName(
+      'Duplicate billing Yes (Flag set), Visits per week 9 a week (Watch), Weekend billing 32% (Watch)',
+    )
+  })
+
+  it('lists only the cases that need a full look and sends Quick review to its own page', async () => {
+    go('#/queue')
+    render(<WorkspaceApp client={stubApiClient({ getQueue: vi.fn().mockResolvedValue(examples.queueFixture) })} />)
+
+    const tables = await screen.findAllByRole('table')
+    const listed = tables.flatMap((table) => within(table).getAllByRole('row').slice(1))
+    expect(listed.map((row) => within(row).getAllByRole('link')[0]!.textContent)).toEqual([
+      'C9001',
+      'C9002',
+      'C9003',
+    ])
+    const quick = screen.getByRole('region', { name: 'Quick review' })
+    expect(within(quick).getByRole('link', { name: 'Open Quick review →' })).toHaveAttribute(
+      'href',
+      '#/quick-review',
+    )
+    // Still one click away: the folded list links every Quick review case.
+    expect(within(quick).getByRole('link', { name: 'C9004' })).toHaveAttribute('href', '#/cases/C9004')
   })
 })
 
 describe('CaseView', () => {
+  it('shows the claim amount the API sends as a decimal string in the case header', async () => {
+    const amount: EvidenceItem = {
+      citation: {
+        case_id: 'C9002',
+        citation_id: 'E:C9002:claim_amount_usd',
+        kind: 'E',
+        label: 'Claim amount (USD)',
+      },
+      label: 'Claim amount (USD)',
+      value: '47846.00',
+      value_status: 'present',
+    }
+    const detail = {
+      ...examples.caseDetailFixture,
+      evidence: [...examples.caseDetailFixture.evidence, amount],
+    }
+    go('#/cases/C9002')
+    render(<WorkspaceApp client={caseClient({ getCase: vi.fn().mockResolvedValue(detail) })} />)
+
+    const title = await screen.findByRole('heading', { name: /C9002/, level: 2 })
+    expect(title.closest('section')).toHaveTextContent('$47,846.00')
+  })
+
   it('shows the call, holds and a missing value as missing, never as zero', async () => {
-    go('#/cases/C9002/evidence')
+    go('#/cases/C9002')
     render(<WorkspaceApp client={caseClient()} />)
 
     expect(await screen.findByRole('heading', { name: /C9002/, level: 2 })).toBeInTheDocument()
     expect(screen.getByText('Needs verification')).toBeInTheDocument()
     expect(screen.getByText('Safety holds').closest('.notice')).toHaveTextContent('Shared claim number')
-    const evidence = screen.getByRole('region', { name: 'Case evidence' })
-    expect(within(evidence).getByRole('row', { name: /Billing compared with peers/ })).toHaveTextContent(
-      'Missing — needs checking',
+    const peer = screen.getByText('Billing vs. peers').closest('summary')!
+    expect(peer).toHaveTextContent('Missing')
+    expect(peer).toHaveTextContent('Needs checking')
+    const trust = screen.getByRole('region', { name: 'Trust and limits' })
+    expect(trust).toHaveTextContent('Not checked, so unknown rather than clean')
+    // The call and confidence say what they mean, so the label can be checked against it.
+    expect(trust).toHaveTextContent('Needs verification: A record decides between an innocent')
+    expect(trust).toHaveTextContent('one specific record could move the risk level by one step')
+    expect(trust).toHaveTextContent('Payment records (not connected)')
+    expect(trust).toHaveTextContent('Investigator uploads (nothing supplied yet)')
+  })
+
+  it('shows each signal beside the checklist reading and the AI weight, quiet ones folded', async () => {
+    go('#/cases/C9002')
+    render(<WorkspaceApp client={caseClient()} />)
+
+    const duplicate = (await screen.findByText('Duplicate billing')).closest('summary')!
+    expect(duplicate).toHaveTextContent('Yes')
+    expect(duplicate).toHaveTextContent('Flag set')
+    expect(duplicate).toHaveTextContent('Drives the call')
+    const { draft } = examples.assessmentDetailFixture.assessment
+    expect(duplicate.closest('details')).toHaveTextContent(draft!.signal_weighting[0]!.reason)
+    // Below-watch and context-only signals the AI did not rely on start folded away.
+    expect(screen.queryByText('Prior claims, 12 months')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 6 quieter signals' }))
+    expect(screen.getByText('Prior claims, 12 months').closest('summary')).toHaveTextContent(
+      'Context only',
     )
-    expect(evidence).toHaveTextContent('Payment records: Not connected')
-    expect(evidence).toHaveTextContent('Investigator uploads: Not supplied by any connected source')
   })
 
   it('opens a citation beside the case and labels public guidance as not evidence', async () => {
     go('#/cases/C9002')
     render(<WorkspaceApp client={caseClient()} />)
 
-    const [evidence] = await screen.findAllByRole('button', { name: 'Duplicate service billed: yes' })
+    const [evidence] = await screen.findAllByRole('button', { name: 'Duplicate billing: Yes' })
     fireEvent.click(evidence!)
     expect(
       await screen.findByText('Case evidence, as supplied by the referral file.'),
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'CMS: Duplicate claims, description' })[0]!)
+    go('#/cases/C9002/reasoning')
+    fireEvent.click(await screen.findByText(/passage retrieved/))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Test publisher: Section 1' })[0]!)
     const panel = await screen.findByRole('complementary', { name: /K:/ })
     await waitFor(() => expect(panel).toHaveTextContent('never proves a fact about this case'))
     expect(panel).toHaveTextContent(examples.citationPassage.passage!.text.slice(0, 40))
   })
 
   it('blocks closing a held case on screen and lists why', async () => {
-    go('#/cases/C9002/history')
+    go('#/cases/C9002/decision')
     render(<WorkspaceApp client={caseClient()} />)
 
     const close = await screen.findByRole('radio', { name: 'No further SIU work' })
@@ -144,20 +217,23 @@ describe('CaseView', () => {
     )
   })
 
-  it('saves a decision against the assessment on screen and reloads the review', async () => {
-    go('#/cases/C9002/history')
+  it('saves a decision against the assessment on screen and reloads the review and queue', async () => {
+    go('#/cases/C9002/decision')
     const decideCase = vi.fn().mockResolvedValue({
       ...examples.caseReview.dispositions[0],
       status: 'escalated_for_review',
     })
     const getReview = vi.fn().mockResolvedValue(examples.caseReview)
-    render(<WorkspaceApp client={caseClient({ decideCase, getReview })} />)
+    const getQueue = vi.fn().mockResolvedValue(examples.queueFixture)
+    render(<WorkspaceApp client={caseClient({ decideCase, getReview, getQueue })} />)
 
     fireEvent.click(await screen.findByRole('radio', { name: 'Escalated for review' }))
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Signals agree.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save decision' }))
 
     await waitFor(() => expect(getReview).toHaveBeenCalledTimes(2))
+    // The sidebar queue reloads too, so the new status shows without leaving the case.
+    await waitFor(() => expect(getQueue).toHaveBeenCalledTimes(2))
     expect(decideCase).toHaveBeenCalledWith('C9002', {
       expected_assessment_id: C9002_V1,
       status: 'escalated_for_review',
@@ -168,7 +244,7 @@ describe('CaseView', () => {
   })
 
   it('says nothing was saved when the assessment changed and offers a refresh', async () => {
-    go('#/cases/C9002/history')
+    go('#/cases/C9002/decision')
     const stale = new ApiRequestError({
       code: 'stale_assessment',
       message: 'The case changed since you opened it. Refresh and try again.',
@@ -188,8 +264,8 @@ describe('CaseView', () => {
     expect(within(alert).getByRole('button', { name: 'Refresh the case' })).toBeInTheDocument()
   })
 
-  it('shows the case for and against on the findings tab', async () => {
-    go('#/cases/C9002/findings')
+  it('shows the case for and against on the reasoning tab', async () => {
+    go('#/cases/C9002/reasoning')
     render(<WorkspaceApp client={caseClient()} />)
 
     const why = await screen.findByRole('region', { name: 'Competing explanations' })
@@ -203,23 +279,19 @@ describe('CaseView', () => {
   })
 
   it('shows the deciding record for each explanation and how guidance was retrieved', async () => {
-    go('#/cases/C9002/findings')
-    const { unmount } = render(<WorkspaceApp client={caseClient()} />)
+    go('#/cases/C9002/reasoning')
+    render(<WorkspaceApp client={caseClient()} />)
     const { draft } = examples.assessmentDetailFixture.assessment
     expect(await screen.findByRole('region', { name: 'Competing explanations' })).toHaveTextContent(
       `The record that would decide it: ${draft!.hypotheses[0]!.deciding_record}`,
     )
-    unmount()
-
-    go('#/cases/C9002/evidence')
-    render(<WorkspaceApp client={caseClient()} />)
-    expect(await screen.findByRole('region', { name: 'Public guidance used' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'Public guidance used' })).toHaveTextContent(
       'Keyword search only (embedding not configured)',
     )
   })
 
   it('preselects the status the AI action suggests, leaving the choice to the investigator', async () => {
-    go('#/cases/C9002/history')
+    go('#/cases/C9002/decision')
     render(<WorkspaceApp client={caseClient()} />)
 
     expect(await screen.findByRole('radio', { name: 'Awaiting evidence' })).toBeChecked()
@@ -227,7 +299,7 @@ describe('CaseView', () => {
   })
 
   it('rejects a finding only with a reason, against the assessment on screen', async () => {
-    go('#/cases/C9002/findings')
+    go('#/cases/C9002')
     const decideFinding = vi.fn().mockResolvedValue(examples.caseReview.finding_decisions[0])
     const getReview = vi.fn().mockResolvedValue({ ...examples.caseReview, finding_decisions: [] })
     render(<WorkspaceApp client={caseClient({ decideFinding, getReview })} />)
@@ -249,11 +321,11 @@ describe('CaseView', () => {
   })
 
   it('shows a saved verdict and accepts a finding without a reason', async () => {
-    go('#/cases/C9002/findings')
+    go('#/cases/C9002')
     const decideFinding = vi.fn().mockResolvedValue({})
     render(<WorkspaceApp client={caseClient({ decideFinding })} />)
 
-    const why = await screen.findByRole('region', { name: 'Findings to review' })
+    const why = await screen.findByRole('region', { name: 'Findings to confirm' })
     expect(why).toHaveTextContent(`Rejected: ${examples.caseReview.finding_decisions[0]!.reason}`)
     fireEvent.click(within(why).getByRole('button', { name: 'Accept' }))
 
@@ -267,7 +339,7 @@ describe('CaseView', () => {
   })
 
   it('shows saved notes as the investigator report and the decision history', async () => {
-    go('#/cases/C9002/history')
+    go('#/cases/C9002/decision')
     render(<WorkspaceApp client={caseClient()} />)
 
     const review = await screen.findByRole('region', { name: 'Review' })
@@ -277,7 +349,7 @@ describe('CaseView', () => {
   })
 
   it('edits the records-request template and saves it as a version', async () => {
-    go('#/cases/C9002/history')
+    go('#/cases/C9002/decision')
     const saveRecordsRequest = vi.fn().mockResolvedValue({
       ...examples.recordsRequestTemplate,
       origin: 'edited',
@@ -357,7 +429,43 @@ describe('QuickReview', () => {
     )
   })
 
-  it('shows one eligible case and closes it with a quick-review decision', async () => {
+  it('shows every signal value and opens its source without leaving Quick Review', async () => {
+    go('#/quick-review')
+    const citationId = quickAssessment.assessment.draft?.case_against.evidence_ids[0]
+    const evidence = quickAssessment.assessment.evidence.find(
+      (item) => item.citation.citation_id === citationId,
+    )
+    if (!citationId || !evidence) throw new Error('Quick Review fixture needs cited evidence')
+    const openCitation = vi.fn().mockResolvedValue({
+      citation: evidence.citation,
+      evidence,
+      document_page: null,
+      passage: null,
+    })
+    render(
+      <WorkspaceApp
+        client={stubApiClient({
+          getQueue: vi.fn().mockResolvedValue(queue),
+          getReview: vi.fn().mockResolvedValue(eligible),
+          getAssessment: vi.fn().mockResolvedValue(quickAssessment),
+          resolveCitation: openCitation,
+        })}
+      />,
+    )
+
+    // The signal the AI's case against closing rests on is marked as cited.
+    const tile = await screen.findByTitle(citationId)
+    expect(tile).toHaveTextContent('Duplicate billingNoNot set · cited')
+    expect(screen.getByTitle('E:C9004:amount_vs_peer_avg_pct')).toHaveTextContent('7% below')
+    fireEvent.click(tile)
+
+    const panel = screen.getByRole('complementary', { name: `Source ${citationId}` })
+    expect(await within(panel).findByRole('heading', { name: evidence.label })).toBeInTheDocument()
+    expect(openCitation).toHaveBeenCalledWith('C9004', citationId, expect.any(AbortSignal))
+    expect(window.location.hash).toBe('#/quick-review')
+  })
+
+  it('only closes after the investigator enters a reason', async () => {
     go('#/quick-review')
     const decideCase = vi.fn().mockResolvedValue({ ...examples.quickClose, second_look: true })
     render(
@@ -373,12 +481,26 @@ describe('QuickReview', () => {
 
     expect(await screen.findByRole('heading', { name: /C9004/ })).toBeInTheDocument()
     expect(screen.queryByText('C9002')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm: no further SIU work' }))
+    const reason = screen.getByRole('textbox', { name: 'Closure reason' })
+    const close = screen.getByRole('button', { name: 'Confirm: no further SIU work' })
+    expect(reason).toHaveValue('')
+    expect(close).toBeDisabled()
+    fireEvent.change(reason, { target: { value: '  a  ' } })
+    expect(close).toBeDisabled()
+    expect(screen.getByText('Pick a reason above or write your own to close this case.')).toBeInTheDocument()
+    expect(decideCase).not.toHaveBeenCalled()
+    fireEvent.change(reason, { target: { value: '  Checked the supplied billing values.  ' } })
+    fireEvent.click(close)
 
     expect(await screen.findByRole('status')).toHaveTextContent("marked for a supervisor's second look")
     expect(decideCase).toHaveBeenCalledWith(
       'C9004',
-      expect.objectContaining({ source: 'quick_review', confirmed: true, status: 'no_further_siu_work' }),
+      expect.objectContaining({
+        reason: 'Checked the supplied billing values.',
+        source: 'quick_review',
+        confirmed: true,
+        status: 'no_further_siu_work',
+      }),
     )
     expect(screen.getByText('No cases are waiting in Quick review.')).toBeInTheDocument()
   })
@@ -411,11 +533,37 @@ describe('QuickReview', () => {
       />,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm: no further SIU work' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Closure reason' }), {
+      target: { value: 'Checked the billed lines.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: no further SIU work' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh the case' }))
 
     expect(await screen.findByText('No cases are waiting in Quick review.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Confirm: no further SIU work' })).not.toBeInTheDocument()
+  })
+
+  it('fills the closure reason from a suggestion that names what was checked', async () => {
+    go('#/quick-review')
+    render(
+      <WorkspaceApp
+        client={stubApiClient({
+          getQueue: vi.fn().mockResolvedValue(queue),
+          getReview: vi.fn().mockResolvedValue(eligible),
+          getAssessment: vi.fn().mockResolvedValue(quickAssessment),
+        })}
+      />,
+    )
+
+    const reason = await screen.findByRole('textbox', { name: 'Closure reason' })
+    const checked = 'Checked the supplied values: no flag set and no signal at Watch or above.'
+    const agree = 'The AI and the rule checklist both rate it Low, with no safety hold.'
+    fireEvent.click(screen.getByRole('button', { name: checked }))
+    fireEvent.click(screen.getByRole('button', { name: agree }))
+    expect(reason).toHaveValue(`${checked} ${agree}`)
+    // A picked reason is not added twice, and the box stays editable.
+    expect(screen.getByRole('button', { name: checked })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Confirm: no further SIU work' })).toBeEnabled()
   })
 
   it('moves a case to Verify next only with a reason', async () => {
@@ -432,9 +580,13 @@ describe('QuickReview', () => {
       />,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to Verify next' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Not low risk: move to the queue' }))
     const move = screen.getByRole('button', { name: 'Move it' })
     expect(move).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Records are needed before this can be closed.' }))
+    expect(screen.getByLabelText('Why does it need a closer look?')).toHaveValue(
+      'Records are needed before this can be closed.',
+    )
     fireEvent.change(screen.getByLabelText('Why does it need a closer look?'), {
       target: { value: 'Billing looks unusual.' },
     })

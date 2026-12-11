@@ -8,7 +8,7 @@ from typing import Annotated, Self
 
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
-from investigator.contracts.citations import CitationKind, CitationRef
+from investigator.contracts.citations import CitationRef
 from investigator.contracts.common import CaseId, ContractModel, ReasonCode
 
 ASSESSMENT_ID_PATTERN = r"^asm_[A-Za-z0-9_-]{1,64}_v[1-9][0-9]{0,5}_[0-9a-f]{12}$"
@@ -108,11 +108,7 @@ class AssessmentSummary(ContractModel):
         elif self.fallback_reason is None:
             raise ValueError("a rules-only fallback must say why the AI draft is unavailable")
         for citation in self.citations:
-            if (
-                citation.kind.is_case_bound
-                and citation.kind is not CitationKind.TEAM_CONCLUSION
-                and citation.case_id != self.ref.case_id
-            ):
+            if citation.kind.is_case_bound and citation.case_id != self.ref.case_id:
                 raise ValueError(f"{citation.citation_id} belongs to a different case")
         return self
 

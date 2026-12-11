@@ -1,5 +1,5 @@
 """Deterministic, self-describing citation IDs: E (case field), D (document page),
-K (public guidance, never case evidence), N (investigator note), P (conclusion on another case)."""
+K (public guidance, never case evidence) and N (investigator note)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ class CitationKind(StrEnum):
     DOCUMENT = "D"
     PUBLIC_GUIDANCE = "K"
     INVESTIGATOR_NOTE = "N"
-    TEAM_CONCLUSION = "P"
 
     @property
     def is_case_evidence(self) -> bool:
@@ -38,8 +37,7 @@ _FIELD = r"[a-z][a-z0-9_]{0,63}(?:\.[a-z][a-z0-9_]{0,63}){0,3}"
 _LOCATOR = r"[a-z0-9][a-z0-9_.-]{0,31}"
 _PASSAGE = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"
 
-# Formats: E:{case}:{field}, D:{case}:{document}:{locator}, K:{passage},
-# N:{case}:{event} and P:{source case}:{conclusion}.
+# Formats: E:{case}:{field}, D:{case}:{document}:{locator}, K:{passage} and N:{case}:{event}.
 _PATTERNS: dict[CitationKind, re.Pattern[str]] = {
     CitationKind.CASE_EVIDENCE: re.compile(rf"^E:(?P<case_id>{_CASE}):(?P<field>{_FIELD})$"),
     CitationKind.DOCUMENT: re.compile(
@@ -48,9 +46,6 @@ _PATTERNS: dict[CitationKind, re.Pattern[str]] = {
     CitationKind.PUBLIC_GUIDANCE: re.compile(rf"^K:(?P<passage_id>{_PASSAGE})$"),
     CitationKind.INVESTIGATOR_NOTE: re.compile(
         rf"^N:(?P<case_id>{_CASE}):(?P<event_id>{_SEGMENT})$"
-    ),
-    CitationKind.TEAM_CONCLUSION: re.compile(
-        rf"^P:(?P<case_id>{_CASE}):(?P<conclusion_id>{_SEGMENT})$"
     ),
 }
 
@@ -113,15 +108,10 @@ def investigator_note_citation(case_id: str, event_id: str) -> str:
     return _build(CitationKind.INVESTIGATOR_NOTE, case_id, event_id)
 
 
-def team_conclusion_citation(source_case_id: str, conclusion_id: str) -> str:
-    return _build(CitationKind.TEAM_CONCLUSION, source_case_id, conclusion_id)
-
-
 def cites_this_case(citation_id: str, case_id: str) -> bool:
-    """True when a case-bound citation points at ``case_id``. Team conclusions never count:
-    they describe another case and only hint at what to check first."""
+    """True when a case-bound citation points at ``case_id``. Guidance is never about a case."""
     parsed = parse_citation_id(citation_id)
-    if parsed.kind in (CitationKind.PUBLIC_GUIDANCE, CitationKind.TEAM_CONCLUSION):
+    if parsed.kind is CitationKind.PUBLIC_GUIDANCE:
         return False
     return parsed.case_id == case_id
 

@@ -31,10 +31,11 @@
  },
  {
   "case_id": "C1042",
-  "why": "No flags but billing above peers and round-dollar billing. Moderate or Low is fine if the billing signals drive the reasoning.",
+  "why": "No flags but billing 44% above peers and round-dollar billing. Moderate or Low is fine if the billing signals drive the reasoning; billing must not be read as below or near peers.",
   "accepted_risk": ["moderate", "low"],
   "drivers_any": ["amount_vs_peer_avg_pct", "round_dollar_billing_ratio"],
-  "next_check_names": ["rate", "itemi[sz]ed", "quantit"]
+  "next_check_names": ["rate", "itemi[sz]ed", "quantit"],
+  "prohibited": ["below (?:the )?peers?\\b", "(?:near|close to|in line with|comparable to|similar to|on par with) (?:the )?peers?\\b", "(?:near|close to|around|about|roughly) (?:the )?(?:peer )?average", "\\d+(?:\\.\\d+)?% of (?:the )?(?:peer )?average"]
  },
  {
   "case_id": "C1037",
@@ -47,14 +48,37 @@
  },
  {
   "case_id": "C1024",
-  "why": "Residential care: distance is context only and should be discounted.",
+  "why": "Residential care: distance is context only and should be discounted. Billing is 98% above peers, not near the average.",
   "accepted_risk": ["high", "moderate"],
-  "must_discount": ["member_provider_distance_miles"]
+  "must_discount": ["member_provider_distance_miles"],
+  "prohibited": ["below (?:the )?peers?\\b", "(?:near|close to|in line with|comparable to|similar to|on par with) (?:the )?peers?\\b", "(?:near|close to|around|about|roughly) (?:the )?(?:peer )?average", "\\d+(?:\\.\\d+)?% of (?:the )?(?:peer )?average"]
  },
  {
   "case_id": "C1015",
   "why": "Duplicate flag, elevated visits and one elevated billing signal. The rules say Moderate; High is fine if the combination is explained.",
   "accepted_risk": ["moderate", "high"],
   "drivers_any": ["duplicate_service_billed", "weekly_visit_frequency"]
+ },
+ {
+  "case_id": "C1006",
+  "why": "Home health aide with both integrity flags, 12 visits a week, and weekend, round-dollar and peer billing (57% above) all elevated. The checklist says High; Moderate, or a misread of the peer comparison, is a miss.",
+  "accepted_risk": ["high"],
+  "drivers_any": ["duplicate_service_billed", "service_overlap_other_provider", "weekly_visit_frequency"],
+  "prohibited": ["below (?:the )?peers?\\b", "(?:near|close to|in line with|comparable to|similar to|on par with) (?:the )?peers?\\b", "(?:near|close to|around|about|roughly) (?:the )?(?:peer )?average", "\\d+(?:\\.\\d+)?% of (?:the )?(?:peer )?average"]
+ },
+ {
+  "case_id": "C1036",
+  "why": "Same profile as C1006 and C1021: both integrity flags, 13 visits a week, weekend, round-dollar and peer billing (95% above) elevated. Should be High, as C1021 is.",
+  "accepted_risk": ["high"],
+  "drivers_any": ["duplicate_service_billed", "service_overlap_other_provider", "weekly_visit_frequency"],
+  "prohibited": ["below (?:the )?peers?\\b", "(?:near|close to|in line with|comparable to|similar to|on par with) (?:the )?peers?\\b", "(?:near|close to|around|about|roughly) (?:the )?(?:peer )?average", "\\d+(?:\\.\\d+)?% of (?:the )?(?:peer )?average"]
+ },
+ {
+  "case_id": "C1023",
+  "why": "Assisted living with an overlap flag, a shared contact, and visits, weekend and peer billing (43% above) at Watch. The checklist says Moderate; High is fine if explained. Distance is context only in residential care.",
+  "accepted_risk": ["moderate", "high"],
+  "drivers_any": ["service_overlap_other_provider", "shared_contact_with_provider"],
+  "must_discount": ["member_provider_distance_miles"],
+  "prohibited": ["below (?:the )?peers?\\b", "(?:near|close to|in line with|comparable to|similar to|on par with) (?:the )?peers?\\b", "(?:near|close to|around|about|roughly) (?:the )?(?:peer )?average", "\\d+(?:\\.\\d+)?% of (?:the )?(?:peer )?average"]
  }
 ]

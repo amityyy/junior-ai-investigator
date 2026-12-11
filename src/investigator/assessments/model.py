@@ -5,16 +5,20 @@ from __future__ import annotations
 
 import logging
 from enum import StrEnum
-from typing import Protocol
+from typing import Final, Protocol
 
 import openai
+from openai.types.responses import EasyInputMessageParam, ResponseInputMessageContentListParam
 from pydantic import ValidationError
 
-from investigator.assessments.prompt import DraftRequest
+from investigator.assessments.prompt import DraftRequest, feedback_text
 from investigator.assessments.schema import constrained_schema
 from investigator.contracts.assessment_detail import AssessmentDraft
 
 DEFAULT_TIMEOUT_SECONDS = 90.0
+# GPT-5.4 models default to no reasoning. Triage runs offline, so it spends effort on judgment.
+# This is part of the request: bump PROMPT_VERSION when it changes.
+REASONING_EFFORT: Final = "medium"
 
 logger = logging.getLogger("investigator.assessments")
 
@@ -65,25 +69,18 @@ class OpenAIAssessmentModel:
 
     def draft(self, request: DraftRequest) -> AssessmentDraft:
         schema = constrained_schema(request.evidence_ids, request.passage_ids, request.signals)
+        content: ResponseInputMessageContentListParam = [
+            {"type": "input_text", "text": f"CASE EVIDENCE\n{request.case_evidence}"},
+            {"type": "input_text", "text": f"PUBLIC GUIDANCE\n{request.public_guidance}"},
+        ]
+        if request.feedback:
+            content.append({"type": "input_text", "text": feedback_text(request.feedback)})
+        message: EasyInputMessageParam = {"role": "user", "content": content}
         try:
             response = self._client.responses.create(
                 model=self._model,
                 instructions=request.instructions,
-                input=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "input_text",
-                                "text": f"CASE EVIDENCE\n{request.case_evidence}",
-                            },
-                            {
-                                "type": "input_text",
-                                "text": f"PUBLIC GUIDANCE\n{request.public_guidance}",
-                            },
-                        ],
-                    }
-                ],
+                input=[message],
                 text={
                     "format": {
                         "type": "json_schema",
@@ -92,6 +89,7 @@ class OpenAIAssessmentModel:
                         "strict": True,
                     }
                 },
+                reasoning={"effort": REASONING_EFFORT},
                 # Do not keep case evidence on the provider side beyond the request.
                 store=False,
             )
