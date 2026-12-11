@@ -87,6 +87,16 @@ function sourceTone(source: SourceAvailability): string {
   return source.reason_code === 'not_connected' ? 'not-connected' : 'not-supplied'
 }
 
+/** Keeps "no access", "nothing provided yet" and "checked and empty" apart, so an unknown is
+ *  never read as clean. */
+function sourceMeaning(source: SourceAvailability): string {
+  if (source.reason_code === 'not_connected') return 'This app has no access: unknown, not clean.'
+  if (source.reason_code === 'not_supplied') return 'Nothing provided yet: unknown, not clean.'
+  if (source.status === 'available') return 'Read for this assessment.'
+  if (source.status === 'empty') return 'Checked: no matching records were found.'
+  return 'Could not be read: treat as unknown.'
+}
+
 function CitationButton({
   id,
   label,
@@ -395,17 +405,26 @@ function DocumentsTab({
           </>
         )}
         <h3>Source availability</h3>
-        <ul className="source-list">
-          {detail.sources.map((source) => (
-            <li key={source.source_id} className={`source-${sourceTone(source)}`}>
-              {source.display_name}: <strong>{sourceDetail(source)}</strong>
-            </li>
-          ))}
-        </ul>
-        <p className="muted small">
-          Not connected means this app has no access, so the records are unknown, not clean. Not
-          supplied means nothing has been provided yet.
-        </p>
+        <table className="evidence-table source-table">
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col">Status</th>
+              <th scope="col">What it means</th>
+            </tr>
+          </thead>
+          <tbody>
+            {detail.sources.map((source) => (
+              <tr key={source.source_id} className={`source-${sourceTone(source)}`}>
+                <th scope="row">{source.display_name}</th>
+                <td>
+                  <strong>{sourceDetail(source)}</strong>
+                </td>
+                <td className="small">{sourceMeaning(source)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
     </>
   )
@@ -414,22 +433,26 @@ function DocumentsTab({
 function VersionList({ versions, current }: { versions: AssessmentSummary[]; current: string }) {
   return (
     <section className="panel" aria-labelledby="versions-title">
-      <h2 id="versions-title">Assessment versions</h2>
-      <ol className="version-list" reversed>
-        {[...versions].reverse().map((version) => (
-          <li key={version.ref.assessment_id}>
-            <div>
-              <strong>v{version.ref.version}</strong> · {callLabel(version)}{' '}
-              <span className={`risk-pill risk-${version.risk_level}`}>
-                {RISK_LABELS[version.risk_level]}
-              </span>
-              {version.ref.assessment_id === current && <span className="badge">On screen</span>}
-            </div>
-            <div className="small">{version.takeaway}</div>
-          </li>
-        ))}
-      </ol>
-      <p className="muted small">Versions are never overwritten; each decision records the version it was based on.</p>
+      <details className="inline-details">
+        <summary>
+          <h2 id="versions-title">Assessment versions ({versions.length})</h2>
+        </summary>
+        <ol className="version-list" reversed>
+          {[...versions].reverse().map((version) => (
+            <li key={version.ref.assessment_id}>
+              <div>
+                <strong>v{version.ref.version}</strong> · {callLabel(version)}{' '}
+                <span className={`risk-pill risk-${version.risk_level}`}>
+                  {RISK_LABELS[version.risk_level]}
+                </span>
+                {version.ref.assessment_id === current && <span className="badge">On screen</span>}
+              </div>
+              <div className="small">{version.takeaway}</div>
+            </li>
+          ))}
+        </ol>
+        <p className="muted small">Versions are never overwritten; each decision records the version it was based on.</p>
+      </details>
     </section>
   )
 }
