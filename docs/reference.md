@@ -121,7 +121,7 @@ Then, for each case, `assess` works in this order:
 
 Loading checks that the replay has one draft per case, was made from the current referral file, prompt, draft schema, playbook, knowledge corpus and signal-guide prompt, that every draft read the replay's signal guide, and that every citation resolves. Otherwise it refuses and says how to regenerate. If the referral file changes after a batch is loaded, the queue reports `assessments_not_ready` (`stale_batch`) instead of showing drafts made from different data.
 
-**Grade against the golden cases.** [`data/evaluation/golden_cases.json`](../data/evaluation/golden_cases.json) writes down the expected *ranges* for the design plan's worked cases (C1001, C1015, C1022, C1024, C1031, C1037, C1042, C1050), plus C1006, C1023 and C1036, whose peer comparison or risk level earlier drafts got wrong:
+**Grade against the golden cases.** [`data/evaluation/golden_cases.json`](../data/evaluation/golden_cases.json) writes down the expected *ranges* for the design plan's worked cases (C1001, C1015, C1022, C1024, C1031, C1037, C1042, C1050), plus C1006, C1023 and C1036, which test the peer comparison, distance in residential care and a case with every flag set:
 
 ```powershell
 .\.venv\Scripts\python.exe -m investigator evaluate-assessments

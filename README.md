@@ -6,7 +6,7 @@ A local prototype that prepares flagged long-term care referrals for an insuranc
 - **Case workspace:**
   - How the AI combined the signals into concern threads, and each signal's value, where it sits among cases of the same care setting and how the AI used it, with every claim cited to the case data.
   - Safety holds, and what was checked in code and what nobody has checked yet.
-- **Signal guide:** before assessing any case, the AI reads facts about the queue and decides which signals matter, which overlap and what innocently explains each. Code checks it, every case reads it, and investigators can add notes for the next one. There are no fixed cutoffs ([ADR 0012](docs/adr/0012-ai-signal-guide-and-concern-threads.md)).
+- **Signal guide:** before assessing any case, the AI reads facts about the queue and decides which signals matter, which overlap and what innocently explains each. Code checks it, every case reads it, and investigators can add notes for the next one. No fixed cutoffs are involved ([ADR 0012](docs/adr/0012-ai-signal-guide-and-concern-threads.md)).
 - **Human in control:**
   - Accept or reject each finding, add notes and record a decision.
   - Ask the case questions, attach documents and reassess. These three need an OpenAI key.
@@ -32,7 +32,7 @@ The script does everything and opens <http://127.0.0.1:8000> in your browser:
 
 The first run takes a few minutes; later runs skip finished steps and start in seconds. Press **Ctrl+C** to stop. Your verdicts, notes and uploads are kept between runs in `.local/`.
 
-If you loaded an earlier version of the demo, the launcher keeps that database and its drafts. Run `python scripts/start.py --reset-demo` to load the current replay; it deletes local verdicts, notes and uploads.
+To start over from the saved assessments, run `python scripts/start.py --reset-demo`; it deletes local verdicts, notes and uploads.
 
 | Option | Effect |
 |---|---|
@@ -161,7 +161,6 @@ The tests cover the product's guarantees (input validation, signal facts, the si
 | [AGENTS.md](AGENTS.md) | How a coding agent runs the prototype and handles the API key |
 | [Design plan](docs/design-plan.md) | The investigator problem, product scope, AI reasoning approach and evaluation plan |
 | [Architecture](docs/architecture.md) | System context, layers and dependency rules, repository map, data stores, contract flow and extension points |
-| [Decision records](docs/adr/README.md) | Why the stack, storage split, contract-first API and toolchain pins were chosen |
+| [Decision records](docs/adr/README.md) | Why the stack, storage split, contract-first API, checked AI batch, signal guide and review records were chosen |
 | [Contributing](CONTRIBUTING.md) | Branch workflow, Definition of Done, required checks and coding conventions |
 | [Write-up (3 slides)](docs/writeup/junior-ai-investigator.pptx) | The product, architecture, trade-offs and how the investigator stays in control |
-| [PR handoffs](docs/copilot-pr-handoffs.md) | The seven roadmap PRs (PR #7 combines conversation and the reviewer release), their dependencies and copy-ready agent prompts |
