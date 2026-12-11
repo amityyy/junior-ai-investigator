@@ -33,6 +33,15 @@ class SignalWeight(StrEnum):
     DISCOUNTED = "discounted"
 
 
+class ThreadStrength(StrEnum):
+    """How much a concern thread raises review priority after weighing its innocent
+    explanation. The risk level follows the strongest thread (see assessments/validation.py)."""
+
+    STRONG = "strong"
+    MODERATE = "moderate"
+    WEAK = "weak"
+
+
 class HypothesisKind(StrEnum):
     CONCERNING = "concerning"
     LEGITIMATE = "legitimate"
@@ -68,6 +77,19 @@ class DraftSignalWeighting(ContractModel):
     signal: str
     weight: SignalWeight
     reason: str
+    evidence_ids: list[str]
+
+
+class DraftConcernThread(ContractModel):
+    """Signals the AI reads together as one possible concern, with what they suggest together,
+    the innocent explanation that could account for all of them, and the deciding record."""
+
+    title: str
+    signals: list[str]
+    reading: str
+    innocent_explanation: str
+    deciding_record: str
+    strength: ThreadStrength
     evidence_ids: list[str]
 
 
@@ -111,9 +133,11 @@ class DraftGuidanceLink(ContractModel):
 
 class AssessmentDraft(ContractModel):
     """Exactly what the model returns, in the order it writes it: the analysis first, then the
-    call it supports. Hypotheses are ranked, best fit first."""
+    call it supports. Concern threads combine the weighed signals; hypotheses are ranked, best
+    fit first."""
 
     signal_weighting: list[DraftSignalWeighting]
+    concern_threads: list[DraftConcernThread]
     findings: list[DraftFinding]
     hypotheses: list[DraftHypothesis]
     case_for: DraftArgument
@@ -148,7 +172,8 @@ class LabeledStep(ContractModel):
 
 
 class RuleComparison(ContractModel):
-    """The independent rule baseline next to the assessed risk. Disagreements are shown."""
+    """A simple counting rule's band next to the assessed risk, kept for evaluation only: it
+    never sets the lane and the workspace does not show it as a second judge."""
 
     baseline_risk: RiskLevel
     assessed_risk: RiskLevel
@@ -195,6 +220,10 @@ class AssessmentVersions(ContractModel):
     referral_fingerprint: Sha256
     knowledge_bundle_version: VersionLabel | None
     knowledge_corpus_sha256: Sha256 | None
+    signal_guide_id: Annotated[str, StringConstraints(pattern=r"^guide_[0-9a-f]{12}$")] | None = (
+        None
+    )
+    """The batch's signal guide this draft read; None for a draft made without one."""
 
 
 class AssessmentRecord(ContractModel):

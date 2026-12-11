@@ -1,5 +1,5 @@
 import type { QueueItem, ReviewStatus } from '../../api/types'
-import { type CaseSignal, fieldName, levelLabel, signalValue } from './labels'
+import { type CaseSignal, fieldName, positionText, signalValue } from './labels'
 
 type Decision = Exclude<ReviewStatus, 'not_started'>
 
@@ -26,26 +26,27 @@ export const MOVE_REASONS: readonly string[] = [
   'The case against closing is not ruled out by the supplied data.',
 ]
 
-const raised = (signal: CaseSignal) => signal.level === 'elevated' || signal.level === 'watch'
+// What the AI weighed: a signal it relied on, or one it discounted with a reason.
+const weighed = (signal: CaseSignal) => signal.ai_use !== 'not_weighed'
 
 const inSentence = (name: string) => name.charAt(0).toLowerCase() + name.slice(1)
 
-/** Closure reasons for one Quick review case. The first names this case's own values, so a
- *  picked reason still records what was checked. */
+/** Closure reasons for one Quick review case. The first names this case's own values and where
+ *  they sit among same-setting cases, so a picked reason still records what was checked. */
 export function closureReasons(item: QueueItem): string[] {
-  const flagged = item.signals.filter(raised)
-  const checked = flagged.length
-    ? `Checked ${flagged
+  const read = item.signals.filter(weighed)
+  const checked = read.length
+    ? `Checked ${read
         .map(
           (signal) =>
-            `${inSentence(fieldName(signal.field))} ${signalValue(signal)} (${levelLabel(signal)})`,
+            `${inSentence(fieldName(signal.field))} ${signalValue(signal)} (${inSentence(positionText(signal))})`,
         )
         .join(', ')} against the AI's reasons; the innocent explanation fits the supplied data.`
-    : 'Checked the supplied values: no flag set and no signal at Watch or above.'
+    : 'Checked the supplied values: no flag set and nothing the AI relied on as a concern.'
   return [
     checked,
     'Read the case against closing; nothing in the supplied data supports it.',
-    // A Low call below the rules is held out of Quick review, so the two agree here.
-    'The AI and the rule checklist both rate it Low, with no safety hold.',
+    // A Low call on a set duplicate or overlap flag is held out of Quick review.
+    'No duplicate or overlap flag is set, and there is no safety hold.',
   ]
 }

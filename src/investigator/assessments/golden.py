@@ -35,6 +35,7 @@ class GoldenCase(ContractModel):
     drivers_any: list[str] = Field(default_factory=list)
     """At least one of these signals must drive or support the call."""
     must_discount: list[str] = Field(default_factory=list)
+    """These signals must not drive or support the call (discounted or left unweighed)."""
     legitimate_hypothesis: list[Pattern] = Field(default_factory=list)
     """A legitimate hypothesis must match one of these patterns (case-insensitive)."""
     concerning_hypothesis: list[Pattern] = Field(default_factory=list)
@@ -106,8 +107,8 @@ def grade(record: AssessmentRecord, golden: GoldenCase) -> GoldenResult:
     ):
         misses.append(f"none of {', '.join(golden.drivers_any)} drives the call")
     for signal in golden.must_discount:
-        if weighted.get(signal) is not SignalWeight.DISCOUNTED:
-            misses.append(f"{signal} is not discounted")
+        if weighted.get(signal) in (SignalWeight.DRIVES_CALL, SignalWeight.SUPPORTS):
+            misses.append(f"{signal} is relied on, not discounted")
     for kind, patterns in (
         (HypothesisKind.LEGITIMATE, golden.legitimate_hypothesis),
         (HypothesisKind.CONCERNING, golden.concerning_hypothesis),

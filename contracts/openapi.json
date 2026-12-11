@@ -135,13 +135,20 @@
       },
       "AssessmentDraft": {
         "additionalProperties": false,
-        "description": "Exactly what the model returns, in the order it writes it: the analysis first, then the\ncall it supports. Hypotheses are ranked, best fit first.",
+        "description": "Exactly what the model returns, in the order it writes it: the analysis first, then the\ncall it supports. Concern threads combine the weighed signals; hypotheses are ranked, best\nfit first.",
         "properties": {
           "case_against": {
             "$ref": "#/components/schemas/DraftArgument"
           },
           "case_for": {
             "$ref": "#/components/schemas/DraftArgument"
+          },
+          "concern_threads": {
+            "items": {
+              "$ref": "#/components/schemas/DraftConcernThread"
+            },
+            "title": "Concern Threads",
+            "type": "array"
           },
           "confidence": {
             "$ref": "#/components/schemas/Confidence"
@@ -209,6 +216,7 @@
         },
         "required": [
           "signal_weighting",
+          "concern_threads",
           "findings",
           "hypotheses",
           "case_for",
@@ -599,6 +607,18 @@
             "pattern": "^[0-9a-f]{64}$",
             "title": "Referral Fingerprint",
             "type": "string"
+          },
+          "signal_guide_id": {
+            "anyOf": [
+              {
+                "pattern": "^guide_[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal Guide Id"
           }
         },
         "required": [
@@ -607,7 +627,8 @@
           "playbook_version",
           "referral_fingerprint",
           "knowledge_bundle_version",
-          "knowledge_corpus_sha256"
+          "knowledge_corpus_sha256",
+          "signal_guide_id"
         ],
         "title": "AssessmentVersions",
         "type": "object"
@@ -1094,24 +1115,26 @@
       },
       "CaseSignal": {
         "additionalProperties": false,
-        "description": "One screening signal with its supplied value and the checklist's reading. The same ten\nsignals, in the same order, on every case, so cases can be compared side by side.",
+        "description": "One screening signal with its supplied value, where it sits among same-setting cases, and\nhow the AI used it. The same ten signals, in the same order, on every case, so cases can be\ncompared side by side.",
         "properties": {
+          "ai_use": {
+            "$ref": "#/components/schemas/SignalUse"
+          },
           "citation_id": {
             "maxLength": 200,
             "minLength": 3,
             "title": "Citation Id",
             "type": "string"
           },
-          "elevated_at": {
+          "context": {
             "anyOf": [
               {
-                "type": "number"
+                "$ref": "#/components/schemas/SignalContext"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Elevated At"
+            ]
           },
           "field": {
             "maxLength": 200,
@@ -1124,9 +1147,6 @@
             "minLength": 1,
             "title": "Label",
             "type": "string"
-          },
-          "level": {
-            "$ref": "#/components/schemas/ChecklistLevel"
           },
           "value": {
             "anyOf": [
@@ -1150,17 +1170,6 @@
           },
           "value_status": {
             "$ref": "#/components/schemas/EvidenceValueStatus"
-          },
-          "watch_at": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Watch At"
           }
         },
         "required": [
@@ -1168,9 +1177,8 @@
           "label",
           "value",
           "value_status",
-          "level",
-          "watch_at",
-          "elevated_at",
+          "context",
+          "ai_use",
           "citation_id"
         ],
         "title": "CaseSignal",
@@ -1348,18 +1356,6 @@
         ],
         "title": "ChatTurn",
         "type": "object"
-      },
-      "ChecklistLevel": {
-        "description": "How the rule checklist reads one signal. A set integrity or shared-contact flag counts\nlike an elevated number: either alone makes the checklist at least Moderate.",
-        "enum": [
-          "elevated",
-          "watch",
-          "normal",
-          "context_only",
-          "unknown"
-        ],
-        "title": "ChecklistLevel",
-        "type": "string"
       },
       "CitationKind": {
         "enum": [
@@ -1823,6 +1819,56 @@
           "evidence_ids"
         ],
         "title": "DraftArgument",
+        "type": "object"
+      },
+      "DraftConcernThread": {
+        "additionalProperties": false,
+        "description": "Signals the AI reads together as one possible concern, with what they suggest together,\nthe innocent explanation that could account for all of them, and the deciding record.",
+        "properties": {
+          "deciding_record": {
+            "title": "Deciding Record",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "innocent_explanation": {
+            "title": "Innocent Explanation",
+            "type": "string"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "strength": {
+            "$ref": "#/components/schemas/ThreadStrength"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "signals",
+          "reading",
+          "innocent_explanation",
+          "deciding_record",
+          "strength",
+          "evidence_ids"
+        ],
+        "title": "DraftConcernThread",
         "type": "object"
       },
       "DraftFinding": {
@@ -2361,6 +2407,74 @@
         "title": "GuidanceRetrieval",
         "type": "object"
       },
+      "GuideCombinationDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "reading": {
+            "title": "Reading",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "signals",
+          "reading"
+        ],
+        "title": "GuideCombinationDraft",
+        "type": "object"
+      },
+      "GuideSignalDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "innocent_explanations": {
+            "title": "Innocent Explanations",
+            "type": "string"
+          },
+          "more_concerning_when": {
+            "title": "More Concerning When",
+            "type": "string"
+          },
+          "overlaps_with": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Overlaps With",
+            "type": "array"
+          },
+          "role": {
+            "$ref": "#/components/schemas/SignalRole"
+          },
+          "signal": {
+            "title": "Signal",
+            "type": "string"
+          },
+          "where_it_matters": {
+            "title": "Where It Matters",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal",
+          "role",
+          "why",
+          "where_it_matters",
+          "innocent_explanations",
+          "more_concerning_when",
+          "overlaps_with"
+        ],
+        "title": "GuideSignalDraft",
+        "type": "object"
+      },
       "HealthResponse": {
         "additionalProperties": false,
         "properties": {
@@ -2378,11 +2492,11 @@
         "type": "object"
       },
       "HoldCode": {
-        "description": "Safety limits that keep a case out of Quick review whatever the AI says.",
+        "description": "Safety limits that keep a case out of Quick review whatever the AI says. Each rests on a\nfact in the referral file, never on a cutoff.",
         "enum": [
           "shared_claim_number",
           "missing_required_input",
-          "ai_rules_disagreement"
+          "low_call_with_billing_flag"
         ],
         "title": "HoldCode",
         "type": "string"
@@ -3085,7 +3199,7 @@
       },
       "RuleComparison": {
         "additionalProperties": false,
-        "description": "The independent rule baseline next to the assessed risk. Disagreements are shown.",
+        "description": "A simple counting rule's band next to the assessed risk, kept for evaluation only: it\nnever sets the lane and the workspace does not show it as a second judge.",
         "properties": {
           "agrees": {
             "title": "Agrees",
@@ -3141,6 +3255,545 @@
         ],
         "title": "RuntimeInfo",
         "type": "object"
+      },
+      "SettingFlagRate": {
+        "additionalProperties": false,
+        "properties": {
+          "care_setting": {
+            "$ref": "#/components/schemas/CareSetting"
+          },
+          "case_count": {
+            "minimum": 0.0,
+            "title": "Case Count",
+            "type": "integer"
+          },
+          "set_count": {
+            "minimum": 0.0,
+            "title": "Set Count",
+            "type": "integer"
+          },
+          "signal": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Signal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "care_setting",
+          "signal",
+          "set_count",
+          "case_count"
+        ],
+        "title": "SettingFlagRate",
+        "type": "object"
+      },
+      "SettingSpread": {
+        "additionalProperties": false,
+        "description": "How one number spreads among the referred cases of one care setting.",
+        "properties": {
+          "care_setting": {
+            "$ref": "#/components/schemas/CareSetting"
+          },
+          "case_count": {
+            "minimum": 0.0,
+            "title": "Case Count",
+            "type": "integer"
+          },
+          "lower_quartile": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Quartile"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "signal": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Signal",
+            "type": "string"
+          },
+          "upper_quartile": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper Quartile"
+          }
+        },
+        "required": [
+          "care_setting",
+          "signal",
+          "case_count",
+          "minimum",
+          "lower_quartile",
+          "median",
+          "upper_quartile",
+          "maximum"
+        ],
+        "title": "SettingSpread",
+        "type": "object"
+      },
+      "SignalContext": {
+        "additionalProperties": false,
+        "description": "Where one case's value sits among referred cases of the same care setting. Facts only:\nthe AI decides whether that is unusual or matters.",
+        "properties": {
+          "care_setting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CareSetting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cases_higher": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cases Higher"
+          },
+          "cases_lower": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cases Lower"
+          },
+          "compared_cases": {
+            "minimum": 0.0,
+            "title": "Compared Cases",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "number",
+              "flag"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lower_quartile": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Quartile"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "set_cases": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set Cases"
+          },
+          "upper_quartile": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper Quartile"
+          }
+        },
+        "required": [
+          "kind",
+          "care_setting",
+          "compared_cases",
+          "median",
+          "lower_quartile",
+          "upper_quartile",
+          "cases_lower",
+          "cases_higher",
+          "set_cases"
+        ],
+        "title": "SignalContext",
+        "type": "object"
+      },
+      "SignalFacts": {
+        "additionalProperties": false,
+        "description": "Computed in code from the referral file. These are referred cases only, with no\nconfirmed outcomes, so they describe the queue, not what fraud looks like.",
+        "properties": {
+          "all_four_flags": {
+            "minimum": 0.0,
+            "title": "All Four Flags",
+            "type": "integer"
+          },
+          "both_integrity_flags": {
+            "minimum": 0.0,
+            "title": "Both Integrity Flags",
+            "type": "integer"
+          },
+          "case_count": {
+            "minimum": 0.0,
+            "title": "Case Count",
+            "type": "integer"
+          },
+          "flag_rates": {
+            "items": {
+              "$ref": "#/components/schemas/SettingFlagRate"
+            },
+            "title": "Flag Rates",
+            "type": "array"
+          },
+          "no_flags": {
+            "minimum": 0.0,
+            "title": "No Flags",
+            "type": "integer"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/SignalPair"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "spreads": {
+            "items": {
+              "$ref": "#/components/schemas/SettingSpread"
+            },
+            "title": "Spreads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_count",
+          "spreads",
+          "flag_rates",
+          "pairs",
+          "both_integrity_flags",
+          "all_four_flags",
+          "no_flags"
+        ],
+        "title": "SignalFacts",
+        "type": "object"
+      },
+      "SignalGuide": {
+        "additionalProperties": false,
+        "description": "The checked guide every case assessment in a batch reads.",
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/SignalGuideDraft"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/SignalFacts"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "guide_id": {
+            "pattern": "^guide_[0-9a-f]{12}$",
+            "title": "Guide Id",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "notes_considered": {
+            "minimum": 0.0,
+            "title": "Notes Considered",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guide_id",
+          "draft",
+          "facts",
+          "model",
+          "prompt_version",
+          "generated_at",
+          "notes_considered"
+        ],
+        "title": "SignalGuide",
+        "type": "object"
+      },
+      "SignalGuideDraft": {
+        "additionalProperties": false,
+        "description": "Exactly what the model returns: one entry per signal, then how they combine.",
+        "properties": {
+          "combinations": {
+            "items": {
+              "$ref": "#/components/schemas/GuideCombinationDraft"
+            },
+            "title": "Combinations",
+            "type": "array"
+          },
+          "overview": {
+            "title": "Overview",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/GuideSignalDraft"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overview",
+          "signals",
+          "combinations"
+        ],
+        "title": "SignalGuideDraft",
+        "type": "object"
+      },
+      "SignalGuideNote": {
+        "additionalProperties": false,
+        "description": "An investigator's view on the guide. It is their judgment, never case evidence; the next\nguide reads it before it is written.",
+        "properties": {
+          "author": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Author",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "guide_id": {
+            "pattern": "^guide_[0-9a-f]{12}$",
+            "title": "Guide Id",
+            "type": "string"
+          },
+          "note_number": {
+            "exclusiveMinimum": 0.0,
+            "title": "Note Number",
+            "type": "integer"
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_number",
+          "guide_id",
+          "signal",
+          "text",
+          "author",
+          "created_at"
+        ],
+        "title": "SignalGuideNote",
+        "type": "object"
+      },
+      "SignalGuideNoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "guide_id": {
+            "pattern": "^guide_[0-9a-f]{12}$",
+            "title": "Guide Id",
+            "type": "string"
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guide_id",
+          "text"
+        ],
+        "title": "SignalGuideNoteRequest",
+        "type": "object"
+      },
+      "SignalGuideRead": {
+        "additionalProperties": false,
+        "description": "The loaded batch's guide and every note on it. ``guide`` is None for a batch made\nbefore guides existed or from fixtures.",
+        "properties": {
+          "guide": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalGuide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/SignalGuideNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "guide",
+          "notes"
+        ],
+        "title": "SignalGuideRead",
+        "type": "object"
+      },
+      "SignalPair": {
+        "additionalProperties": false,
+        "description": "Pearson correlation across every referred case with both values (flags as 0 or 1).",
+        "properties": {
+          "correlation": {
+            "title": "Correlation",
+            "type": "number"
+          },
+          "first": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "First",
+            "type": "string"
+          },
+          "second": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Second",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first",
+          "second",
+          "correlation"
+        ],
+        "title": "SignalPair",
+        "type": "object"
+      },
+      "SignalRole": {
+        "description": "What a signal can do in a call, decided by the AI for this batch.",
+        "enum": [
+          "primary",
+          "supporting",
+          "context_only"
+        ],
+        "title": "SignalRole",
+        "type": "string"
+      },
+      "SignalUse": {
+        "description": "How the current AI assessment used one signal. ``not_weighed`` means the draft did not\nweigh it (or the assessment is a rules-only fallback).",
+        "enum": [
+          "drives_call",
+          "supports",
+          "discounted",
+          "not_weighed"
+        ],
+        "title": "SignalUse",
+        "type": "string"
       },
       "SignalWeight": {
         "enum": [
@@ -3226,6 +3879,16 @@
           "error"
         ],
         "title": "SourceStatus",
+        "type": "string"
+      },
+      "ThreadStrength": {
+        "description": "How much a concern thread raises review priority after weighing its innocent\nexplanation. The risk level follows the strongest thread (see assessments/validation.py).",
+        "enum": [
+          "strong",
+          "moderate",
+          "weak"
+        ],
+        "title": "ThreadStrength",
         "type": "string"
       },
       "TriageCall": {
@@ -5093,6 +5756,100 @@
         "summary": "Get Runtime",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/signal-guide": {
+      "get": {
+        "description": "How the AI read the ten signals for the loaded batch, with every investigator note.",
+        "operationId": "get_signal_guide",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalGuideRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Signal Guide",
+        "tags": [
+          "signal guide"
+        ]
+      }
+    },
+    "/api/signal-guide/notes": {
+      "post": {
+        "description": "Save the investigator's view on the guide on screen. Used when the next guide is written.",
+        "operationId": "add_signal_guide_note",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalGuideNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalGuideNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: stale_assessment"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: invalid_request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: internal_error"
+          }
+        },
+        "summary": "Add Signal Guide Note",
+        "tags": [
+          "signal guide"
         ]
       }
     }

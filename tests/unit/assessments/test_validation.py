@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from investigator.assessments.evidence_pack import build_pack
+from investigator.assessments.signal_context import BatchSignals
 from investigator.assessments.triage import guidance_source
 from investigator.assessments.validation import DraftRejectedError, check_draft
 from investigator.contracts.assessment_detail import (
@@ -12,12 +13,16 @@ from investigator.contracts.assessment_detail import (
     DraftAction,
     DraftArgument,
     DraftFinding,
+    DraftSignalWeighting,
     GuidanceRetrieval,
     HypothesisKind,
+    SignalWeight,
+    ThreadStrength,
 )
 from investigator.contracts.assessments import Confidence, RiskLevel, TriageCall
 from investigator.contracts.common import SourceStatus
 from investigator.contracts.knowledge import RetrievalMode
+from investigator.referrals import ReferralField
 from investigator.rules import BaselineReport, evaluate_batch
 from tests.builders import batch_of, row
 from tests.unit.assessments.fakes import PASSAGE, draft_for
@@ -33,7 +38,9 @@ BASE = draft_for("C9002")
 
 
 def _problems(report: BaselineReport, case_id: str, **changes: Any) -> str:
-    pack = build_pack(report.get(case_id), (guidance_source(GUIDANCE),))
+    pack = build_pack(
+        report.get(case_id), (guidance_source(GUIDANCE),), signals=BatchSignals(report.batch)
+    )
     try:
         check_draft(draft_for(case_id, **changes), pack, GUIDANCE)
     except DraftRejectedError as exc:
@@ -211,7 +218,7 @@ def test_peer_comparisons_use_the_actual_signed_delta(
 def test_model_evidence_explains_the_direction_of_a_negative_peer_delta() -> None:
     report = evaluate_batch(batch_of(row(amount_vs_peer_avg_pct="-8")))
     case = report.cases[0]
-    pack = build_pack(case, ())
+    pack = build_pack(case, (), signals=BatchSignals(report.batch))
 
     assert pack.model_input()["peer_amount_comparison"] == {
         "id": f"E:{case.case_id}:amount_vs_peer_avg_pct",
@@ -225,3 +232,89 @@ def test_a_held_case_cannot_be_completed(report: BaselineReport) -> None:
     problems = _problems(report, "C9009", recommended_action=action)
 
     assert "complete_review is not allowed while a safety hold applies" in problems
+
+
+def _thread(strength: ThreadStrength, *signals: str) -> list[Any]:
+    thread = BASE.concern_threads[0].model_copy(
+        update={
+            "strength": strength,
+            "signals": list(signals),
+            "evidence_ids": [f"E:C9002:{signal}" for signal in signals],
+        }
+    )
+    return [thread]
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        (
+            {"concern_threads": _thread(ThreadStrength.MODERATE, "duplicate_service_billed")},
+            "a High call needs a strong concern thread",
+        ),
+        (
+            {
+                "risk_level": RiskLevel.MODERATE,
+                "triage_call": TriageCall.NEEDS_VERIFICATION,
+                "concern_threads": _thread(ThreadStrength.WEAK, "duplicate_service_billed"),
+            },
+            "a Moderate call needs its strongest thread to be moderate",
+        ),
+        (
+            # The call rests on visits, so visits must be read in a thread.
+            {
+                "signal_weighting": [
+                    BASE.signal_weighting[0],
+                    BASE.signal_weighting[1].model_copy(
+                        update={"weight": SignalWeight.DRIVES_CALL}
+                    ),
+                ],
+                "concern_threads": _thread(ThreadStrength.STRONG, "duplicate_service_billed"),
+            },
+            "weekly_visit_frequency must be read in a concern thread",
+        ),
+        (
+            # A set duplicate flag can never be left out of the threads.
+            {
+                "signal_weighting": [
+                    DraftSignalWeighting(
+                        signal="weekly_visit_frequency",
+                        weight=SignalWeight.DRIVES_CALL,
+                        reason="Heavy weekly visits.",
+                        evidence_ids=["E:C9002:weekly_visit_frequency"],
+                    ),
+                    BASE.signal_weighting[0].model_copy(update={"weight": SignalWeight.SUPPORTS}),
+                ],
+                "concern_threads": _thread(ThreadStrength.STRONG, "weekly_visit_frequency"),
+            },
+            "duplicate_service_billed must be read in a concern thread",
+        ),
+    ],
+    ids=[
+        "high-without-strong",
+        "moderate-without-moderate",
+        "driver-unthreaded",
+        "flag-unthreaded",
+    ],
+)
+def test_the_risk_level_follows_the_concern_threads(
+    report: BaselineReport, changes: dict[str, Any], problem: str
+) -> None:
+    assert problem in _problems(report, "C9002", **changes)
+
+
+def test_a_draft_may_quote_where_a_value_sits_among_same_setting_cases(
+    report: BaselineReport,
+) -> None:
+    context = BatchSignals(report.batch).context(
+        report.get("C9002").referral, ReferralField.WEEKLY_VISIT_FREQUENCY
+    )
+    assert context is not None
+    assert context.median is not None
+    median = f"{context.median:g}"
+    finding = DraftFinding(
+        text=f"Visits sit above the median of {median} for this care setting.",
+        evidence_ids=["E:C9002:weekly_visit_frequency"],
+    )
+
+    assert _problems(report, "C9002", findings=[finding]) == ""

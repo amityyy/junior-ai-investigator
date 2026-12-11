@@ -25,6 +25,9 @@ import type {
   RecordsRequestSave,
   ReassessResult,
   RuntimeInfo,
+  SignalGuideNote,
+  SignalGuideNoteRequest,
+  SignalGuideRead,
 } from './types'
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
@@ -84,6 +87,10 @@ export interface ApiClient {
   sendChat(caseId: string, input: ChatInput, signal?: AbortSignal): Promise<ChatTurn>
   /** A fresh AI assessment as a new version; fails with stale_assessment if one is newer. */
   reassess(caseId: string, expectedAssessmentId: string, signal?: AbortSignal): Promise<ReassessResult>
+  /** How the AI read the ten signals for the loaded batch, with every investigator note. */
+  getSignalGuide(signal?: AbortSignal): Promise<SignalGuideRead>
+  /** A note on the guide on screen; fails with stale_assessment if a newer guide is loaded. */
+  addSignalGuideNote(request: SignalGuideNoteRequest): Promise<SignalGuideNote>
 }
 
 export interface ChatInput {
@@ -180,6 +187,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     documentFileUrl: (caseId, documentId) => `${baseUrl}${documentPath(caseId, documentId)}/file`,
     getReview: (caseId, signal) => requestJson<CaseReview>(`${casePath(caseId)}/review`, { signal }),
     addNote: (caseId, text) => sendJson<CaseNote>(`${casePath(caseId)}/notes`, { text }),
+    getSignalGuide: (signal) => requestJson<SignalGuideRead>('/signal-guide', { signal }),
+    addSignalGuideNote: (request) => sendJson<SignalGuideNote>('/signal-guide/notes', request),
     decideFinding: (caseId, findingId, request) =>
       sendJson<FindingDecision>(
         `${casePath(caseId)}/findings/${encodeURIComponent(findingId)}/decision`,

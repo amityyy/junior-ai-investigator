@@ -1,5 +1,7 @@
 """The investigator playbook: which check an experienced investigator would ask for next.
-Prototype checks, not procedures approved by a senior investigator (design plan section 3)."""
+Prototype checks, not procedures approved by a senior investigator (design plan section 3).
+A check applies on facts only: a flag that is set, or a check that fits any billed service. The
+AI chooses which to recommend."""
 
 from __future__ import annotations
 
@@ -7,10 +9,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from investigator.referrals.schema import ReferralField
-from investigator.rules.baseline import RuleBaseline, SignalLevel
 from investigator.rules.report import CaseBaseline
 
-PLAYBOOK_VERSION = "2026-12-09.1"
+PLAYBOOK_VERSION = "2026-12-11.1"
 
 _F = ReferralField
 
@@ -36,19 +37,8 @@ def _flag(field: ReferralField) -> Callable[[CaseBaseline], bool]:
     return lambda case: case.referral.flag(field) is True
 
 
-def _at_watch(*fields: ReferralField) -> Callable[[RuleBaseline], bool]:
-    return lambda baseline: any(baseline.marker(field).at_least_watch for field in fields)
-
-
-def _timing(case: CaseBaseline) -> bool:
-    signals = (
-        _F.WEEKLY_VISIT_FREQUENCY,
-        _F.MEMBER_PROVIDER_DISTANCE_MILES,
-        _F.WEEKEND_BILLING_RATIO,
-    )
-    return case.referral.flag(_F.SERVICE_OVERLAP_OTHER_PROVIDER) is True or _at_watch(*signals)(
-        case.baseline
-    )
+def _always(case: CaseBaseline) -> bool:
+    return True
 
 
 PLAYBOOK: tuple[PlaybookCheck, ...] = (
@@ -74,7 +64,7 @@ PLAYBOOK: tuple[PlaybookCheck, ...] = (
             _F.MEMBER_PROVIDER_DISTANCE_MILES,
             _F.WEEKEND_BILLING_RATIO,
         ),
-        applies=_timing,
+        applies=_always,
     ),
     PlaybookCheck(
         check_id="check_rate_basis",
@@ -83,9 +73,7 @@ PLAYBOOK: tuple[PlaybookCheck, ...] = (
         less_concerning_if="a documented flat rate or the actual service mix explains the pattern",
         more_concerning_if="the rates or quantities still do not match the agreement",
         fields=(_F.AMOUNT_VS_PEER_AVG_PCT, _F.ROUND_DOLLAR_BILLING_RATIO),
-        applies=lambda case: _at_watch(_F.AMOUNT_VS_PEER_AVG_PCT, _F.ROUND_DOLLAR_BILLING_RATIO)(
-            case.baseline
-        ),
+        applies=_always,
     ),
     PlaybookCheck(
         check_id="verify_contact_match",
@@ -102,27 +90,16 @@ CHECK_IDS = frozenset(check.check_id for check in PLAYBOOK)
 
 
 def matching_checks(case: CaseBaseline) -> list[MatchedCheck]:
-    """Checks that apply to this case, with the evidence that made each one apply."""
+    """Checks that apply to this case, citing the fields each one would test: a set flag, or
+    a number the case supplies. Whether a number is unusual is the AI's judgment."""
     matched = []
     for check in PLAYBOOK:
         if not check.applies(case):
             continue
-        # Cite only the fields that are actually flagged or at Watch, not every listed field.
         cited = tuple(
             case.referral.citation_id(field)
             for field in check.fields
-            if case.referral.flag(field) is True
-            or (field in _MARKED and case.baseline.marker(field).level in _NOTABLE)
+            if case.referral.flag(field) is True or case.referral.number(field) is not None
         )
         matched.append(MatchedCheck(check, cited))
     return matched
-
-
-_MARKED = {
-    _F.WEEKLY_VISIT_FREQUENCY,
-    _F.MEMBER_PROVIDER_DISTANCE_MILES,
-    _F.WEEKEND_BILLING_RATIO,
-    _F.AMOUNT_VS_PEER_AVG_PCT,
-    _F.ROUND_DOLLAR_BILLING_RATIO,
-}
-_NOTABLE = {SignalLevel.WATCH, SignalLevel.ELEVATED}

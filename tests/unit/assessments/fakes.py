@@ -8,17 +8,21 @@ from typing import Any
 
 from investigator.assessments.model import FallbackReason, ModelCallError
 from investigator.assessments.prompt import DraftRequest
+from investigator.assessments.signal_context import SIGNALS
+from investigator.assessments.signal_guide import GuideRequest
 from investigator.contracts.assessment_detail import (
     ActionType,
     AssessmentDraft,
     DraftAction,
     DraftArgument,
+    DraftConcernThread,
     DraftFinding,
     DraftHypothesis,
     DraftSignalWeighting,
     DraftStep,
     HypothesisKind,
     SignalWeight,
+    ThreadStrength,
 )
 from investigator.contracts.assessments import Confidence, RiskLevel, TriageCall
 from investigator.contracts.common import SourceStatus
@@ -33,6 +37,12 @@ from investigator.contracts.knowledge import (
     KnowledgeSource,
     KnowledgeTopic,
     RetrievalMode,
+)
+from investigator.contracts.signal_guide import (
+    GuideCombinationDraft,
+    GuideSignalDraft,
+    SignalGuideDraft,
+    SignalRole,
 )
 
 PASSAGE = KnowledgePassage(
@@ -77,6 +87,17 @@ def draft_for(case_id: str, **changes: Any) -> AssessmentDraft:
                 reason="Heavy weekly visits for in-home care.",
                 evidence_ids=[e("weekly_visit_frequency")],
             ),
+        ],
+        concern_threads=[
+            DraftConcernThread(
+                title="Possible repeat billing",
+                signals=["duplicate_service_billed", "weekly_visit_frequency"],
+                reading="A duplicate flag alongside heavy visits points to billed lines to check.",
+                innocent_explanation="A corrected resubmission replaced the original line.",
+                deciding_record="Original and corrected service lines with payment history",
+                strength=ThreadStrength.STRONG,
+                evidence_ids=[e("duplicate_service_billed"), e("weekly_visit_frequency")],
+            )
         ],
         hypotheses=[
             DraftHypothesis(
@@ -129,6 +150,41 @@ def draft_for(case_id: str, **changes: Any) -> AssessmentDraft:
     return draft.model_copy(update=changes)
 
 
+def guide_draft(**changes: Any) -> SignalGuideDraft:
+    """A signal guide that passes every check: one entry per signal, no numbers."""
+    primary = {"duplicate_service_billed", "service_overlap_other_provider"}
+    context = {"recent_policy_change_flag", "prior_claims_last_12mo"}
+    entries = [
+        GuideSignalDraft(
+            signal=signal.value,
+            role=SignalRole.PRIMARY
+            if signal.value in primary
+            else SignalRole.CONTEXT_ONLY
+            if signal.value in context
+            else SignalRole.SUPPORTING,
+            why="FIXTURE: what this signal records and how it moves with the others.",
+            where_it_matters="FIXTURE: matters more where the setting makes it unusual.",
+            innocent_explanations="FIXTURE: a correction, a care plan or a flat rate.",
+            more_concerning_when="FIXTURE: other signals in the same thread agree.",
+            overlaps_with=["service_overlap_other_provider"]
+            if signal.value == "duplicate_service_billed"
+            else [],
+        )
+        for signal in SIGNALS
+    ]
+    draft = SignalGuideDraft(
+        overview="FIXTURE: read billing integrity first, then volume and pricing together.",
+        signals=entries,
+        combinations=[
+            GuideCombinationDraft(
+                signals=["duplicate_service_billed", "service_overlap_other_provider"],
+                reading="FIXTURE: one billing event, counted once.",
+            )
+        ],
+    )
+    return draft.model_copy(update=changes)
+
+
 Script = Callable[[DraftRequest], AssessmentDraft]
 
 
@@ -138,10 +194,25 @@ class FakeModel:
 
     name = "fake-model-for-tests"
 
-    def __init__(self, *responses: AssessmentDraft | Exception | Script) -> None:
+    def __init__(
+        self,
+        *responses: AssessmentDraft | Exception | Script,
+        guides: tuple[SignalGuideDraft | Exception, ...] = (),
+    ) -> None:
         self._responses = list(responses)
+        self._guides = list(guides) or [guide_draft()]
         self.requests: list[DraftRequest] = []
+        self.guide_requests: list[GuideRequest] = []
         self.events: list[str] | None = None
+
+    def guide(self, request: GuideRequest) -> SignalGuideDraft:
+        self.guide_requests.append(request)
+        if self.events is not None:
+            self.events.append("guide")
+        response = self._guides.pop(0) if len(self._guides) > 1 else self._guides[0]
+        if isinstance(response, Exception):
+            raise response
+        return response
 
     def draft(self, request: DraftRequest) -> AssessmentDraft:
         self.requests.append(request)

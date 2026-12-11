@@ -17,6 +17,7 @@ NO_PASSAGES = "K:no-passage-retrieved"
 
 _EVIDENCE_LISTS = (
     ("DraftSignalWeighting", "evidence_ids"),
+    ("DraftConcernThread", "evidence_ids"),
     ("DraftHypothesis", "evidence_for"),
     ("DraftHypothesis", "evidence_against"),
     ("DraftArgument", "evidence_ids"),
@@ -40,4 +41,8 @@ def constrained_schema(
     defs["DraftGuidanceLink"]["properties"]["observation_id"] = evidence
     defs["DraftGuidanceLink"]["properties"]["passage_id"] = passages
     defs["DraftSignalWeighting"]["properties"]["signal"] = {"type": "string", "enum": list(signals)}
+    defs["DraftConcernThread"]["properties"]["signals"]["items"] = {
+        "type": "string",
+        "enum": list(signals),
+    }
     return schema

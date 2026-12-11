@@ -1,5 +1,6 @@
-"""Batch triage: for each case, retrieve guidance, ask the model, check the draft, retry once,
-then fall back to the labeled rules-only template. Safety limits apply only after validation."""
+"""Batch triage: write (or reuse) the batch's signal guide, then for each case retrieve guidance,
+ask the model, check the draft, retry once, then fall back to the labeled rules-only template.
+Safety limits apply only after validation."""
 
 from __future__ import annotations
 
@@ -18,10 +19,12 @@ from investigator.assessments.build import (
 from investigator.assessments.events import elapsed_ms as _elapsed_ms
 from investigator.assessments.events import log_assessment, log_attempt_failed
 from investigator.assessments.evidence_pack import build_pack
+from investigator.assessments.guide_writer import write_signal_guide
 from investigator.assessments.model import AssessmentModel, FallbackReason, ModelCallError
 from investigator.assessments.playbook import PLAYBOOK_VERSION
 from investigator.assessments.prompt import PROMPT_VERSION, build_request, with_feedback
 from investigator.assessments.retrieval import retrieve_guidance
+from investigator.assessments.signal_context import BatchSignals
 from investigator.assessments.validation import DraftRejectedError, check_draft
 from investigator.contracts.assessment_detail import (
     AssessmentRecord,
@@ -31,6 +34,7 @@ from investigator.contracts.assessment_detail import (
 from investigator.contracts.assessments import AssessmentBatchInfo, AssessmentKind, BatchProvenance
 from investigator.contracts.common import SourceAvailability, SourceKind, SourceStatus
 from investigator.contracts.knowledge import PUBLIC_GUIDANCE_SOURCE_ID
+from investigator.contracts.signal_guide import SignalGuide, SignalGuideNote
 from investigator.knowledge.bundle import CorpusFingerprint
 from investigator.knowledge.reader import KnowledgeReader
 from investigator.logging_config import log_event
@@ -48,6 +52,7 @@ logger = logging.getLogger("investigator.assessments")
 class TriageBatch:
     info: AssessmentBatchInfo
     records: tuple[AssessmentRecord, ...]
+    guide: SignalGuide
 
 
 def guidance_source(guidance: GuidanceRetrieval) -> SourceAvailability:
@@ -83,14 +88,26 @@ class Triage:
         *,
         case_ids: Sequence[str] | None = None,
         concurrency: int = DEFAULT_CONCURRENCY,
+        guide: SignalGuide | None = None,
+        notes: Sequence[SignalGuideNote] = (),
     ) -> TriageBatch:
+        """Assess every case (or ``case_ids``). Without a ``guide``, the model first writes one
+        from the batch's facts and any investigator ``notes``; with one, every case reads it."""
         cases = [report.get(case_id) for case_id in case_ids] if case_ids else list(report.cases)
         started = time.perf_counter()
         generated_at = self._clock()
-        versions = self.versions(report.batch.fingerprint)
+        signals = BatchSignals(report.batch)
+        if guide is None:
+            guide = write_signal_guide(self._model, signals.facts(), notes, clock=self._clock)
+        versions = self.versions(report.batch.fingerprint, guide)
         # Bounded parallelism keeps within provider rate limits; map preserves case order.
         with ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool:
-            records = tuple(pool.map(lambda case: self.assess(case, versions, generated_at), cases))
+            records = tuple(
+                pool.map(
+                    lambda case: self.assess(case, versions, generated_at, signals, guide),
+                    cases,
+                )
+            )
         drafts = sum(r.summary.ref.kind is AssessmentKind.AI_DRAFT for r in records)
         info = AssessmentBatchInfo(
             batch_id=f"batch_{generated_at:%Y%m%dT%H%M%SZ}_{report.batch.fingerprint[:8]}",
@@ -109,17 +126,23 @@ class Triage:
             ai_draft_count=info.ai_draft_count,
             rules_only_fallback_count=info.rules_only_fallback_count,
             rules_disagreement_count=sum(not r.rule_comparison.agrees for r in records),
+            signal_guide_id=guide.guide_id,
             model=self._model.name,
             concurrency=concurrency,
             duration_ms=_elapsed_ms(started),
         )
-        return TriageBatch(info=info, records=records)
+        return TriageBatch(info=info, records=records, guide=guide)
 
     def assess(
-        self, case: CaseBaseline, versions: AssessmentVersions, generated_at: datetime
+        self,
+        case: CaseBaseline,
+        versions: AssessmentVersions,
+        generated_at: datetime,
+        signals: BatchSignals,
+        guide: SignalGuide | None,
     ) -> AssessmentRecord:
         started = time.perf_counter()
-        record, attempts = self._assess(case, versions, generated_at)
+        record, attempts = self._assess(case, versions, generated_at, signals, guide)
         log_assessment(
             "assessment.case_completed",
             record,
@@ -129,12 +152,17 @@ class Triage:
         return record
 
     def _assess(
-        self, case: CaseBaseline, versions: AssessmentVersions, generated_at: datetime
+        self,
+        case: CaseBaseline,
+        versions: AssessmentVersions,
+        generated_at: datetime,
+        signals: BatchSignals,
+        guide: SignalGuide | None,
     ) -> tuple[AssessmentRecord, int]:
         # Retrieval comes first so the model weighs guidance with the evidence, not after.
-        guidance = retrieve_guidance(case, self._knowledge)
+        guidance = retrieve_guidance(case, self._knowledge, signals)
         sources = (*self._registry.list(), guidance_source(guidance))
-        pack = build_pack(case, sources)
+        pack = build_pack(case, sources, signals=signals, guide=guide)
         request = build_request(pack, guidance)
         reason = FallbackReason.INVALID_MODEL_OUTPUT
         attempt = 0
@@ -185,7 +213,9 @@ class Triage:
         )
         return fallback, attempt
 
-    def versions(self, referral_fingerprint: str) -> AssessmentVersions:
+    def versions(
+        self, referral_fingerprint: str, guide: SignalGuide | None = None
+    ) -> AssessmentVersions:
         return AssessmentVersions(
             prompt_version=PROMPT_VERSION,
             draft_schema_version=DRAFT_SCHEMA_VERSION,
@@ -193,4 +223,5 @@ class Triage:
             referral_fingerprint=referral_fingerprint,
             knowledge_bundle_version=self._corpus.bundle_version if self._corpus else None,
             knowledge_corpus_sha256=self._corpus.corpus_sha256 if self._corpus else None,
+            signal_guide_id=guide.guide_id if guide else None,
         )

@@ -15,6 +15,7 @@ from investigator.contracts.assessment_detail import (
     RuleComparison,
     SignalWeight,
     SourceLabel,
+    ThreadStrength,
 )
 from investigator.contracts.assessments import (
     AssessmentBatchInfo,
@@ -32,7 +33,6 @@ from investigator.contracts.cases import (
     CaseDetail,
     CaseHold,
     CaseSignal,
-    ChecklistLevel,
     EvidenceItem,
     EvidenceValueStatus,
     HoldCode,
@@ -41,6 +41,7 @@ from investigator.contracts.cases import (
     QueueItem,
     QueueResponse,
     ReviewStatus,
+    SignalUse,
 )
 from investigator.contracts.citations import (
     CitationId,
@@ -139,6 +140,15 @@ from investigator.contracts.runtime import (
     LiveAIStatus,
     RuntimeInfo,
 )
+from investigator.contracts.signal_guide import (
+    SignalContext,
+    SignalFacts,
+    SignalGuide,
+    SignalGuideNote,
+    SignalGuideNoteRequest,
+    SignalGuideRead,
+    SignalRole,
+)
 
 __all__ = [
     "PUBLIC_GUIDANCE_SOURCE_ID",
@@ -173,7 +183,6 @@ __all__ = [
     "ChatRequest",
     "ChatThread",
     "ChatTurn",
-    "ChecklistLevel",
     "CitationId",
     "CitationKind",
     "CitationRef",
@@ -249,12 +258,21 @@ __all__ = [
     "RiskLevel",
     "RuleComparison",
     "RuntimeInfo",
+    "SignalContext",
+    "SignalFacts",
+    "SignalGuide",
+    "SignalGuideNote",
+    "SignalGuideNoteRequest",
+    "SignalGuideRead",
+    "SignalRole",
+    "SignalUse",
     "SignalWeight",
     "SourceAvailability",
     "SourceId",
     "SourceKind",
     "SourceLabel",
     "SourceStatus",
+    "ThreadStrength",
     "TriageCall",
     "case_evidence_citation",
     "cites_this_case",

@@ -1,5 +1,6 @@
-"""Rule baseline and safety limits. Rules read only supplied referral fields, never guidance
-or model output, and state and claim amount never change risk."""
+"""The simple counting rule (an evaluation baseline and the rules-only fallback) and the safety
+limits. Rules read only supplied referral fields, never guidance or model output, and state and
+claim amount never change risk."""
 
 from investigator.contracts.common import CareSetting
 from investigator.rules.baseline import (
@@ -29,7 +30,6 @@ from investigator.rules.safety import (
     lane_for,
     safety_holds,
 )
-from investigator.rules.signals import SIGNAL_FIELDS, case_signals
 
 __all__ = [
     "BILLING_INTEGRITY_FLAGS",
@@ -40,7 +40,6 @@ __all__ = [
     "LOW_REASON",
     "RISK_LANES",
     "SCORED_SIGNALS",
-    "SIGNAL_FIELDS",
     "BaselineReport",
     "CareSetting",
     "CaseBaseline",
@@ -50,7 +49,6 @@ __all__ = [
     "SignalLevel",
     "SignalMarker",
     "care_setting_for",
-    "case_signals",
     "check_closure",
     "cutoff_for",
     "evaluate_baseline",

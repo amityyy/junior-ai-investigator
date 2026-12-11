@@ -90,7 +90,7 @@ export const RISK_LABELS: Record<RiskLevel, string> = {
 export const HOLD_LABELS: Record<CaseHold['code'], string> = {
   shared_claim_number: 'Shared claim number',
   missing_required_input: 'Input needs checking',
-  ai_rules_disagreement: 'AI and rule checklist disagree',
+  low_call_with_billing_flag: 'Low call with a billing flag',
 }
 
 export function callLabel(assessment: AssessmentSummary): string {
@@ -100,15 +100,33 @@ export function callLabel(assessment: AssessmentSummary): string {
   return assessment.triage_call ? CALL_LABELS[assessment.triage_call] : 'No call'
 }
 
-/** Compares two values the backend reports; it does not re-run any triage rule. */
-export function aiDisagreesWithRules(
-  item: Pick<QueueItem, 'assessment' | 'rule_baseline_risk' | 'holds'>,
-): boolean {
-  if (item.holds.some((hold) => hold.code === 'ai_rules_disagreement')) return true
-  // A rules-only fallback is the rule baseline, so it cannot disagree with it.
+/** Cases a person should read before trusting the call: a Low call held because a billing flag
+ *  is set, or a call the AI itself made with low confidence. Both come from the backend. */
+export function needsJudgment(item: Pick<QueueItem, 'assessment' | 'holds'>): boolean {
   return (
-    item.assessment.ref.kind === 'ai_draft' && item.assessment.risk_level !== item.rule_baseline_risk
+    item.holds.some((hold) => hold.code === 'low_call_with_billing_flag') ||
+    item.assessment.confidence === 'low'
   )
+}
+
+type Thread = Draft['concern_threads'][number]
+const STRENGTH_ORDER: Thread['strength'][] = ['strong', 'moderate', 'weak']
+
+/** The AI's concern threads, strongest first; the risk level follows the first. */
+export function threadsByStrength(record: AssessmentRecord): Thread[] {
+  const threads = record.draft?.concern_threads ?? []
+  return [...threads].sort(
+    (a, b) => STRENGTH_ORDER.indexOf(a.strength) - STRENGTH_ORDER.indexOf(b.strength),
+  )
+}
+
+export const strongestThread = (record: AssessmentRecord): Thread | undefined =>
+  threadsByStrength(record)[0]
+
+export const STRENGTH_LABELS: Record<Thread['strength'], string> = {
+  strong: 'Strong',
+  moderate: 'Moderate',
+  weak: 'Weak',
 }
 
 export function formatCents(cents: number): string {
@@ -138,7 +156,7 @@ export function evidenceValue(item: EvidenceItem): string {
 }
 
 export type CaseSignal = QueueItem['signals'][number]
-export type ChecklistLevel = CaseSignal['level']
+export type SignalUse = CaseSignal['ai_use']
 
 /** Short names for supplied fields, used in signal rows and citation chips. */
 const FIELD_NAMES: Record<string, string> = {
@@ -208,26 +226,56 @@ export function formatValue(
 export const signalValue = (signal: CaseSignal) =>
   formatValue(signal.field, signal.value, signal.value_status)
 
-/** How the rule checklist reads a signal, in words. */
-export function levelLabel(signal: CaseSignal): string {
-  const flag = typeof signal.value === 'boolean'
-  switch (signal.level) {
-    case 'elevated':
-      return flag ? 'Flag set' : 'Elevated'
-    case 'watch':
-      return 'Watch'
-    case 'normal':
-      return flag ? 'Not set' : 'Below watch'
-    case 'context_only':
-      return 'Context only'
-    case 'unknown':
-      return signal.value_status === 'present' ? 'Not scored' : 'Needs checking'
-  }
+/** How the current AI assessment used a signal. There are no fixed cutoffs: this is the AI's
+ *  own reading of the value in its care setting. */
+export const USE_LABELS: Record<SignalUse, string> = {
+  drives_call: 'Drives the call',
+  supports: 'Supports',
+  discounted: 'Discounted',
+  not_weighed: 'Not weighed',
 }
 
-/** This care setting's checklist cutoffs, e.g. "Watch 8 a week · Elevated 10 a week". */
-export function cutoffText(signal: CaseSignal): string | null {
-  if (signal.watch_at === null || signal.elevated_at === null) return null
-  const show = (cutoff: number) => formatValue(signal.field, cutoff)
-  return `Watch ${show(signal.watch_at)} · Elevated ${show(signal.elevated_at)}`
+const SETTING_NAMES: Record<string, string> = {
+  adult_day: 'adult day',
+  in_home: 'in-home',
+  residential: 'residential',
+}
+
+/** Where a value sits among referred cases of the same care setting, in words. Facts from code,
+ *  e.g. "Higher than 14 of 18 other in-home cases · median 6 a week". */
+export function positionText(signal: CaseSignal): string {
+  const context = signal.context
+  if (signal.value_status !== 'present' || !context) return 'Needs checking'
+  const setting = context.care_setting ? `${SETTING_NAMES[context.care_setting]} ` : ''
+  if (context.kind === 'flag') {
+    return `Set on ${context.set_cases ?? 0} of ${context.compared_cases} ${setting}cases`
+  }
+  const others = context.compared_cases - 1
+  const lower = context.cases_lower ?? 0
+  const higher = context.cases_higher ?? 0
+  const where =
+    others <= 0
+      ? `Only ${setting}case`
+      : higher === 0
+        ? `Highest of ${context.compared_cases} ${setting}cases`
+        : lower === 0
+          ? `Lowest of ${context.compared_cases} ${setting}cases`
+          : `Higher than ${lower} of ${others} other ${setting}cases`
+  const median = context.median === null ? '' : ` · median ${formatValue(signal.field, context.median)}`
+  return `${where}${median}`
+}
+
+/** One color per AI use, shared by the queue cells, the case rows and the Quick review tiles. */
+export function cellClass(signal: CaseSignal): string {
+  if (signal.value_status !== 'present') return 'level-unknown'
+  switch (signal.ai_use) {
+    case 'drives_call':
+      return 'level-elevated'
+    case 'supports':
+      return 'level-watch'
+    case 'discounted':
+      return 'level-context_only'
+    case 'not_weighed':
+      return 'level-normal'
+  }
 }

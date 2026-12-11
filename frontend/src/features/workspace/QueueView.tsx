@@ -1,11 +1,11 @@
 import type { Lane, QueueItem, QueueResponse } from '../../api/types'
 import {
-  aiDisagreesWithRules,
   callLabel,
   formatCents,
   HOLD_LABELS,
   LANE_LABELS,
   LANE_ORDER,
+  needsJudgment,
   RISK_LABELS,
   STATUS_LABELS,
 } from './labels'
@@ -35,10 +35,8 @@ function QueueRow({ item }: { item: QueueItem }) {
           <span className={`risk-pill risk-${assessment.risk_level}`}>
             Risk {RISK_LABELS[assessment.risk_level]}
           </span>
-          {aiDisagreesWithRules(item) && (
-            <span className="badge tone-warning">
-              Checklist says {RISK_LABELS[item.rule_baseline_risk]}
-            </span>
+          {assessment.confidence === 'low' && (
+            <span className="badge tone-warning">Low confidence</span>
           )}
         </div>
       </td>
@@ -75,8 +73,8 @@ function QuickReviewSummary({ items }: { items: QueueItem[] }) {
         {LANE_LABELS.quick_review} <span className="muted">({items.length})</span>
       </h3>
       <p>
-        Low risk, likely false positives with no safety hold, where the AI and the rule checklist
-        agree. They are checked one at a time in Quick review, so they are not listed here.{' '}
+        Low risk, likely false positives with no safety hold and no billing flag set. They are
+        checked one at a time in Quick review, so they are not listed here.{' '}
         {waiting} waiting
         {items.length > waiting && `, ${items.length - waiting} decided`}.
       </p>
@@ -110,20 +108,20 @@ function QuickReviewSummary({ items }: { items: QueueItem[] }) {
 // The queue lists the cases that need a full look; Quick review has its own page.
 const QUEUE_LANES: readonly Lane[] = ['priority_review', 'verify_next']
 
-/** The prepared queue by lane. The AI vs. rules filter lists every lane, Quick review included. */
+/** The prepared queue by lane. The "read before trusting the call" filter lists every lane. */
 export function QueueView({ queue, filter }: { queue: QueueResponse; filter: QueueFilter }) {
   const items = queue.items.filter(
     (item) =>
       (!filter.lane || item.lane === filter.lane) &&
-      (!filter.disagreements || aiDisagreesWithRules(item)),
+      (!filter.judgment || needsJudgment(item)),
   )
-  const lanes = filter.disagreements
+  const lanes = filter.judgment
     ? LANE_ORDER
     : filter.lane
       ? QUEUE_LANES.filter((lane) => lane === filter.lane)
       : QUEUE_LANES
   const quick = queue.items.filter((item) => item.lane === 'quick_review')
-  const showQuick = !filter.disagreements && (!filter.lane || filter.lane === 'quick_review')
+  const showQuick = !filter.judgment && (!filter.lane || filter.lane === 'quick_review')
   const inQueue = queue.items.filter((item) => item.lane !== 'quick_review').length
   // Every row lists the same signals in the same order, so one set of heads fits all.
   const heads = queue.items[0]?.signals ?? []
@@ -132,7 +130,7 @@ export function QueueView({ queue, filter }: { queue: QueueResponse; filter: Que
     <section className="panel queue" aria-labelledby="queue-title">
       <h2 id="queue-title">Queue</h2>
       <nav className="filters" aria-label="Queue filters">
-        <a href={queueHref()} aria-current={!filter.lane && !filter.disagreements ? 'page' : undefined}>
+        <a href={queueHref()} aria-current={!filter.lane && !filter.judgment ? 'page' : undefined}>
           Needs a full look ({inQueue})
         </a>
         {queue.lane_counts.map((count) => (
@@ -144,18 +142,15 @@ export function QueueView({ queue, filter }: { queue: QueueResponse; filter: Que
             {LANE_LABELS[count.lane]} ({count.count}){count.lane === 'quick_review' && ' →'}
           </a>
         ))}
-        <a
-          href={queueHref({ disagreements: true })}
-          aria-current={filter.disagreements ? 'page' : undefined}
-        >
-          AI and checklist disagree ({queue.items.filter(aiDisagreesWithRules).length})
+        <a href={queueHref({ judgment: true })} aria-current={filter.judgment ? 'page' : undefined}>
+          Read before trusting the call ({queue.items.filter(needsJudgment).length})
         </a>
       </nav>
       {lanes.length > 0 && <SignalLegend />}
       {lanes.map((lane) => {
         const rows = items.filter((item) => item.lane === lane)
-        // With the AI vs. rules filter, hide empty lanes; otherwise show them as empty.
-        if (filter.disagreements && rows.length === 0) return null
+        // With the judgment filter, hide empty lanes; otherwise show them as empty.
+        if (filter.judgment && rows.length === 0) return null
         return (
           <section key={lane} className={`queue-lane lane-${lane}`} aria-label={LANE_LABELS[lane]}>
             <h3>

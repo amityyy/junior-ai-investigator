@@ -6,7 +6,7 @@ import type { AssessmentRecord, QueueItem, QueueResponse } from '../../api/types
 import { CitationPanel } from './CitationPanel'
 import { ErrorNotice } from './ErrorNotice'
 import {
-  aiDisagreesWithRules,
+  type CaseSignal,
   callLabel,
   formatCents,
   HOLD_LABELS,
@@ -19,6 +19,10 @@ import { ReasonChips } from './ReasonChips'
 import { SignalGrid } from './signals'
 import { toApiRequestError, useResource } from './useResource'
 import { WriteError } from './WriteError'
+
+const BILLING_FLAGS = new Set(['duplicate_service_billed', 'service_overlap_other_provider'])
+const isBillingFlagSet = (signal: CaseSignal) =>
+  BILLING_FLAGS.has(signal.field) && signal.value === true
 
 function Check({ ok, children }: { ok: boolean; children: string }) {
   return (
@@ -119,7 +123,7 @@ function QuickReviewCase({
       <ul className="checklist checklist-inline" aria-label="What was checked">
         <Check ok={review.quick_review_eligible}>No safety hold</Check>
         <Check ok={review.closure.allowed}>Safety limits allow closing</Check>
-        <Check ok={!aiDisagreesWithRules(item)}>AI and rule checklist agree</Check>
+        <Check ok={!item.signals.some(isBillingFlagSet)}>No duplicate or overlap flag set</Check>
       </ul>
 
       <h4>Signals to verify</h4>

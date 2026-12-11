@@ -62,7 +62,8 @@ def _function(name: str, description: str, properties: dict[str, Any]) -> dict[s
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     _function(
         "get_case_evidence",
-        "Supplied fields of the open case with E citation IDs, values and signal levels.",
+        "Supplied fields of the open case with E citation IDs and values, where each value sits"
+        " among same-setting referred cases, and the batch's signal guide.",
         {"fields": {"type": ["array", "null"], "items": {"type": "string"}}},
     ),
     _function(
@@ -159,7 +160,11 @@ class ToolBox:
             "case_id": content["case_id"],
             "care_type": content["care_type"],
             "evidence": items,
-            "signal_markers": content["signal_markers"],
+            "signal_context": content["signal_context"],
+            "signal_context_note": content["signal_context_note"],
+            "signal_guide": self.pack.guide.draft.model_dump(mode="json")
+            if self.pack.guide
+            else None,
             "data_checks": content["data_checks"],
             "peer_amount_comparison": content.get("peer_amount_comparison"),
         }

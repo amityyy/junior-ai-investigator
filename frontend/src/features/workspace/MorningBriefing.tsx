@@ -2,7 +2,7 @@ import type { Lane, QueueItem, QueueResponse, ReviewStatus, TriageCall } from '.
 import { formatUtc, PROVENANCE_LABELS } from '../runtime/runtimeLabels'
 import { computeBriefing } from './briefing'
 import { CALL_LABELS, LANE_LABELS, LANE_ORDER, RISK_LABELS, STATUS_LABELS } from './labels'
-import { caseHref, laneHref, queueHref } from './routing'
+import { caseHref, laneHref, queueHref, signalGuideHref } from './routing'
 
 const LANE_HINTS: Record<Lane, string> = {
   priority_review: 'High risk. Review these first.',
@@ -50,7 +50,7 @@ export function MorningBriefing({ queue }: { queue: QueueResponse }) {
   const provenance = PROVENANCE_LABELS[queue.batch.provenance]
   const reviewed = briefing.caseCount - briefing.progress.not_started
   const percent = (count: number) => (briefing.caseCount ? (count / briefing.caseCount) * 100 : 0)
-  const disagreements = queue.items.filter((item) => briefing.disagreements.includes(item.case_id))
+  const judgment = queue.items.filter((item) => briefing.judgment.includes(item.case_id))
 
   return (
     <section className="panel briefing" aria-labelledby="briefing-title">
@@ -89,29 +89,33 @@ export function MorningBriefing({ queue }: { queue: QueueResponse }) {
       </ul>
       <p className="muted small lane-note">
         Lanes follow the AI's risk level. A safety hold can keep a low-risk case out of Quick review;
-        nothing is ever moved to a lower lane.
+        nothing is ever moved to a lower lane. The AI read every case with the same{' '}
+        <a href={signalGuideHref()}>signal guide</a>, which it wrote from this queue's facts before
+        any case was assessed.
       </p>
 
-      {(disagreements.length > 0 || briefing.dataProblems.length > 0) && (
+      {(judgment.length > 0 || briefing.dataProblems.length > 0) && (
         <>
           <h3>Needs your judgment first</h3>
           <div className="attention-grid">
-            {disagreements.length > 0 && (
+            {judgment.length > 0 && (
               <div className="attention tone-danger">
-                <a className="attention-title" href={queueHref({ disagreements: true })}>
-                  {disagreements.length} where the AI and the rule checklist disagree
+                <a className="attention-title" href={queueHref({ judgment: true })}>
+                  {judgment.length} to read before trusting the call
                 </a>
                 <p className="attention-detail">
-                  Every case is also scored by a fixed checklist of cutoffs, as a cross-check. Here
-                  the AI chose a different risk level, so read its reasons before deciding.
+                  A Low call on a case with a duplicate or overlap flag, or a call the AI made with
+                  low confidence. Read its concern threads before deciding.
                 </p>
                 <ul className="attention-cases">
-                  {disagreements.map((item) => (
+                  {judgment.map((item) => (
                     <li key={item.case_id}>
                       <CaseChip caseId={item.case_id} />
                       <span>
-                        AI: <strong>{RISK_LABELS[item.assessment.risk_level]}</strong> · Checklist:{' '}
-                        <strong>{RISK_LABELS[item.rule_baseline_risk]}</strong>
+                        <strong>{RISK_LABELS[item.assessment.risk_level]}</strong>
+                        {item.assessment.confidence && ` · ${item.assessment.confidence} confidence`}
+                        {item.holds.some((h) => h.code === 'low_call_with_billing_flag') &&
+                          ' · billing flag set'}
                       </span>
                     </li>
                   ))}

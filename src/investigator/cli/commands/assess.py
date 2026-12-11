@@ -1,5 +1,6 @@
-"""``assess``: prepare AI assessments for every case and save them as the current batch.
-Needs a model key; without one it reports the run as blocked rather than inventing drafts."""
+"""``assess``: write the batch's signal guide, then prepare AI assessments for every case and
+save both as the current batch. Investigators' notes on earlier guides are read first. Needs a
+model key; without one it reports the run as blocked rather than inventing drafts."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from investigator.assessments.guide_writer import GuideFailedError
 from investigator.assessments.replay import DEFAULT_REPLAY_PATH, write_replay
 from investigator.assessments.store import AssessmentStore
 from investigator.assessments.triage import DEFAULT_CONCURRENCY, Triage
@@ -68,18 +70,31 @@ def run(args: argparse.Namespace) -> int:
     except LookupError as exc:
         print(f"Unknown case: {exc}", file=sys.stderr)
         return 2
-    triage = Triage(model=model, knowledge=guidance.reader, corpus=guidance.corpus)
-    batch = triage.run(
-        report,
-        case_ids=[case.case_id for case in report_cases] or None,
-        concurrency=args.concurrency,
-    )
-
     migrate(settings.sqlite_path)
-    AssessmentStore(settings.sqlite_path).save_batch(
-        batch.info, batch.records, referral_fingerprint=referrals.fingerprint
+    store = AssessmentStore(settings.sqlite_path)
+    notes = store.guide_notes()
+    triage = Triage(model=model, knowledge=guidance.reader, corpus=guidance.corpus)
+    try:
+        batch = triage.run(
+            report,
+            case_ids=[case.case_id for case in report_cases] or None,
+            concurrency=args.concurrency,
+            notes=notes,
+        )
+    except GuideFailedError as exc:
+        print(f"The signal guide failed its checks ({exc.reason}); nothing was saved.")
+        for problem in exc.problems[:8]:
+            print(f"  - {problem}")
+        return 1
+    store.save_batch(
+        batch.info, batch.records, referral_fingerprint=referrals.fingerprint, guide=batch.guide
     )
     info = batch.info
+    primary = [s.signal for s in batch.guide.draft.signals if s.role.value == "primary"]
+    print(
+        f"Signal guide {batch.guide.guide_id} ({len(notes)} investigator notes read); "
+        f"primary signals: {', '.join(primary)}."
+    )
     print(
         f"Saved {info.batch_id}: {info.ai_draft_count} AI drafts, "
         f"{info.rules_only_fallback_count} rules-only fallbacks, model {model.name}."
@@ -88,6 +103,6 @@ def run(args: argparse.Namespace) -> int:
     for reason, count in sorted(reasons.items()):
         print(f"  fallback {reason}: {count}")
     if args.export:
-        path = write_replay(args.export, info, list(batch.records))
+        path = write_replay(args.export, info, list(batch.records), batch.guide)
         print(f"Wrote replay {path}")
     return 0

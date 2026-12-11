@@ -14,6 +14,7 @@ from investigator.api.errors import install_error_handlers
 from investigator.api.frontend import mount_frontend
 from investigator.api.request_context import RequestContextMiddleware
 from investigator.api.routes import discover_routers
+from investigator.assessments.guide_service import SignalGuideService
 from investigator.assessments.model import OpenAIAssessmentModel
 from investigator.assessments.reader import AssessmentReader
 from investigator.assessments.snapshot import SnapshotAssessmentReader
@@ -122,6 +123,7 @@ def create_app(
         repository=SqliteDocumentRepository(settings.sqlite_path),
     )
     app.state.document_service = document_service
+    app.state.signal_guide_service = SignalGuideService(AssessmentStore(settings.sqlite_path))
     chats = ChatStore(settings.sqlite_path)
     # The saved batch in SQLite; with none loaded, routes report assessments_not_ready.
     batch_reader = assessment_reader or SnapshotAssessmentReader(

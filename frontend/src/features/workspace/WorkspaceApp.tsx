@@ -4,7 +4,8 @@ import { ErrorNotice } from './ErrorNotice'
 import { MorningBriefing } from './MorningBriefing'
 import { QueueView } from './QueueView'
 import { QuickReview } from './QuickReview'
-import { queueHref, routeHref, useHashRoute, type Route } from './routing'
+import { SignalGuidePage } from './SignalGuidePage'
+import { queueHref, routeHref, signalGuideHref, useHashRoute, type Route } from './routing'
 import { useResource } from './useResource'
 import './workspace.css'
 
@@ -13,7 +14,7 @@ function QueueScreens({
   route,
 }: {
   client: ApiClient
-  route: Exclude<Route, { view: 'case' }>
+  route: Exclude<Route, { view: 'case' } | { view: 'signal-guide' }>
 }) {
   // Keyed by the route, so returning to a screen shows decisions saved elsewhere.
   const { resource, reload } = useResource(
@@ -31,7 +32,7 @@ function QueueScreens({
   return <MorningBriefing queue={resource.data} />
 }
 
-/** The investigator workspace: briefing, queue, case and Quick review. */
+/** The investigator workspace: briefing, queue, case, Quick review and the signal guide. */
 export function WorkspaceApp({
   client,
   conversationSlot,
@@ -54,8 +55,13 @@ export function WorkspaceApp({
         <a href="#/quick-review" aria-current={current('quick-review')}>
           Quick review
         </a>
+        <a href={signalGuideHref()} aria-current={current('signal-guide')}>
+          Signal guide
+        </a>
       </nav>
-      {route.view === 'case' ? (
+      {route.view === 'signal-guide' ? (
+        <SignalGuidePage client={client} />
+      ) : route.view === 'case' ? (
         // Keyed by case, so switching cases never shows the previous case's forms.
         <CaseView
           key={route.caseId}

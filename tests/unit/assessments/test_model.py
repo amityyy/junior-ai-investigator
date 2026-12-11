@@ -4,10 +4,18 @@ from types import SimpleNamespace
 
 from investigator.assessments.model import OpenAIAssessmentModel
 from investigator.assessments.prompt import DraftRequest, with_feedback
+from investigator.assessments.signal_guide import GuideRequest
 from tests.support import StubResponses
-from tests.unit.assessments.fakes import draft_for
+from tests.unit.assessments.fakes import draft_for, guide_draft
 
-ANALYSIS = ("signal_weighting", "findings", "hypotheses", "case_for", "case_against")
+ANALYSIS = (
+    "signal_weighting",
+    "concern_threads",
+    "findings",
+    "hypotheses",
+    "case_for",
+    "case_against",
+)
 DECISION = ("risk_level", "triage_call", "confidence")
 
 
@@ -43,7 +51,28 @@ def test_a_retry_sends_the_failed_checks_apart_from_the_case_evidence() -> None:
     model.draft(with_feedback(request, ["findings[0] must cite evidence"]))
 
     first, retry = (sent["input"][0]["content"] for sent in responses.requests)
-    assert len(first) == 2
-    assert retry[:2] == first
-    assert retry[2]["text"].startswith("CODE CHECK FEEDBACK")
-    assert "- findings[0] must cite evidence" in retry[2]["text"]
+    # Case evidence, the signal guide and public guidance are three separate inputs.
+    assert [part["text"].split("\n", 1)[0] for part in first] == [
+        "CASE EVIDENCE",
+        "SIGNAL GUIDE",
+        "PUBLIC GUIDANCE",
+    ]
+    assert retry[:3] == first
+    assert retry[3]["text"].startswith("CODE CHECK FEEDBACK")
+    assert "- findings[0] must cite evidence" in retry[3]["text"]
+
+
+def test_the_signal_guide_names_only_the_ten_signals() -> None:
+    responses = StubResponses(guide_draft().model_dump_json())
+    model = OpenAIAssessmentModel(
+        api_key="unused", model="test-model", client=SimpleNamespace(responses=responses)
+    )
+
+    model.guide(GuideRequest(instructions="", facts="{}", notes="No investigator notes yet."))
+
+    [sent] = responses.requests
+    schema = sent["text"]["format"]["schema"]
+    names = schema["$defs"]["GuideSignalDraft"]["properties"]["signal"]["enum"]
+    assert len(names) == 10
+    assert "weekly_visit_frequency" in names
+    assert sent["text"]["format"]["name"] == "signal_guide"

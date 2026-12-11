@@ -1,6 +1,6 @@
 # 0009. Prepare AI assessments in a checked batch and replay them without a key
 
-- **Status:** Accepted
+- **Status:** Accepted; its case input (cutoff markers) and AI-vs-rules hold are amended by [ADR 0012](0012-ai-signal-guide-and-concern-threads.md)
 - **Date:** 2026-12-09
 - **Roadmap PR:** #5
 

@@ -6,6 +6,7 @@ from typing import Annotated, cast
 
 from fastapi import Depends, Request
 
+from investigator.assessments.guide_service import SignalGuideService
 from investigator.assessments.reader import AssessmentReader
 from investigator.config import Settings
 from investigator.conversation import ConversationService
@@ -38,9 +39,14 @@ def get_review_service(request: Request) -> ReviewService:
     return cast(ReviewService, request.app.state.review_service)
 
 
+def get_signal_guide_service(request: Request) -> SignalGuideService:
+    return cast(SignalGuideService, request.app.state.signal_guide_service)
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 AssessmentReaderDep = Annotated[AssessmentReader, Depends(get_assessment_reader)]
 ReferralReaderDep = Annotated[ReferralReader, Depends(get_referral_reader)]
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
 ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
+SignalGuideServiceDep = Annotated[SignalGuideService, Depends(get_signal_guide_service)]

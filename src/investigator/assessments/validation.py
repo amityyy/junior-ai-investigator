@@ -15,6 +15,7 @@ from investigator.contracts.assessment_detail import (
     GuidanceRetrieval,
     HypothesisKind,
     SignalWeight,
+    ThreadStrength,
 )
 from investigator.contracts.assessments import Confidence, RiskLevel, TriageCall
 from investigator.contracts.citations import (
@@ -28,6 +29,8 @@ from investigator.rules.cutoffs import PEER_AMOUNT_CUTOFF
 
 MAX_TEXT = 300
 MAX_TAKEAWAY = 400
+
+_STRENGTH_ORDER = {ThreadStrength.STRONG: 0, ThreadStrength.MODERATE: 1, ThreadStrength.WEAK: 2}
 
 _SIGNALS = frozenset(field.value for field in ReferralField)
 # Raw column names such as weekend_billing_ratio in text meant for a person. Single words like
@@ -71,6 +74,12 @@ def states_conclusion(text: str) -> bool:
     return any(not is_conditional(text, match.start()) for match in _PROHIBITED.finditer(text))
 
 
+def raw_field_name(text: str) -> str | None:
+    """A column name such as weekend_billing_ratio in text meant for a person, if any."""
+    found = _FIELD_NAME.search(text)
+    return found.group() if found else None
+
+
 def is_conditional(text: str, position: int) -> bool:
     start = text.rfind(".", 0, position) + 1
     return _CONDITIONAL.search(text[start:position]) is not None
@@ -104,6 +113,7 @@ class _Checker:
     def _shape(self) -> None:
         d = self.draft
         self._count("hypotheses", len(d.hypotheses), 2, 3)
+        self._count("concern_threads", len(d.concern_threads), 1, 3)
         self._count("findings", len(d.findings), 1, 3)
         self._count("steps", len(d.recommended_action.steps), 1, 3)
         self._count("signal_weighting", len(d.signal_weighting), 1, len(_SIGNALS))
@@ -114,6 +124,12 @@ class _Checker:
         for weighting in d.signal_weighting:
             if weighting.signal not in _SIGNALS:
                 self._fail(f"signal_weighting names an unknown signal {weighting.signal!r}")
+        for i, thread in enumerate(d.concern_threads):
+            if not thread.signals:
+                self._fail(f"concern_threads[{i}] must name at least one signal")
+            for signal in thread.signals:
+                if signal not in _SIGNALS:
+                    self._fail(f"concern_threads[{i}] names an unknown signal {signal!r}")
         for step in d.recommended_action.steps:
             if step.playbook_check_id is not None and step.playbook_check_id not in CHECK_IDS:
                 self._fail(f"unknown playbook_check_id {step.playbook_check_id!r}")
@@ -125,6 +141,10 @@ class _Checker:
             ("case_against", d.case_against.evidence_ids, True),
             *((f"findings[{i}]", f.evidence_ids, True) for i, f in enumerate(d.findings)),
             *((f"signal_weighting[{w.signal}]", w.evidence_ids, True) for w in d.signal_weighting),
+            *(
+                (f"concern_threads[{i}]", t.evidence_ids, True)
+                for i, t in enumerate(d.concern_threads)
+            ),
             *(
                 (f"hypotheses[{i}].evidence_for", h.evidence_for, False)
                 for i, h in enumerate(d.hypotheses)
@@ -180,6 +200,7 @@ class _Checker:
             }
             for signal in sorted(self.pack.must_discount - discounted):
                 self._fail(f"a Low call must mark {signal} as discounted with a reason")
+        self._threads()
         kinds = {hypothesis.kind for hypothesis in d.hypotheses}
         if HypothesisKind.LEGITIMATE not in kinds or HypothesisKind.CONCERNING not in kinds:
             self._fail("hypotheses need at least one concerning and one legitimate explanation")
@@ -188,6 +209,33 @@ class _Checker:
         self._call_matches_risk()
         if d.confidence is Confidence.HIGH and self.pack.case.baseline.unknown_inputs:
             self._fail("confidence cannot be high while a value the call needs is missing")
+
+    def _threads(self) -> None:
+        """The risk level follows the strongest concern thread, and every signal the call rests
+        on, plus every set billing-integrity flag, is read inside a thread."""
+        d = self.draft
+        if not d.concern_threads:
+            return
+        strongest = min(_STRENGTH_ORDER[thread.strength] for thread in d.concern_threads)
+        expected = {
+            RiskLevel.HIGH: (0, "a High call needs a strong concern thread"),
+            RiskLevel.MODERATE: (1, "a Moderate call needs its strongest thread to be moderate"),
+            RiskLevel.LOW: (2, "a Low call needs every concern thread to be weak"),
+        }.get(d.risk_level)
+        if expected is not None and strongest != expected[0]:
+            self._fail(expected[1])
+        threaded = {signal for thread in d.concern_threads for signal in thread.signals}
+        drivers = {w.signal for w in d.signal_weighting if w.weight is SignalWeight.DRIVES_CALL}
+        for signal in sorted((drivers | self.pack.must_discount) - threaded):
+            self._fail(f"{signal} must be read in a concern thread")
+        for i, thread in enumerate(d.concern_threads):
+            own = {
+                self.pack.case.referral.citation_id(ReferralField(s))
+                for s in thread.signals
+                if s in _SIGNALS
+            }
+            if own and not own & set(thread.evidence_ids):
+                self._fail(f"concern_threads[{i}] must cite at least one of its own signals")
 
     def _call_matches_risk(self) -> None:
         """The call is defined by the risk level and the best-fit hypothesis, so the same reading
@@ -294,6 +342,11 @@ class _Checker:
         yield "what_would_change_my_mind", d.what_would_change_my_mind
         for i, weighting in enumerate(d.signal_weighting):
             yield f"signal_weighting[{i}].reason", weighting.reason
+        for i, thread in enumerate(d.concern_threads):
+            yield f"concern_threads[{i}].title", thread.title
+            yield f"concern_threads[{i}].reading", thread.reading
+            yield f"concern_threads[{i}].innocent_explanation", thread.innocent_explanation
+            yield f"concern_threads[{i}].deciding_record", thread.deciding_record
         for i, hypothesis in enumerate(d.hypotheses):
             yield f"hypotheses[{i}].explanation", hypothesis.explanation
             yield f"hypotheses[{i}].deciding_record", hypothesis.deciding_record

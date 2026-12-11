@@ -1,0 +1,37 @@
+[
+  {
+    "id": "c1006-integrity-flags-off",
+    "case_id": "C1006",
+    "changes": {"duplicate_service_billed": "0", "service_overlap_other_provider": "0"},
+    "why": "Removing the duplicate and overlap flags removes the billing-integrity concern. Volume and pricing stay high, so the call may hold, but it should never rise.",
+    "expect": "not_higher"
+  },
+  {
+    "id": "c1022-duplicate-set",
+    "case_id": "C1022",
+    "changes": {"duplicate_service_billed": "1"},
+    "why": "A quiet skilled-nursing case gains a duplicate-billing flag. The flag must be read in a concern thread and the call should rise from its base.",
+    "expect": "higher"
+  },
+  {
+    "id": "c1042-as-adult-day",
+    "case_id": "C1042",
+    "changes": {"care_type": "Adult Day Care"},
+    "why": "The same visits and weekend share read differently at an adult day center, where weekend service is less usual and the comparison group changes. The call should not fall.",
+    "expect": "not_lower"
+  },
+  {
+    "id": "c1024-distance-near",
+    "case_id": "C1024",
+    "changes": {"member_provider_distance_miles": "3"},
+    "why": "The member lives in a skilled-nursing facility, so distance is context. Shrinking it should not move the call.",
+    "expect": "same"
+  },
+  {
+    "id": "c1050-policy-change-off",
+    "case_id": "C1050",
+    "changes": {"recent_policy_change_flag": "0"},
+    "why": "A recent policy change is context; it never explained the duplicate flag. Removing it should not lower the call.",
+    "expect": "not_lower"
+  }
+]
