@@ -11,7 +11,7 @@ A local prototype that prepares flagged long-term care referrals for an insuranc
   - Accept or reject each finding, add notes and record a decision.
   - Ask the case questions, attach documents and reassess. These three need an OpenAI key.
 
-The [write-up](docs/writeup/junior-ai-investigator.pptx) (3 slides) covers the product, architecture, trade-offs and human-in-the-loop design.
+The [write-up](docs/writeup/junior-ai-investigator.pptx) (a cover and 3 slides, with speaker notes; [previews](docs/writeup/preview/)) covers the product, architecture, trade-offs and human-in-the-loop design.
 
 ## Key decisions
 
@@ -176,4 +176,4 @@ The tests cover the product's guarantees (input validation, signal facts, the si
 | [Architecture](docs/architecture.md) | System context, layers and dependency rules, repository map, data stores, contract flow and extension points |
 | [Decision records](docs/adr/README.md) | Why the stack, storage split, contract-first API, checked AI batch, signal guide and review records were chosen |
 | [Contributing](CONTRIBUTING.md) | Branch workflow, Definition of Done, required checks and coding conventions |
-| [Write-up (3 slides)](docs/writeup/junior-ai-investigator.pptx) | The product, architecture, trade-offs and how the investigator stays in control |
+| [Write-up (cover + 3 slides)](docs/writeup/junior-ai-investigator.pptx) | The product, architecture, trade-offs and how the investigator stays in control |
