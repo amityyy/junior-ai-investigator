@@ -24,7 +24,8 @@ The primary set varies between guide runs: in another run only the two billing-i
 
 ## Full batch (the committed replay)
 
-- **Drafts:** 50 of 50 validated AI drafts, no rules-only fallbacks.
+- **Drafts:** 50 of 50 validated AI drafts, no rules-only fallbacks; every case draft passed the code checks on its first attempt.
+- **What the checks caught:** the signal guide's first attempt was rejected for naming raw columns (`service_overlap_other_provider`, `duplicate_service_billed`) instead of describing them; the retry, which listed both problems, passed. The checks that reject drafts (numbers not in the evidence, a wrong peer direction, a Low call that ignores a set flag, risk that does not follow the threads, and others) are covered by unit tests in `tests/unit/assessments/test_validation.py`.
 - **AI risk:** 9 High, 9 Moderate, 32 Low.
 - **Lanes after safety limits:** 9 Priority review, 10 Verify next, 31 Quick review. Only C1001 and C1031 carry a hold (shared claim number).
 - **Agreement with the checklist baseline:** 47 of 50, although the model never sees it. The three differences:
@@ -110,6 +111,7 @@ Judging by position rather than a fixed rule leaves some variance. The cases tha
 - The guide's primary signals change between runs, and boundary cases (C1023, C1042, C1050) can move one risk level between runs.
 - Golden ranges and counterfactual expectations are human judgements made without labelled outcomes. Passing them shows consistency with those judgements, not accuracy.
 - The quartiles come from 50 synthetic cases (8–13 per care setting).
+- Each hypothesis's evidence is split only into for and against, so context can land on the wrong side (C1006 lists a recent policy change and a shared contact as "against" a duplicate-billing hypothesis). The workspace does not show these lists; a richer schema (supporting, counterevidence, compatible context, unresolved) needs the drafts regenerated.
 
 ## How to reproduce
 

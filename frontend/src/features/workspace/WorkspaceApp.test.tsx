@@ -298,7 +298,7 @@ describe('CaseView', () => {
     render(<WorkspaceApp client={caseClient()} />)
     const { draft } = examples.assessmentDetailFixture.assessment
     expect(await screen.findByRole('region', { name: 'Competing hypotheses' })).toHaveTextContent(
-      `The record that would decide it: ${draft!.hypotheses[0]!.deciding_record}`,
+      `Evidence needed to test this hypothesis: ${draft!.hypotheses[0]!.deciding_record}`,
     )
     expect(screen.getByRole('region', { name: 'Public guidance used' })).toHaveTextContent(
       'Keyword search only (embedding not configured)',

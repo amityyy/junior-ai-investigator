@@ -1851,13 +1851,6 @@ button.signal-tile {
   margin-top: 0.3rem;
 }
 
-.hypothesis-evidence {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 1rem;
-  margin-top: 0.2rem;
-}
-
 /* Trust and limits. */
 .trust-list {
   display: flex;

@@ -13,6 +13,19 @@ A local prototype that prepares flagged long-term care referrals for an insuranc
 
 The [write-up](docs/writeup/junior-ai-investigator.pptx) (3 slides) covers the product, architecture, trade-offs and human-in-the-loop design.
 
+## Key decisions
+
+| Decision | Why | Left out |
+|---|---|---|
+| **The AI decides which signals matter.** It writes a signal guide from facts code computes about the queue, then groups each case's signals into concern threads; the strongest thread sets the risk. | The signals are illustrative and have no outcomes, so any fixed cutoff would be our own guess. The guide makes the weighting visible, checkable and open to investigator notes. | Fixed cutoffs and weights. A simple checklist exists only as the labeled fallback and an evaluation baseline; the AI never sees it. |
+| **Code supplies facts and checks every output.** Citations are enums of the case's own evidence; numbers, peer direction, wording and the risk-follows-threads rule are validated; one retry lists the failures, then a labeled fallback. | An investigator must be able to trust that every claim points at real case data. | Free-text answers that cannot be checked. |
+| **Safety limits never depend on the AI.** A shared claim number or missing input blocks closing; a Low call with a duplicate or overlap flag cannot reach Quick review. | The riskiest mistake is quietly closing a real case. | Letting the AI close cases. The investigator records every decision. |
+| **Precomputed batch with a no-key replay.** | Opening a case is instant and free, and every reviewer sees the same drafts. | Calling the model when a case opens. |
+| **One structured call per case, not agents.** | Easier to validate, evaluate and explain. | Multi-agent orchestration. |
+| **Uncertainty shown, not hidden.** Confidence is about the triage call, never a probability of fraud; unconnected sources read "unknown, not clean"; missing values are never read as 0. | Missing information is not evidence either way. | Payment, policy and history connectors (shown as not connected). |
+
+Known limit: each hypothesis's for/against citations are kept in the data but not shown, because a two-way split pushed context such as a recent policy change into "against". The next step is a richer evidence schema (supporting, counterevidence, compatible context, unresolved), which needs the 50 drafts regenerated.
+
 ## Quick start
 
 You need **Python 3.11+** and **Node.js 22.12+, 24 or 26** (with npm). No API key, Docker or database is needed.
