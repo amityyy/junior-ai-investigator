@@ -24,8 +24,6 @@ The [write-up](docs/writeup/junior-ai-investigator.pptx) (a cover and 3 slides, 
 | **One structured call per case, not agents.** | Easier to validate, evaluate and explain. | Multi-agent orchestration. |
 | **Uncertainty shown, not hidden.** Confidence is about the triage call, never a probability of fraud; unconnected sources read "unknown, not clean"; missing values are never read as 0. | Missing information is not evidence either way. | Payment, policy and history connectors (shown as not connected). |
 
-Known limit: each hypothesis's for/against citations are kept in the data but not shown, because a two-way split pushed context such as a recent policy change into "against". The next step is a richer evidence schema (supporting, counterevidence, compatible context, unresolved), which needs the 50 drafts regenerated.
-
 ## Quick start
 
 You need **Python 3.11+** and **Node.js 22.12+, 24 or 26** (with npm). No API key, Docker or database is needed.
