@@ -1,0 +1,14 @@
+# Never send secrets or local state to the image build.
+.env
+**/.env
+.local
+.venv
+**/node_modules
+frontend/dist
+.git
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+tests
+docs
